@@ -1,6 +1,6 @@
 <?php
 
-require '../config.php';
+/* require '../config.php';
 
 header('Content-Type: application/json');
 
@@ -22,7 +22,15 @@ $resposta = curl_exec($ch);
 
 curl_close($ch);
 
-echo $resposta;
+echo '<pre>';
+
+echo $resposta; */
+
+echo('SIS_DB_HOST: '. getenv('SIS_DB_HOST').'<br>');
+echo('SIS_DB_PASS: '. getenv('SIS_DB_PASS').'<br>');
+echo('SIS_DB_USER: '. getenv('SIS_DB_USER').'<br>');
+echo('SIS_URLWEB: '. getenv('SIS_URLWEB').'<br>');
+
 
 /* 
 $dados = json_decode(file_get_contents('php://input'), true);
