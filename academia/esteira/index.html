@@ -228,7 +228,6 @@
   <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Cenários: sequências de clipes livres (Pexels) hospedadas no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>.</p>
 </main>
 
-<audio id="beep" src="audio/correndo.mp3" preload="auto"></audio>
 
 <script>
 (function () {
@@ -358,7 +357,6 @@
   }
 
   function beepAndVibrate() {
-    try { els.beep.currentTime = 0; els.beep.play(); } catch (e) {}
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   }
 
