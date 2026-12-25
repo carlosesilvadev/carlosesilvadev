@@ -443,11 +443,17 @@
   try { scene = window.localStorage.getItem(SCENE_KEY) || ""; } catch (e) {}
   if (["cidade", "praia", "mata"].indexOf(scene) === -1) scene = "";
   var sceneVideo = document.getElementById("sceneVideo");
+  var SCENE_RATES = {
+    praia:  { idle: 0.6, warmup: 0.7, slow: 0.85, fast: 1.5 },
+    cidade: { idle: 0.9, warmup: 1.0, slow: 1.3,  fast: 2.4 },
+    mata:   { idle: 0.9, warmup: 1.0, slow: 1.3,  fast: 2.4 }
+  };
   function sceneRate() {
-    if (state !== "running") return 0.6;
+    var rates = SCENE_RATES[scene] || SCENE_RATES.praia;
+    if (state !== "running") return rates.idle;
     var phase = phases[phaseIdx];
-    if (!phase) return 0.6;
-    return phase.kind === "fast" ? 1.5 : phase.kind === "slow" ? 0.85 : 0.7;
+    if (!phase) return rates.idle;
+    return rates[phase.kind] || rates.slow;
   }
   function syncScene() {
     if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
