@@ -301,8 +301,12 @@
       " caminhando. Total: " + fmtDur(total) + ".";
   }
 
-  function render() {
+  var lastRenderKey = "";
+  function render(force) {
     var phase = phases[phaseIdx];
+    var key = [state, phaseIdx, Math.ceil(remaining), scene, immersiveOn, uiVisible].join("|");
+    if (!force && key === lastRenderKey) return;
+    lastRenderKey = key;
     els.timerCard.className = "card timer-card" +
       (state === "done" ? " done" : phase ? " " + phase.kind : "") +
       (scene ? " has-scene" : "") +
@@ -560,6 +564,7 @@
   function setUi(v) {
     uiVisible = v;
     els.timerCard.classList.toggle("show-ui", v);
+    render(true);
   }
   function flashUI() {
     setUi(true);
@@ -590,9 +595,11 @@
 
   // Tela cheia: botao manual ou automatico ao virar na horizontal
   var manualFs = false;
+  var suppressImmersive = false;
   function updateImmersive() {
     var landscape = window.matchMedia("(orientation: landscape)").matches && window.innerHeight < 600;
-    var on = !!scene && (landscape || manualFs);
+    if (!landscape) suppressImmersive = false;
+    var on = !!scene && !suppressImmersive && (landscape || manualFs);
     els.timerCard.classList.toggle("immersive", on);
     document.body.classList.toggle("immersive-on", on);
     if (on && !immersiveOn) flashUI();
@@ -606,13 +613,21 @@
       try { window.localStorage.setItem(SCENE_KEY, scene); } catch (e) {}
       applyScene();
     }
-    manualFs = !manualFs;
-    if (manualFs && els.timerCard.requestFullscreen) {
+    if (immersiveOn) {
+      manualFs = false;
+      suppressImmersive = true;
+      if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      updateImmersive();
+      render(true);
+      return;
+    }
+    manualFs = true;
+    suppressImmersive = false;
+    if (els.timerCard.requestFullscreen) {
       els.timerCard.requestFullscreen().catch(function () {});
-    } else if (!manualFs && document.fullscreenElement) {
-      document.exitFullscreen().catch(function () {});
     }
     updateImmersive();
+    render(true);
   });
   document.addEventListener("fullscreenchange", function () {
     if (!document.fullscreenElement) manualFs = false;
