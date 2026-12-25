@@ -615,7 +615,7 @@
   function updateImmersive() {
     var landscape = window.matchMedia("(orientation: landscape)").matches && window.innerHeight < 600;
     if (!landscape) suppressImmersive = false;
-    var on = !!scene && !suppressImmersive && (landscape || manualFs);
+    var on = !suppressImmersive && (landscape || manualFs);
     els.timerCard.classList.toggle("immersive", on);
     document.body.classList.toggle("immersive-on", on);
     if (on && !immersiveOn) flashUI();
@@ -624,11 +624,6 @@
     document.getElementById("fsBtn").textContent = on ? "✕" : "⛶";
   }
   document.getElementById("fsBtn").addEventListener("click", function () {
-    if (!scene) {
-      scene = "praia";
-      try { window.localStorage.setItem(SCENE_KEY, scene); } catch (e) {}
-      applyScene();
-    }
     if (immersiveOn) {
       manualFs = false;
       suppressImmersive = true;
