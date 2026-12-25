@@ -103,14 +103,11 @@
   }
   .timer-card.has-scene .scene-video{display:block}
 
-  .scene-yt{
-    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-    width:max(100%, calc(100dvh * 16 / 9));
-    height:max(100%, calc(100vw * 9 / 16));
-    display:none; pointer-events:none;
+  .scene-video{
+    position:absolute; inset:0; width:100%; height:100%;
+    object-fit:cover; display:none; pointer-events:none;
   }
-  .timer-card.has-scene .scene-yt{display:block}
-  .scene-yt iframe{width:100%; height:100%; border:0}
+  .timer-card.has-scene .scene-video{display:block}
 
   .timer-card.has-scene{color:#fff; border-color:transparent; min-height:430px}
   .timer-card.has-scene::after{
@@ -187,7 +184,7 @@
   </header>
 
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
-    <div class="scene-yt" id="sceneYt" aria-hidden="true"></div>
+    <video class="scene-video" id="sceneVideo" playsinline preload="auto" aria-hidden="true"></video>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
@@ -200,6 +197,7 @@
     <div class="controls">
       <button type="button" class="btn btn-primary" id="mainBtn">Iniciar treino</button>
       <button type="button" class="btn btn-ghost" id="resetBtn" disabled>Encerrar</button>
+      <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do cenário" title="Som do cenário">🔊</button>
       <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia">⛶</button>
     </div>
     </div>
@@ -207,7 +205,7 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <p>Corrida virtual contínua de ~30 min. O vídeo acompanha seu ritmo: devagar caminhando, rápido correndo.</p>
+    <p>Sequência longa e contínua, com som ambiente e sem anúncios. O vídeo acompanha seu ritmo: devagar caminhando, rápido correndo.</p>
     <div class="scene-grid" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
@@ -227,7 +225,7 @@
     </div>
   </section>
 
-  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Cenários longos: corridas virtuais do YouTube (~30 min contínuos, precisam de internet). Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>.</p>
+  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Cenários: sequências de clipes livres (Pexels) hospedadas no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>.</p>
 </main>
 
 <audio id="beep" src="audio/correndo.mp3" preload="auto"></audio>
@@ -482,72 +480,65 @@
   });
 
 
-  // Cenarios longos: corridas virtuais continuas (~30 min) via YouTube
-  var SCENE_KEY = "esteira:scene:v2";
-  var SCENES = {
-    cidade: { yt: "BlxDlHT-mMk", rates: { idle: 0.75, warmup: 0.75, slow: 0.75, fast: 1.25 } },
-    praia:  { yt: "gIA-Si1am4I", rates: { idle: 0.75, warmup: 0.75, slow: 0.75, fast: 1.25 } },
-    mata:   { yt: "fpZo32hHUM0", rates: { idle: 0.75, warmup: 0.75, slow: 0.75, fast: 1.25 } }
+  // Cenarios longos: sequencias de clipes livres hospedados no GitHub,
+  // tocando um atras do outro com som ambiente, sem anuncios
+  var SCENE_KEY = "esteira:scene:v3";
+  var SOUND_KEY = "esteira:sound:v1";
+  var SCENE_RATES = {
+    cidade: { idle: 0.9, warmup: 1.0, slow: 1.25, fast: 2.2 },
+    praia:  { idle: 0.8, warmup: 0.9, slow: 1.1,  fast: 2.0 },
+    mata:   { idle: 0.9, warmup: 1.0, slow: 1.25, fast: 2.2 }
   };
   var scene = "";
   try { scene = window.localStorage.getItem(SCENE_KEY) || ""; } catch (e) {}
-  if (!SCENES[scene]) scene = "";
-  var ytPlayer = null, ytReady = false, ytLoading = false;
+  if (!SCENE_RATES[scene]) scene = "";
+  var soundOn = true;
+  try { soundOn = window.localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
+  var sceneVideo = document.getElementById("sceneVideo");
+  var playlist = [], clipIdx = 0;
   function sceneRate() {
-    var rates = (SCENES[scene] || SCENES.praia).rates;
+    var rates = SCENE_RATES[scene] || SCENE_RATES.praia;
     if (state !== "running") return rates.idle;
     var phase = phases[phaseIdx];
     if (!phase) return rates.idle;
     return rates[phase.kind] || rates.slow;
   }
   function syncScene() {
-    if (!scene || !ytReady || !ytPlayer) return;
-    try {
-      ytPlayer.setPlaybackRate(sceneRate());
-      if (state === "paused") ytPlayer.pauseVideo();
-      else ytPlayer.playVideo();
-    } catch (e) {}
+    if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
+    sceneVideo.playbackRate = sceneRate();
+    sceneVideo.muted = !soundOn || state !== "running";
+    if (state === "paused") { if (!sceneVideo.paused) sceneVideo.pause(); }
+    else if (sceneVideo.paused && playlist.length) sceneVideo.play().catch(function () {});
   }
-  function loadYouTube() {
-    if (ytLoading) return;
-    ytLoading = true;
-    var tag = document.createElement("script");
-    tag.src = "https://www.youtube.com/iframe_api";
-    document.head.appendChild(tag);
+  function playClip(i) {
+    if (!playlist.length) return;
+    clipIdx = ((i % playlist.length) + playlist.length) % playlist.length;
+    sceneVideo.src = "videos/" + scene + "/" + playlist[clipIdx].file;
+    sceneVideo.load();
+    syncScene();
+    if (state !== "paused") sceneVideo.play().catch(function () {});
   }
-  window.onYouTubeIframeAPIReady = function () {
-    ytPlayer = new YT.Player("sceneYt", {
-      videoId: SCENES[scene] ? SCENES[scene].yt : SCENES.praia.yt,
-      playerVars: {
-        autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3,
-        modestbranding: 1, playsinline: 1, rel: 0, mute: 1
-      },
-      events: {
-        onReady: function (e) {
-          ytReady = true;
-          e.target.mute();
-          syncScene();
-        },
-        onStateChange: function (e) {
-          if (e.data === YT.PlayerState.ENDED && scene) {
-            e.target.seekTo(0, true);
-            e.target.playVideo();
-          }
-        }
-      }
-    });
-  };
+  sceneVideo.addEventListener("ended", function () { playClip(clipIdx + 1); });
+  sceneVideo.addEventListener("error", function () {
+    if (playlist.length > 1) playClip(clipIdx + 1);
+  });
   function applyScene() {
     document.querySelectorAll(".scene-btn[data-scene]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-scene") === scene ? "true" : "false");
     });
+    playlist = [];
     if (scene) {
-      loadYouTube();
-      if (ytReady && ytPlayer) {
-        try { ytPlayer.loadVideoById(SCENES[scene].yt); ytPlayer.mute(); } catch (e) {}
-      }
-    } else if (ytReady && ytPlayer) {
-      try { ytPlayer.pauseVideo(); } catch (e) {}
+      var wanted = scene;
+      fetch("videos/" + scene + ".json").then(function (r) { return r.json(); })
+        .then(function (list) {
+          if (scene !== wanted) return;
+          playlist = list;
+          playClip(0);
+        }).catch(function () {});
+    } else {
+      sceneVideo.pause();
+      sceneVideo.removeAttribute("src");
+      sceneVideo.load();
     }
     render();
   }
@@ -558,7 +549,15 @@
     try { window.localStorage.setItem(SCENE_KEY, scene); } catch (err) {}
     applyScene();
   });
-
+  var soundBtn = document.getElementById("soundBtn");
+  function syncSoundBtn() { soundBtn.textContent = soundOn ? "🔊" : "🔇"; }
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    syncSoundBtn();
+    syncScene();
+  });
+  syncSoundBtn();
 
   // Tela cheia limpa: textos somem, so o aviso da troca aparece
   var uiTimer = null, toastTimer = null, lastPhaseIdx = -1;
