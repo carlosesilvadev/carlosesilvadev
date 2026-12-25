@@ -278,6 +278,7 @@
   var state = "idle"; // idle | running | paused | done
   var wakeLock = null;
   var sessionId = null;
+  var sessionGen = 0;
   var immersiveOn = false;
   var uiVisible = true;
 
@@ -391,23 +392,36 @@
     }
     return list;
   }
+  function postStop(id) {
+    fetch(API + "/esteira/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: id }),
+      keepalive: true
+    }).catch(function () {});
+  }
   function startServerSession() {
+    var gen = ++sessionGen;
     fetch(API + "/esteira/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phases: serverPhases() })
     }).then(function (r) { return r.json(); })
-      .then(function (d) { sessionId = d.session || null; })
+      .then(function (d) {
+        if (gen !== sessionGen) {
+          // encerrou/pausou antes da resposta: cancela na hora
+          if (d.session) postStop(d.session);
+          return;
+        }
+        sessionId = d.session || null;
+      })
       .catch(function () {});
   }
   function stopServerSession() {
+    sessionGen++;
     if (!sessionId) return;
     var id = sessionId; sessionId = null;
-    fetch(API + "/esteira/stop", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session: id })
-    }).catch(function () {});
+    postStop(id);
   }
 
   function tick() {
