@@ -156,6 +156,17 @@
     font-size:26px; color:var(--dim);
   }
   .scene-btn[aria-pressed="true"]{border-color:var(--accent)}
+
+  .scene-btn{position:relative}
+  .scene-btn::after{
+    content:attr(title); position:absolute; left:50%; bottom:calc(100% + 8px);
+    transform:translateX(-50%); width:220px; z-index:5;
+    background:rgba(0,0,0,.88); color:#fff; border-radius:10px;
+    padding:9px 11px; font-size:12px; font-weight:500; line-height:1.35;
+    opacity:0; pointer-events:none; transition:opacity .2s ease;
+  }
+  .scene-btn:hover::after, .scene-btn:focus-visible::after{opacity:1}
+
   .settings{margin-top:16px; padding:18px}
   .settings h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .settings p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -205,12 +216,11 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <p>Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Créditos: cidade — “Walking in Alicante” de POPtravel (CC BY 3.0); praia — “A Walk Through Top Piran Beach” de Snicel 69 (CC BY 4.0); mata — “Forest walking, Slovenia” de Snicel 69 (CC BY 3.0), via Wikimedia Commons.</p>
     <div class="scene-grid" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
-      <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
-      <button type="button" class="scene-btn" data-scene="praia" aria-pressed="false"><img src="videos/praia.jpg" alt=""><span>Praia</span></button>
-      <button type="button" class="scene-btn" data-scene="mata" aria-pressed="false"><img src="videos/mata.jpg" alt=""><span>Mata</span></button>
+      <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false" title="Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Cidade: “Walking in Alicante”, de POPtravel (CC BY 3.0, Wikimedia Commons)."><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
+      <button type="button" class="scene-btn" data-scene="praia" aria-pressed="false" title="Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Praia: “A Walk Through Top Piran Beach”, de Snicel 69 (CC BY 4.0, Wikimedia Commons)."><img src="videos/praia.jpg" alt=""><span>Praia</span></button>
+      <button type="button" class="scene-btn" data-scene="mata" aria-pressed="false" title="Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Mata: “Forest walking, Slovenia”, de Snicel 69 (CC BY 3.0, Wikimedia Commons)."><img src="videos/mata.jpg" alt=""><span>Mata</span></button>
     </div>
   </section>
 
