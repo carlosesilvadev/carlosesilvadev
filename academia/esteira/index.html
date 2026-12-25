@@ -428,9 +428,9 @@
   }
   function stopServerSession() {
     sessionGen++;
-    if (!sessionId) return;
-    var id = sessionId; sessionId = null;
-    postStop(id);
+    sessionId = null;
+    // cancela tudo no servidor: garante mesmo se o inicio ainda nao confirmou
+    postStop("all");
   }
 
   function tick() {
