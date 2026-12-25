@@ -580,14 +580,15 @@
 
   // Tela cheia: botao manual ou automatico ao virar na horizontal
   var manualFs = false;
+  var immersiveOn = false;
   function updateImmersive() {
     var landscape = window.matchMedia("(orientation: landscape)").matches && window.innerHeight < 600;
     var on = !!scene && (landscape || manualFs);
-    var wasOn = els.timerCard.classList.contains("immersive");
     els.timerCard.classList.toggle("immersive", on);
     document.body.classList.toggle("immersive-on", on);
-    if (on && !wasOn) flashUI();
-    if (!on) els.timerCard.classList.remove("show-ui");
+    if (on && !immersiveOn) flashUI();
+    if (!on && immersiveOn) els.timerCard.classList.remove("show-ui");
+    immersiveOn = on;
     document.getElementById("fsBtn").textContent = on ? "✕" : "⛶";
   }
   document.getElementById("fsBtn").addEventListener("click", function () {
