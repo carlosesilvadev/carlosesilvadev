@@ -205,7 +205,7 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <p>Sequência longa e contínua, com som ambiente e sem anúncios. O vídeo roda contínuo, em velocidade normal, com som ambiente.</p>
+    <p>Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Créditos dos cenários: praia — “A Walk Through Top Piran Beach” de Snicel 69 (CC BY 4.0, Wikimedia Commons).</p>
     <div class="scene-grid" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
@@ -510,6 +510,15 @@
   try { soundOn = window.localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
   var sceneVideo = document.getElementById("sceneVideo");
   var playlist = [], clipIdx = 0;
+  var SCENE_DIR = { praia: "praia-unico" };
+  function preloadNext() {
+    if (playlist.length < 2) return;
+    var nxt = playlist[(clipIdx + 1) % playlist.length];
+    var link = document.createElement("link");
+    link.rel = "preload"; link.as = "video";
+    link.href = "videos/" + (SCENE_DIR[scene] || scene) + "/" + nxt.file;
+    document.head.appendChild(link);
+  }
   function sceneRate() { return 1; }
   function syncScene() {
     if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
@@ -521,7 +530,8 @@
   function playClip(i) {
     if (!playlist.length) return;
     clipIdx = ((i % playlist.length) + playlist.length) % playlist.length;
-    sceneVideo.src = "videos/" + scene + "/" + playlist[clipIdx].file;
+    sceneVideo.src = "videos/" + (SCENE_DIR[scene] || scene) + "/" + playlist[clipIdx].file;
+    preloadNext();
     sceneVideo.load();
     syncScene();
     if (state !== "paused") sceneVideo.play().catch(function () {});
@@ -537,7 +547,7 @@
     playlist = [];
     if (scene) {
       var wanted = scene;
-      fetch("videos/" + scene + ".json").then(function (r) { return r.json(); })
+      fetch("videos/" + (SCENE_DIR[scene] || scene) + ".json").then(function (r) { return r.json(); })
         .then(function (list) {
           if (scene !== wanted) return;
           playlist = list;
