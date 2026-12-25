@@ -130,6 +130,19 @@
   .timer-card.immersive .timer{font-size:min(22vw,120px)}
   body.immersive-on{overflow:hidden}
   .fs-btn{flex:0 0 auto}
+
+  .timer-card.immersive .timer-inner{opacity:0; transition:opacity .35s ease; pointer-events:none}
+  .timer-card.immersive.show-ui .timer-inner{opacity:1; pointer-events:auto}
+  .timer-card.immersive::after{opacity:0; transition:opacity .35s ease}
+  .timer-card.immersive.show-ui::after{opacity:1}
+  .phase-toast{
+    position:absolute; left:50%; top:12%; transform:translate(-50%,-8px); z-index:2;
+    background:rgba(0,0,0,.55); color:#fff; border-radius:999px;
+    padding:12px 22px; font-size:22px; font-weight:800; white-space:nowrap;
+    opacity:0; pointer-events:none; transition:opacity .3s ease, transform .3s ease;
+  }
+  .phase-toast.show{opacity:1; transform:translate(-50%,0)}
+
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -174,6 +187,7 @@
 
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
     <div class="scene-yt" id="sceneYt" aria-hidden="true"></div>
+    <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
     <p class="timer" id="timer">05:00</p>
@@ -292,6 +306,19 @@
       (scene ? " has-scene" : "");
     syncScene();
     if (typeof updateImmersive === "function") updateImmersive();
+    if (state === "running" && phaseIdx !== lastPhaseIdx) {
+      var isFirst = lastPhaseIdx === -1;
+      lastPhaseIdx = phaseIdx;
+      if (!isFirst && phase) {
+        showToast(phase.kind === "fast" ? "🏃 Correndo!" :
+                  phase.kind === "slow" ? "🚶 Caminhando" : "🔥 " + phase.label);
+      }
+    }
+    if (state === "done" && lastPhaseIdx !== 9999) {
+      lastPhaseIdx = 9999;
+      showToast("🎉 Treino concluído!");
+    }
+    if (state === "idle") lastPhaseIdx = -1;
     if (state === "done") {
       els.phaseLabel.textContent = "Treino concluído 🎉";
       els.timer.textContent = "00:00";
@@ -523,13 +550,44 @@
     applyScene();
   });
 
+
+  // Tela cheia limpa: textos somem, so o aviso da troca aparece
+  var uiTimer = null, toastTimer = null, lastPhaseIdx = -1;
+  function flashUI() {
+    els.timerCard.classList.add("show-ui");
+    if (uiTimer) clearTimeout(uiTimer);
+    uiTimer = setTimeout(function () {
+      els.timerCard.classList.remove("show-ui");
+    }, 3500);
+  }
+  function showToast(text) {
+    var toast = document.getElementById("phaseToast");
+    toast.textContent = text;
+    toast.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2800);
+  }
+  els.timerCard.addEventListener("click", function (e) {
+    if (!els.timerCard.classList.contains("immersive")) return;
+    if (e.target.closest && e.target.closest("button")) { flashUI(); return; }
+    if (els.timerCard.classList.contains("show-ui")) {
+      els.timerCard.classList.remove("show-ui");
+      if (uiTimer) clearTimeout(uiTimer);
+    } else {
+      flashUI();
+    }
+  });
+
   // Tela cheia: botao manual ou automatico ao virar na horizontal
   var manualFs = false;
   function updateImmersive() {
     var landscape = window.matchMedia("(orientation: landscape)").matches && window.innerHeight < 600;
     var on = !!scene && (landscape || manualFs);
+    var wasOn = els.timerCard.classList.contains("immersive");
     els.timerCard.classList.toggle("immersive", on);
     document.body.classList.toggle("immersive-on", on);
+    if (on && !wasOn) flashUI();
+    if (!on) els.timerCard.classList.remove("show-ui");
     document.getElementById("fsBtn").textContent = on ? "✕" : "⛶";
   }
   document.getElementById("fsBtn").addEventListener("click", function () {
