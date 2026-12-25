@@ -289,6 +289,17 @@
   var wakeLock = null;
   var sessionId = null;
   var sessionGen = 0;
+  var runId = null;
+  // identificador deste aparelho: separa as notificacoes de cada pessoa
+  var CLIENT_ID = null;
+  try {
+    CLIENT_ID = window.localStorage.getItem("esteira:client:v1");
+    if (!CLIENT_ID) {
+      CLIENT_ID = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : "c" + Date.now() + Math.random().toString(36).slice(2);
+      window.localStorage.setItem("esteira:client:v1", CLIENT_ID);
+    }
+  } catch (e) { CLIENT_ID = "c" + Date.now(); }
   var immersiveOn = false;
   var uiVisible = true;
 
@@ -401,25 +412,27 @@
     }
     return list;
   }
-  function postStop(id) {
+  function postStop() {
     fetch(API + "/esteira/stop", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session: id }),
+      body: JSON.stringify({ client: CLIENT_ID, run: runId, session: sessionId }),
       keepalive: true
     }).catch(function () {});
   }
   function startServerSession() {
     var gen = ++sessionGen;
+    runId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : "r" + Date.now() + Math.random().toString(36).slice(2);
     fetch(API + "/esteira/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phases: serverPhases() })
+      body: JSON.stringify({ phases: serverPhases(), client: CLIENT_ID, run: runId })
     }).then(function (r) { return r.json(); })
       .then(function (d) {
         if (gen !== sessionGen) {
           // encerrou/pausou antes da resposta: cancela na hora
-          if (d.session) postStop(d.session);
+          postStop();
           return;
         }
         sessionId = d.session || null;
@@ -428,9 +441,9 @@
   }
   function stopServerSession() {
     sessionGen++;
+    // cancela so as sessoes deste aparelho, mesmo se o inicio nao confirmou
+    postStop();
     sessionId = null;
-    // cancela tudo no servidor: garante mesmo se o inicio ainda nao confirmou
-    postStop("all");
   }
 
   function tick() {
@@ -711,6 +724,10 @@
   }).then(function (sub) {
     currentSub = sub;
     setState(!!sub && Notification.permission === "granted");
+    if (sub) fetch(API + "/subscribe", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ app: "esteira", client: CLIENT_ID, subscription: sub.toJSON() })
+    }).catch(function () {});
   }).catch(function () {});
 
   function subscribe() {
@@ -730,7 +747,7 @@
       return fetch(API + "/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ app: "esteira", subscription: sub.toJSON() })
+        body: JSON.stringify({ app: "esteira", client: CLIENT_ID, subscription: sub.toJSON() })
       });
     }).then(function (r) {
       if (!r.ok) throw new Error("servidor");
