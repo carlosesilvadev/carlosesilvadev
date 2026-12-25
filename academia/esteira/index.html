@@ -102,6 +102,15 @@
     position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none;
   }
   .timer-card.has-scene .scene-video{display:block}
+
+  .scene-yt{
+    position:absolute; top:0; left:50%; transform:translateX(-50%);
+    height:100%; width:calc(100dvh * 16 / 9); min-width:100%; display:none;
+    pointer-events:none;
+  }
+  .timer-card.has-scene .scene-yt{display:block}
+  .scene-yt iframe{width:100%; height:100%; border:0}
+
   .timer-card.has-scene{color:#fff; border-color:transparent; min-height:430px}
   .timer-card.has-scene::after{
     content:""; position:absolute; inset:0;
@@ -164,7 +173,7 @@
   </header>
 
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
-    <video class="scene-video" id="sceneVideo" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+    <div class="scene-yt" id="sceneYt" aria-hidden="true"></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
     <p class="timer" id="timer">05:00</p>
@@ -183,7 +192,7 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <p>O vídeo acompanha seu ritmo: devagar caminhando, rápido correndo.</p>
+    <p>Corrida virtual contínua de ~30 min. O vídeo acompanha seu ritmo: devagar caminhando, rápido correndo.</p>
     <div class="scene-grid" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
@@ -203,7 +212,7 @@
     </div>
   </section>
 
-  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Vídeos dos cenários: Pexels (licença livre). Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>.</p>
+  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Cenários longos: corridas virtuais do YouTube (~30 min contínuos, precisam de internet). Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>.</p>
 </main>
 
 <audio id="beep" src="audio/correndo.mp3" preload="auto"></audio>
@@ -437,43 +446,72 @@
   });
 
 
-  // Cenarios em video (hospedados no GitHub Pages, fora do servidor)
-  var SCENE_KEY = "esteira:scene:v1";
+  // Cenarios longos: corridas virtuais continuas (~30 min) via YouTube
+  var SCENE_KEY = "esteira:scene:v2";
+  var SCENES = {
+    cidade: { yt: "BlxDlHT-mMk", rates: { idle: 0.75, warmup: 0.75, slow: 0.75, fast: 1.25 } },
+    praia:  { yt: "gIA-Si1am4I", rates: { idle: 0.75, warmup: 0.75, slow: 0.75, fast: 1.25 } },
+    mata:   { yt: "fpZo32hHUM0", rates: { idle: 0.75, warmup: 0.75, slow: 0.75, fast: 1.25 } }
+  };
   var scene = "";
   try { scene = window.localStorage.getItem(SCENE_KEY) || ""; } catch (e) {}
-  if (["cidade", "praia", "mata"].indexOf(scene) === -1) scene = "";
-  var sceneVideo = document.getElementById("sceneVideo");
-  var SCENE_RATES = {
-    praia:  { idle: 0.6, warmup: 0.7, slow: 0.85, fast: 1.5 },
-    cidade: { idle: 0.9, warmup: 1.0, slow: 1.3,  fast: 2.4 },
-    mata:   { idle: 0.9, warmup: 1.0, slow: 1.3,  fast: 2.4 }
-  };
+  if (!SCENES[scene]) scene = "";
+  var ytPlayer = null, ytReady = false, ytLoading = false;
   function sceneRate() {
-    var rates = SCENE_RATES[scene] || SCENE_RATES.praia;
+    var rates = (SCENES[scene] || SCENES.praia).rates;
     if (state !== "running") return rates.idle;
     var phase = phases[phaseIdx];
     if (!phase) return rates.idle;
     return rates[phase.kind] || rates.slow;
   }
   function syncScene() {
-    if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
-    sceneVideo.playbackRate = sceneRate();
-    if (state === "paused") { if (!sceneVideo.paused) sceneVideo.pause(); }
-    else if (sceneVideo.paused) sceneVideo.play().catch(function () {});
+    if (!scene || !ytReady || !ytPlayer) return;
+    try {
+      ytPlayer.setPlaybackRate(sceneRate());
+      if (state === "paused") ytPlayer.pauseVideo();
+      else ytPlayer.playVideo();
+    } catch (e) {}
   }
+  function loadYouTube() {
+    if (ytLoading) return;
+    ytLoading = true;
+    var tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+  }
+  window.onYouTubeIframeAPIReady = function () {
+    ytPlayer = new YT.Player("sceneYt", {
+      videoId: SCENES[scene] ? SCENES[scene].yt : SCENES.praia.yt,
+      playerVars: {
+        autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3,
+        modestbranding: 1, playsinline: 1, rel: 0, mute: 1
+      },
+      events: {
+        onReady: function (e) {
+          ytReady = true;
+          e.target.mute();
+          syncScene();
+        },
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.ENDED && scene) {
+            e.target.seekTo(0, true);
+            e.target.playVideo();
+          }
+        }
+      }
+    });
+  };
   function applyScene() {
     document.querySelectorAll(".scene-btn[data-scene]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-scene") === scene ? "true" : "false");
     });
     if (scene) {
-      sceneVideo.poster = "videos/" + scene + ".jpg";
-      if (sceneVideo.getAttribute("src") !== "videos/" + scene + ".mp4") {
-        sceneVideo.src = "videos/" + scene + ".mp4";
+      loadYouTube();
+      if (ytReady && ytPlayer) {
+        try { ytPlayer.loadVideoById(SCENES[scene].yt); ytPlayer.mute(); } catch (e) {}
       }
-    } else {
-      sceneVideo.pause();
-      sceneVideo.removeAttribute("src");
-      sceneVideo.load();
+    } else if (ytReady && ytPlayer) {
+      try { ytPlayer.pauseVideo(); } catch (e) {}
     }
     render();
   }
@@ -484,7 +522,6 @@
     try { window.localStorage.setItem(SCENE_KEY, scene); } catch (err) {}
     applyScene();
   });
-
 
   // Tela cheia: botao manual ou automatico ao virar na horizontal
   var manualFs = false;
