@@ -205,7 +205,7 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <p>Sequência longa e contínua, com som ambiente e sem anúncios. O vídeo acompanha seu ritmo: devagar caminhando, rápido correndo.</p>
+    <p>Sequência longa e contínua, com som ambiente e sem anúncios. O vídeo roda contínuo, em velocidade normal, com som ambiente.</p>
     <div class="scene-grid" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
@@ -496,13 +496,7 @@
   try { soundOn = window.localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
   var sceneVideo = document.getElementById("sceneVideo");
   var playlist = [], clipIdx = 0;
-  function sceneRate() {
-    var rates = SCENE_RATES[scene] || SCENE_RATES.praia;
-    if (state !== "running") return rates.idle;
-    var phase = phases[phaseIdx];
-    if (!phase) return rates.idle;
-    return rates[phase.kind] || rates.slow;
-  }
+  function sceneRate() { return 1; }
   function syncScene() {
     if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
     sceneVideo.playbackRate = sceneRate();
