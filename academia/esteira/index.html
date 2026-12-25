@@ -301,9 +301,13 @@
 
   function render() {
     var phase = phases[phaseIdx];
+    var keepImmersive = els.timerCard.classList.contains("immersive");
+    var keepUi = els.timerCard.classList.contains("show-ui");
     els.timerCard.className = "card timer-card" +
       (state === "done" ? " done" : phase ? " " + phase.kind : "") +
-      (scene ? " has-scene" : "");
+      (scene ? " has-scene" : "") +
+      (keepImmersive ? " immersive" : "") +
+      (keepUi ? " show-ui" : "");
     syncScene();
     if (typeof updateImmersive === "function") updateImmersive();
     if (state === "running" && phaseIdx !== lastPhaseIdx) {
