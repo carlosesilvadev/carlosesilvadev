@@ -205,7 +205,7 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <p>Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Créditos dos cenários: praia — “A Walk Through Top Piran Beach” de Snicel 69 (CC BY 4.0, Wikimedia Commons).</p>
+    <p>Vídeo único e contínuo, com som ambiente e sem anúncios, em velocidade normal. Créditos: cidade — “Walking in Alicante” de POPtravel (CC BY 3.0); praia — “A Walk Through Top Piran Beach” de Snicel 69 (CC BY 4.0); mata — “Forest walking, Slovenia” de Snicel 69 (CC BY 3.0), via Wikimedia Commons.</p>
     <div class="scene-grid" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
@@ -510,7 +510,7 @@
   try { soundOn = window.localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
   var sceneVideo = document.getElementById("sceneVideo");
   var playlist = [], clipIdx = 0;
-  var SCENE_DIR = { praia: "praia-unico" };
+  var SCENE_DIR = { cidade: "cidade-unico", praia: "praia-unico", mata: "mata-unico" };
   function preloadNext() {
     if (playlist.length < 2) return;
     var nxt = playlist[(clipIdx + 1) % playlist.length];
