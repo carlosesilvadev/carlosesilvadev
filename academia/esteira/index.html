@@ -1,23 +1,490 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cronômetro de Treino de Corrida</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Esteira</title>
+<meta name="description" content="Treino intervalado na esteira com avisos nas trocas entre caminhar e correr.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Esteira">
+<style>
+  :root{
+    --bg:#f3f6f1; --surface:#ffffff; --surface-alt:#e8efe6;
+    --text:#16211a; --dim:#5c6f61; --border:#d9e4d8;
+    --accent:#166534; --on-accent:#ffffff;
+    --amber:#b45309; --amber-bg:#fef3c7; --terra:#c2410c; --blue:#1d4ed8;
+    --shadow:0 1px 3px rgba(22,33,26,.12); --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e130f; --surface:#18201a; --surface-alt:#212c23;
+      --text:#edf3ec; --dim:#9db3a2; --border:#2a382d;
+      --accent:#4ade80; --on-accent:#052e12;
+      --amber:#fbbf24; --amber-bg:#2e2410; --terra:#fb923c; --blue:#60a5fa;
+      --shadow:0 1px 3px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),16px);
+  }
+  button{font:inherit; cursor:pointer; min-height:44px}
+  button:disabled{cursor:default; opacity:.45}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
+  .wrap{width:100%; max-width:640px; margin:0 auto; padding:24px 16px 40px}
+  header{position:relative; padding-right:56px}
+  .date{margin:0; font-size:14px; font-weight:600; color:var(--dim)}
+  h1{margin:4px 0 0; font-size:32px; line-height:1.12; font-weight:800; letter-spacing:-.02em}
+  .subtitle{margin:6px 0 0; font-size:16px; color:var(--dim)}
+  .bell-btn{
+    position:absolute; top:0; right:0; width:44px; height:44px; min-height:44px;
+    border-radius:50%; border:1px solid var(--border); background:var(--surface);
+    color:var(--dim); display:inline-flex; align-items:center; justify-content:center;
+    padding:0; box-shadow:var(--shadow);
+  }
+  .bell-btn svg{width:21px; height:21px}
+  .bell-btn .slash{display:block}
+  .bell-btn.on{background:var(--accent); color:var(--on-accent); border-color:transparent}
+  .bell-btn.on .slash{display:none}
+  .bell-btn .dot{display:none}
+  .bell-btn.on .dot{
+    display:block; position:absolute; top:8px; right:9px; width:8px; height:8px;
+    border-radius:50%; background:var(--amber); box-shadow:0 0 0 2px var(--surface);
+  }
+  .push-status{margin:8px 0 0; font-size:13px; color:var(--dim); display:none}
+  .push-status.show{display:block}
+  .card{
+    background:var(--surface); border-radius:var(--radius);
+    box-shadow:var(--shadow); border:1px solid var(--border);
+  }
+  .timer-card{margin-top:18px; padding:22px 18px; text-align:center; transition:background .4s ease}
+  .phase-chip{
+    display:inline-flex; align-items:center; gap:6px; border-radius:999px;
+    padding:6px 14px; font-size:15px; font-weight:800;
+    background:var(--amber-bg); color:var(--amber);
+  }
+  .timer-card.fast .phase-chip{background:var(--terra); color:#fff}
+  .timer-card.slow .phase-chip{background:var(--blue); color:#fff}
+  .timer-card.done .phase-chip{background:var(--accent); color:var(--on-accent)}
+  .timer{
+    margin:10px 0 0; font-size:84px; line-height:1; font-weight:800;
+    letter-spacing:-.03em; font-variant-numeric:tabular-nums;
+  }
+  .timer-card.fast .timer{color:var(--terra)}
+  .timer-card.slow .timer{color:var(--blue)}
+  .round{margin:8px 0 0; font-size:16px; font-weight:600; color:var(--dim)}
+  .next{margin:4px 0 0; font-size:14px; color:var(--dim)}
+  .bar{margin-top:18px; height:12px; overflow:hidden; border-radius:999px; background:var(--surface-alt)}
+  .bar-fill{height:100%; width:0; border-radius:999px; background:var(--accent); transition:width .5s ease}
+  .timer-card.fast .bar-fill{background:var(--terra)}
+  .timer-card.slow .bar-fill{background:var(--blue)}
+  .controls{display:flex; gap:10px; margin-top:20px}
+  .btn{
+    flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border:0; border-radius:999px; padding:13px 18px;
+    font-size:16px; font-weight:700; text-decoration:none;
+  }
+  .btn-primary{background:var(--accent); color:var(--on-accent)}
+  .btn-ghost{background:transparent; color:var(--text); box-shadow:inset 0 0 0 1px var(--border); flex:0 0 auto}
+  .settings{margin-top:16px; padding:18px}
+  .settings h2{margin:0 0 4px; font-size:17px; font-weight:800}
+  .settings p{margin:0 0 14px; font-size:14px; color:var(--dim)}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  label{font-size:13px; font-weight:700; color:var(--dim); display:block}
+  input{
+    width:100%; margin-top:5px; padding:11px 12px; font:inherit; font-size:16px;
+    color:var(--text); background:var(--surface-alt);
+    border:1px solid var(--border); border-radius:12px;
+  }
+  .foot{margin:16px 2px 0; font-size:13px; line-height:1.5; color:var(--dim)}
+  .foot a{color:var(--accent); font-weight:700}
+</style>
 </head>
 <body>
-  <div class="container">
-    <h1>Cronômetro de Treino de Corrida</h1>
-    <div class="timer-display">
-      <h2 id="timer">05:00</h2>
-      <p id="round-counter">Rodada: 0 de 15</p>
-      <p id="status">Aquecimento</p>
-    </div>
-    <button id="start-btn">Iniciar Treino</button>
-  </div>
-  <audio id="beep-sound" src="audio/correndo.mp3" preload="auto"></audio>
+<main class="wrap">
+  <header>
+    <p class="date" id="dateLabel"></p>
+    <h1>Esteira 🏃</h1>
+    <p class="subtitle">Intervalado com aviso em cada troca de ritmo.</p>
+    <button type="button" class="bell-btn" id="pushBtn" aria-label="Ativar notificações" title="Ativar notificações">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg>
+      <span class="dot"></span>
+    </button>
+    <p class="push-status" id="pushStatus" aria-live="polite"></p>
+  </header>
 
-  <script src="script.js"></script>
+  <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
+    <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
+    <p class="timer" id="timer">05:00</p>
+    <p class="round" id="roundLabel">Aquecimento de 5 min + 15 rodadas</p>
+    <p class="next" id="nextLabel"></p>
+    <div class="bar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso do treino">
+      <div class="bar-fill" id="progressFill"></div>
+    </div>
+    <div class="controls">
+      <button type="button" class="btn btn-primary" id="mainBtn">Iniciar treino</button>
+      <button type="button" class="btn btn-ghost" id="resetBtn" disabled>Encerrar</button>
+    </div>
+  </section>
+
+  <section class="card settings" aria-label="Ajustes do treino">
+    <h2>Protocolo</h2>
+    <p id="protocolSummary"></p>
+    <div class="grid">
+      <div><label for="warmupInput">Aquecimento (min)</label><input id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1"></div>
+      <div><label for="roundsInput">Rodadas</label><input id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1"></div>
+      <div><label for="fastInput">Correndo (seg)</label><input id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5"></div>
+      <div><label for="slowInput">Caminhando (seg)</label><input id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5"></div>
+    </div>
+  </section>
+
+  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>.</p>
+</main>
+
+<audio id="beep" src="audio/correndo.mp3" preload="auto"></audio>
+
+<script>
+(function () {
+  "use strict";
+  var API = "https://carlosesilvadev.sytes.net/meudia-push";
+  var SETTINGS_KEY = "esteira:settings:v1";
+  var settings = { warmup: 5, rounds: 15, fast: 70, slow: 70 };
+  try {
+    var saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null");
+    if (saved) settings = Object.assign(settings, saved);
+  } catch (e) {}
+
+  var els = {};
+  ["dateLabel","timerCard","phaseLabel","timer","roundLabel","nextLabel","progressBar","progressFill",
+   "mainBtn","resetBtn","protocolSummary","warmupInput","roundsInput","fastInput","slowInput","beep"]
+   .forEach(function (id) { els[id] = document.getElementById(id); });
+
+  els.dateLabel.textContent = new Date().toLocaleDateString("pt-BR",
+    { weekday: "long", day: "numeric", month: "long" });
+
+  function fmt(sec) {
+    sec = Math.max(0, Math.round(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function fmtDur(sec) {
+    if (sec % 60 === 0) return (sec / 60) + " min";
+    if (sec > 60) return Math.floor(sec / 60) + "min" + (sec % 60) + "s";
+    return sec + "s";
+  }
+
+  function buildPhases() {
+    var phases = [];
+    if (settings.warmup > 0) phases.push({ kind: "warmup", label: "Aquecimento", seconds: settings.warmup * 60 });
+    for (var i = 1; i <= settings.rounds; i++) {
+      phases.push({ kind: "fast", label: "Correndo", round: i, seconds: settings.fast });
+      phases.push({ kind: "slow", label: "Caminhando", round: i, seconds: settings.slow });
+    }
+    return phases;
+  }
+
+  var phases = buildPhases();
+  var phaseIdx = 0;
+  var remaining = phases.length ? phases[0].seconds : 0;
+  var endsAt = null;
+  var tickTimer = null;
+  var state = "idle"; // idle | running | paused | done
+  var wakeLock = null;
+  var sessionId = null;
+
+  function totalSeconds() { return phases.reduce(function (a, p) { return a + p.seconds; }, 0); }
+  function elapsedSeconds() {
+    var done = phases.slice(0, phaseIdx).reduce(function (a, p) { return a + p.seconds; }, 0);
+    var cur = phases[phaseIdx] ? phases[phaseIdx].seconds - remaining : 0;
+    return done + cur;
+  }
+
+  function syncSettingsInputs() {
+    els.warmupInput.value = settings.warmup;
+    els.roundsInput.value = settings.rounds;
+    els.fastInput.value = settings.fast;
+    els.slowInput.value = settings.slow;
+    var total = settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow);
+    els.protocolSummary.textContent =
+      "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
+      " rodadas de " + fmtDur(settings.fast) + " correndo e " + fmtDur(settings.slow) +
+      " caminhando. Total: " + fmtDur(total) + ".";
+  }
+
+  function render() {
+    var phase = phases[phaseIdx];
+    els.timerCard.className = "card timer-card" +
+      (state === "done" ? " done" : phase ? " " + phase.kind : "");
+    if (state === "done") {
+      els.phaseLabel.textContent = "Treino concluído 🎉";
+      els.timer.textContent = "00:00";
+      els.roundLabel.textContent = settings.rounds + " rodadas completas. Bom trabalho, Carlos!";
+      els.nextLabel.textContent = "";
+    } else if (phase) {
+      els.phaseLabel.textContent =
+        state === "paused" ? "Pausado · " + phase.label : phase.label;
+      els.timer.textContent = fmt(remaining);
+      els.roundLabel.textContent = phase.kind === "warmup"
+        ? "Aquecimento · depois vêm " + settings.rounds + " rodadas"
+        : "Rodada " + phase.round + " de " + settings.rounds;
+      var next = phases[phaseIdx + 1];
+      els.nextLabel.textContent = next
+        ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
+        : "Última fase do treino";
+    }
+    var pct = totalSeconds() ? Math.round(elapsedSeconds() / totalSeconds() * 100) : 0;
+    els.progressFill.style.width = pct + "%";
+    els.progressBar.setAttribute("aria-valuenow", pct);
+    els.mainBtn.textContent =
+      state === "running" ? "Pausar" :
+      state === "paused" ? "Continuar" :
+      state === "done" ? "Treinar de novo" : "Iniciar treino";
+    els.resetBtn.disabled = state === "idle";
+    var lockInputs = state === "running" || state === "paused";
+    [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput]
+      .forEach(function (i) { i.disabled = lockInputs; });
+  }
+
+  function beepAndVibrate() {
+    try { els.beep.currentTime = 0; els.beep.play(); } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }
+
+  function requestWakeLock() {
+    if ("wakeLock" in navigator) {
+      navigator.wakeLock.request("screen").then(function (wl) { wakeLock = wl; }).catch(function () {});
+    }
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (state === "running" && !document.hidden) requestWakeLock();
+  });
+
+  // Sessao de pushes no servidor: avisa nas trocas mesmo com a tela bloqueada
+  function serverPhases() {
+    var list = [];
+    for (var i = phaseIdx; i < phases.length; i++) {
+      var secs = i === phaseIdx ? Math.round(remaining) : phases[i].seconds;
+      var next = phases[i + 1];
+      list.push({
+        seconds: secs,
+        title: next ? (next.kind === "fast" ? "🏃 Correndo!" : "🚶 Caminhando") : "🎉 Treino concluído",
+        body: next
+          ? (next.kind === "fast"
+              ? "Rodada " + next.round + " de " + settings.rounds + ": acelera por " + fmtDur(next.seconds) + "."
+              : "Respira: caminha por " + fmtDur(next.seconds) + ".")
+          : settings.rounds + " rodadas completas. Bom trabalho!"
+      });
+    }
+    return list;
+  }
+  function startServerSession() {
+    fetch(API + "/esteira/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phases: serverPhases() })
+    }).then(function (r) { return r.json(); })
+      .then(function (d) { sessionId = d.session || null; })
+      .catch(function () {});
+  }
+  function stopServerSession() {
+    if (!sessionId) return;
+    var id = sessionId; sessionId = null;
+    fetch(API + "/esteira/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: id })
+    }).catch(function () {});
+  }
+
+  function tick() {
+    remaining = Math.max(0, (endsAt - Date.now()) / 1000);
+    if (remaining <= 0) {
+      phaseIdx++;
+      beepAndVibrate();
+      if (phaseIdx >= phases.length) {
+        state = "done";
+        clearInterval(tickTimer); tickTimer = null;
+        releaseWakeLock();
+        render();
+        return;
+      }
+      remaining = phases[phaseIdx].seconds;
+      endsAt = Date.now() + remaining * 1000;
+    }
+    render();
+  }
+
+  function startRunning() {
+    state = "running";
+    endsAt = Date.now() + remaining * 1000;
+    clearInterval(tickTimer);
+    tickTimer = setInterval(tick, 250);
+    requestWakeLock();
+    startServerSession();
+    render();
+  }
+
+  els.mainBtn.addEventListener("click", function () {
+    if (state === "running") {
+      state = "paused";
+      remaining = Math.max(0, (endsAt - Date.now()) / 1000);
+      clearInterval(tickTimer); tickTimer = null;
+      releaseWakeLock();
+      stopServerSession();
+      render();
+    } else if (state === "done") {
+      reset();
+      startRunning();
+    } else {
+      startRunning();
+    }
+  });
+
+  function reset() {
+    state = "idle";
+    phases = buildPhases();
+    phaseIdx = 0;
+    remaining = phases.length ? phases[0].seconds : 0;
+    clearInterval(tickTimer); tickTimer = null;
+    releaseWakeLock();
+    stopServerSession();
+    render();
+  }
+  els.resetBtn.addEventListener("click", reset);
+
+  [["warmupInput","warmup"],["roundsInput","rounds"],["fastInput","fast"],["slowInput","slow"]]
+  .forEach(function (pair) {
+    els[pair[0]].addEventListener("change", function () {
+      var v = parseInt(els[pair[0]].value, 10);
+      if (!isNaN(v) && v >= 0) {
+        settings[pair[1]] = v;
+        try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+      }
+      syncSettingsInputs();
+      if (state === "idle" || state === "done") reset();
+    });
+  });
+
+  syncSettingsInputs();
+  render();
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var API = "https://carlosesilvadev.sytes.net/meudia-push";
+  var btn = document.getElementById("pushBtn");
+  var status = document.getElementById("pushStatus");
+  if (!btn) return;
+  var hideTimer = null;
+  function showStatus(msg, sticky) {
+    status.textContent = msg;
+    status.classList.add("show");
+    if (hideTimer) clearTimeout(hideTimer);
+    if (!sticky) hideTimer = setTimeout(function () { status.classList.remove("show"); }, 6000);
+  }
+  function setState(on) {
+    btn.classList.toggle("on", !!on);
+    var label = on ? "Desativar notificações" : "Ativar notificações";
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  var supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (!supported) {
+    btn.addEventListener("click", function () {
+      showStatus(isIOS && !standalone
+        ? "No iPhone, instale o app na tela de início (Compartilhar → Adicionar à Tela de Início) e abra por lá para ativar as notificações."
+        : "Este navegador não suporta notificações push.", true);
+    });
+    return;
+  }
+  function urlBase64ToUint8Array(base64) {
+    var padding = "=".repeat((4 - base64.length % 4) % 4);
+    var b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = window.atob(b64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  var registration = null, currentSub = null, busy = false;
+  navigator.serviceWorker.register("sw.js").then(function (reg) {
+    registration = reg;
+    return reg.pushManager.getSubscription();
+  }).then(function (sub) {
+    currentSub = sub;
+    setState(!!sub && Notification.permission === "granted");
+  }).catch(function () {});
+
+  function subscribe() {
+    return Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") throw new Error("permissao");
+      return navigator.serviceWorker.ready;
+    }).then(function (reg) {
+      registration = reg;
+      return fetch(API + "/vapid-public-key").then(function (r) { return r.json(); });
+    }).then(function (data) {
+      return registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(data.key)
+      });
+    }).then(function (sub) {
+      currentSub = sub;
+      return fetch(API + "/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app: "esteira", subscription: sub.toJSON() })
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error("servidor");
+      setState(true);
+      showStatus("Notificações ativadas. Cada troca de ritmo chega como aviso, mesmo com a tela bloqueada. ✅");
+    });
+  }
+  function unsubscribe() {
+    var endpoint = currentSub ? currentSub.endpoint : "";
+    var done = function () {
+      currentSub = null;
+      setState(false);
+      showStatus("Notificações desativadas neste aparelho.");
+    };
+    return fetch(API + "/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: endpoint })
+    }).catch(function () {}).then(function () {
+      return currentSub ? currentSub.unsubscribe() : true;
+    }).then(done, done);
+  }
+  btn.addEventListener("click", function () {
+    if (busy) return;
+    busy = true; btn.disabled = true;
+    var action = currentSub ? unsubscribe() : subscribe();
+    action.catch(function (e) {
+      if (e && e.message === "permissao") {
+        showStatus("Permissão negada. Ative em Ajustes → Notificações → Esteira e toque no sino de novo.", true);
+      } else {
+        showStatus("Algo falhou. Confira a conexão e tente de novo.", true);
+      }
+    }).then(function () { busy = false; btn.disabled = false; });
+  });
+})();
+</script>
 </body>
 </html>
