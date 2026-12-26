@@ -313,6 +313,7 @@
     <div id="historyList"></div>
     <div class="controls" style="margin-top:12px">
       <button type="button" class="btn btn-primary" id="shareBtn">Compartilhar resumo</button>
+      <button type="button" class="btn btn-ghost" id="clearHistoryBtn">Limpar histórico</button>
     </div>
   </section>
 
@@ -644,6 +645,14 @@
   }
 
   document.getElementById("shareBtn").addEventListener("click", shareSummary);
+  document.getElementById("clearHistoryBtn").addEventListener("click", function () {
+    if (!history.length) { showToast("Histórico já está vazio"); return; }
+    if (!window.confirm("Apagar todo o histórico de treinos? Não dá pra desfazer.")) return;
+    history = [];
+    try { window.localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+    renderHistory();
+    showToast("Histórico limpo 🧹");
+  });
   document.querySelectorAll("[data-rpe]").forEach(function (b) {
     b.addEventListener("click", function () { answerRpe(b.getAttribute("data-rpe")); });
   });
