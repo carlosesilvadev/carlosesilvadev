@@ -897,6 +897,8 @@
 (function () {
   "use strict";
   var API = "https://carlosesilvadev.sytes.net/meudia-push";
+  var CLIENT_ID = null;
+  try { CLIENT_ID = window.localStorage.getItem("esteira:client:v1"); } catch (e) {}
   var btn = document.getElementById("pushBtn");
   var status = document.getElementById("pushStatus");
   if (!btn) return;
