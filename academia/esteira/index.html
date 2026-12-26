@@ -215,6 +215,23 @@
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.55); backdrop-filter:blur(4px)}
   .timer-card .fs-btn{width:52px; height:52px; padding:0; display:inline-flex;
     align-items:center; justify-content:center; font-size:20px}
+
+  /* --- design system pass (frontend_design skill) --- */
+  :root{--radius:20px; --shadow:0 2px 10px rgba(22,33,26,.08), 0 1px 3px rgba(22,33,26,.08)}
+  h2{font-size:20px; font-weight:800; letter-spacing:-.01em; margin:0 0 6px}
+  .card{padding:18px}
+  .timer-card{padding:22px 18px}
+  .btn{transition:transform .15s ease, background .2s ease, box-shadow .2s ease}
+  .btn:active{transform:scale(.97)}
+  .scene-btn{transition:transform .15s ease, box-shadow .2s ease, border-color .2s ease}
+  .scene-btn:active{transform:scale(.97)}
+  .scene-btn[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent), var(--shadow)}
+  .wheel{border-radius:16px}
+  .wheel-input{border-radius:14px}
+  label{font-size:14px; font-weight:700; color:var(--dim)}
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.01ms !important; transition-duration:.01ms !important}
+  }
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -278,8 +295,8 @@
     <div class="controls">
       <button type="button" class="btn btn-primary icon-btn" id="mainBtn" aria-label="Iniciar treino" title="Iniciar treino"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
       <button type="button" class="btn btn-ghost icon-btn" id="resetBtn" disabled aria-label="Encerrar" title="Encerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
-      <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do vídeo e voz" title="Som do vídeo e voz">🔊</button>
-      <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia">⛶</button>
+      <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do vídeo e voz" title="Som do vídeo e voz"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg></button>
+      <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
     </div>
     </div>
   </section>
@@ -308,7 +325,7 @@
   </section>
 
   <section class="card settings" id="rpeCard" aria-label="Avaliação de esforço" style="display:none">
-    <h2>Como foi o treino? 🧠</h2>
+    <h2>Como foi o treino?</h2>
     <p id="rpeText">Sua resposta ajusta a progressão do retorno.</p>
     <div class="controls" style="margin-top:0">
       <button type="button" class="btn btn-ghost" data-rpe="facil">😌 Fácil</button>
@@ -318,7 +335,7 @@
   </section>
 
   <section class="card settings" aria-label="Histórico de treinos">
-    <h2>Histórico 📊</h2>
+    <h2>Histórico</h2>
     <p id="historyText">Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.</p>
     <div id="historyList"></div>
     <div class="controls" style="margin-top:12px">
@@ -328,7 +345,7 @@
   </section>
 
   <section class="card settings" aria-label="Progressão de retorno">
-    <h2>Retorno progressivo 📈</h2>
+    <h2>Retorno progressivo</h2>
     <p id="planText"></p>
     <div class="controls" style="margin-top:0">
       <button type="button" class="btn btn-primary" id="planApply">Aplicar sugestão</button>
@@ -1063,7 +1080,7 @@
     applyScene();
   });
   var soundBtn = document.getElementById("soundBtn");
-  function syncSoundBtn() { soundBtn.textContent = soundOn ? "🔊" : "🔇"; }
+  function syncSoundBtn() { soundBtn.innerHTML = soundOn ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>' : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>'; }
   soundBtn.addEventListener("click", function () {
     unlockVoice();
     soundOn = !soundOn;
@@ -1122,7 +1139,7 @@
     if (on && !immersiveOn) flashUI();
     if (!on && immersiveOn) setUi(true);
     immersiveOn = on;
-    document.getElementById("fsBtn").textContent = on ? "✕" : "⛶";
+    document.getElementById("fsBtn").innerHTML = on ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>';
   }
   document.getElementById("fsBtn").addEventListener("click", function () {
     if (immersiveOn) {
