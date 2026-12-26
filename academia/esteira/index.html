@@ -954,9 +954,14 @@
       registration = reg;
       return fetch(API + "/vapid-public-key").then(function (r) { return r.json(); });
     }).then(function (data) {
-      return registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(data.key)
+      // remove inscricao antiga (ex.: apos reinstalar o atalho) e cria uma nova
+      return registration.pushManager.getSubscription().then(function (old) {
+        return old ? old.unsubscribe().catch(function () {}) : true;
+      }).then(function () {
+        return registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(data.key)
+        });
       });
     }).then(function (sub) {
       currentSub = sub;
@@ -998,7 +1003,7 @@
       if (e && e.message === "permissao") {
         showStatus("Permissão negada. Ative em Ajustes → Notificações → Esteira e toque no sino de novo.", true);
       } else {
-        showStatus("Algo falhou. Confira a conexão e tente de novo.", true);
+        showStatus("Algo falhou (" + (e && e.name ? e.name : "erro") + "). Feche e abra o app pelo ícone e tente de novo.", true);
       }
     }).then(function () { busy = false; btn.disabled = false; });
   });
