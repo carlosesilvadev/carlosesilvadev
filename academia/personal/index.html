@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Personal</title>
+<meta name="description" content="Análise de exercício em tempo real pela câmera: contagem de repetições e feedback de amplitude.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Personal">
+<style>
+  :root{
+    --bg:#f3f6f1; --surface:#ffffff; --surface-alt:#e8efe6;
+    --text:#16211a; --dim:#5c6f61; --border:#d9e4d8;
+    --accent:#166534; --on-accent:#ffffff;
+    --amber:#b45309; --amber-bg:#fef3c7; --terra:#c2410c; --blue:#1d4ed8;
+    --shadow:0 1px 3px rgba(22,33,26,.12); --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e130f; --surface:#18201a; --surface-alt:#212c23;
+      --text:#edf3ec; --dim:#9db3a2; --border:#2a382d;
+      --accent:#4ade80; --on-accent:#052e12;
+      --amber:#fbbf24; --amber-bg:#2e2410; --terra:#fb923c; --blue:#60a5fa;
+      --shadow:0 1px 3px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text); overflow-x:hidden;
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),16px);
+  }
+  button{font:inherit; cursor:pointer; min-height:44px}
+  button:disabled{cursor:default; opacity:.45}
+  button:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
+  .wrap{width:100%; max-width:640px; margin:0 auto; padding:24px 16px 40px}
+  .date{margin:0; font-size:14px; font-weight:600; color:var(--dim)}
+  h1{margin:4px 0 0; font-size:32px; line-height:1.12; font-weight:800; letter-spacing:-.02em}
+  .subtitle{margin:6px 0 0; font-size:16px; color:var(--dim)}
+  .card{background:var(--surface); border-radius:var(--radius); box-shadow:var(--shadow); border:1px solid var(--border)}
+  .exercises{margin-top:18px; padding:14px}
+  .exercises h2{margin:0 0 10px; font-size:15px; font-weight:800; color:var(--dim); text-transform:uppercase; letter-spacing:.04em}
+  .seg{display:flex; gap:8px; flex-wrap:wrap}
+  .seg button{
+    flex:1 1 30%; min-width:96px; border:1px solid var(--border); background:var(--surface-alt);
+    color:var(--text); border-radius:999px; padding:10px 8px; font-weight:700;
+    transition:background .2s ease, color .2s ease, transform .15s ease;
+  }
+  .seg button:active{transform:scale(.97)}
+  .seg button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent); border-color:transparent}
+  .stage-card{margin-top:14px; padding:12px}
+  .stage{
+    position:relative; width:100%; aspect-ratio:3/4; max-height:62vh; margin:0 auto;
+    border-radius:14px; overflow:hidden; background:#10160f;
+  }
+  .stage video,.stage canvas{
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  }
+  .stage video.mirror,.stage canvas.mirror{transform:scaleX(-1)}
+  .overlay{
+    position:absolute; left:10px; right:10px; top:10px; display:flex; gap:8px;
+    justify-content:space-between; pointer-events:none;
+  }
+  .pill{
+    background:rgba(10,16,11,.62); color:#fff; border:1px solid rgba(255,255,255,.35);
+    border-radius:999px; padding:6px 14px; font-weight:800; font-size:15px;
+    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  .pill small{display:block; font-size:11px; font-weight:600; opacity:.8; text-align:center}
+  .pill .big{font-size:26px; line-height:1.05; text-align:center}
+  .feedback{
+    position:absolute; left:10px; right:10px; bottom:10px; text-align:center; pointer-events:none;
+    background:rgba(10,16,11,.62); color:#fff; border:1px solid rgba(255,255,255,.35);
+    border-radius:14px; padding:10px 12px; font-size:20px; font-weight:800;
+    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  .feedback.good{color:#86efac}
+  .feedback.warn{color:#fcd34d}
+  .placeholder{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:10px; padding:24px; text-align:center; color:#e7f0e6;
+  }
+  .placeholder svg{width:54px; height:54px; color:#86efac}
+  .placeholder p{margin:0; font-size:16px; line-height:1.45; max-width:300px}
+  .placeholder .err{color:#fca5a5; font-weight:700}
+  .controls{margin-top:14px; display:flex; gap:8px; flex-wrap:wrap}
+  .controls button{
+    border-radius:999px; border:1px solid var(--border); background:var(--surface);
+    color:var(--text); font-weight:700; padding:10px 16px; display:inline-flex;
+    align-items:center; gap:8px; justify-content:center; transition:transform .15s ease;
+  }
+  .controls button:active{transform:scale(.97)}
+  .controls button svg{width:19px; height:19px}
+  .controls .primary{flex:1 1 160px; background:var(--accent); color:var(--on-accent); border-color:transparent; font-size:17px; padding:14px 16px}
+  .controls .primary.stop{background:var(--terra); color:#fff}
+  .controls button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent); border-color:transparent}
+  .hint{margin:14px 2px 0; font-size:14px; line-height:1.5; color:var(--dim)}
+  .hint strong{color:var(--text)}
+  footer{margin-top:22px; text-align:center; font-size:13px; color:var(--dim)}
+  footer a{color:var(--accent); font-weight:700}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="date" id="today"></p>
+    <h1>Personal</h1>
+    <p class="subtitle">Contagem de repetições e feedback pela câmera, em tempo real.</p>
+  </header>
+
+  <section class="card exercises" aria-label="Exercício">
+    <h2>Exercício</h2>
+    <div class="seg" id="exerciseSeg">
+      <button type="button" data-ex="squat" aria-pressed="true">Agachamento</button>
+      <button type="button" data-ex="pushup" aria-pressed="false">Flexão</button>
+      <button type="button" data-ex="curl" aria-pressed="false">Rosca direta</button>
+    </div>
+  </section>
+
+  <section class="card stage-card" aria-label="Câmera">
+    <div class="stage" id="stage">
+      <video id="cam" class="mirror" playsinline muted autoplay></video>
+      <canvas id="overlay" class="mirror"></canvas>
+      <div class="overlay" id="stats" hidden>
+        <div class="pill"><small>Reps</small><div class="big" id="repCount">0</div></div>
+        <div class="pill"><small>Ângulo</small><div class="big" id="angleNow">–</div></div>
+        <div class="pill"><small>Fase</small><div class="big" id="phaseNow" style="font-size:18px;padding-top:4px">–</div></div>
+      </div>
+      <div class="feedback" id="feedback" hidden>Entre no enquadramento</div>
+      <div class="placeholder" id="placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <p id="placeholderText">Apoie o celular a uns 2–3 m, com o corpo inteiro no quadro e boa luz. O vídeo é analisado <strong>só no seu aparelho</strong> — nada sai daqui.</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="toggleBtn">Iniciar câmera</button>
+      <button type="button" id="resetBtn" aria-label="Zerar contagem">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        Zerar
+      </button>
+      <button type="button" id="flipBtn" aria-label="Alternar câmera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h14"/><path d="M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H3"/></svg>
+        Virar
+      </button>
+      <button type="button" id="voiceBtn" aria-pressed="false" aria-label="Voz contando as repetições">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
+        Voz
+      </button>
+    </div>
+    <p class="hint" id="exerciseHint"></p>
+  </section>
+
+  <footer>Protótipo · <a href="../esteira/">Esteira</a> · <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a></footer>
+</div>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+// personal-v1
+var MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+var WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+
+// Índices MediaPipe Pose: 11/12 ombros, 13/14 cotovelos, 15/16 pulsos,
+// 23/24 quadril, 25/26 joelhos, 27/28 tornozelos.
+var CONNECTIONS = [
+  [11,12],[11,13],[13,15],[12,14],[14,16],
+  [11,23],[12,24],[23,24],
+  [23,25],[25,27],[24,26],[26,28],
+  [27,29],[29,31],[28,30],[30,32],[27,31],[28,32]
+];
+
+var EXERCISES = {
+  squat: {
+    label: "Agachamento",
+    joints: [[23,25,27],[24,26,28]],       // quadril-joelho-tornozelo
+    downBelow: 115, upAbove: 160,          // conta ao descer de 115 e voltar acima de 160
+    goodMin: 95, shallowMin: 110,          // amplitude: <=95 boa, >110 rasa
+    downWord: "Descendo", upWord: "Subindo",
+    shallowMsg: "Desce mais", goodMsg: "Boa amplitude!",
+    hint: "<strong>Agachamento:</strong> de frente ou de lado, corpo inteiro no quadro. A rep conta quando o joelho dobra bem e você volta a ficar em pé."
+  },
+  pushup: {
+    label: "Flexão",
+    joints: [[11,13,15],[12,14,16]],       // ombro-cotovelo-pulso
+    downBelow: 115, upAbove: 155,
+    goodMin: 95, shallowMin: 110,
+    downWord: "Descendo", upWord: "Subindo",
+    shallowMsg: "Desce mais o peito", goodMsg: "Boa amplitude!",
+    hint: "<strong>Flexão:</strong> celular de lado, na altura do chão ou apoiado, pegando o corpo todo. A rep conta ao dobrar o cotovelo e estender de volta."
+  },
+  curl: {
+    label: "Rosca direta",
+    joints: [[11,13,15],[12,14,16]],       // ombro-cotovelo-pulso
+    downBelow: 60, upAbove: 140,           // contrai abaixo de 60, estende acima de 140
+    goodMin: 45, shallowMin: 60,
+    downWord: "Contraindo", upWord: "Estendendo",
+    shallowMsg: "Estende mais embaixo", goodMsg: "Boa amplitude!",
+    hint: "<strong>Rosca direta:</strong> de frente, tronco e braços no quadro. A rep conta ao contrair até perto do ombro e estender o braço embaixo."
+  }
+};
+
+var els = {
+  today: document.getElementById("today"),
+  seg: document.getElementById("exerciseSeg"),
+  video: document.getElementById("cam"),
+  canvas: document.getElementById("overlay"),
+  stats: document.getElementById("stats"),
+  repCount: document.getElementById("repCount"),
+  angleNow: document.getElementById("angleNow"),
+  phaseNow: document.getElementById("phaseNow"),
+  feedback: document.getElementById("feedback"),
+  placeholder: document.getElementById("placeholder"),
+  placeholderText: document.getElementById("placeholderText"),
+  toggleBtn: document.getElementById("toggleBtn"),
+  resetBtn: document.getElementById("resetBtn"),
+  flipBtn: document.getElementById("flipBtn"),
+  voiceBtn: document.getElementById("voiceBtn"),
+  hint: document.getElementById("exerciseHint")
+};
+var ctx = els.canvas.getContext("2d");
+
+els.today.textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+var exercise = "squat";
+var landmarker = null;
+var stream = null;
+var running = false;
+var facing = "user";
+var rafId = null;
+var lastVideoTime = -1;
+var reps = 0;
+var state = "up";            // "up" (estendido) | "down" (contraído/descido)
+var cycleMin = 999;          // menor ângulo do ciclo atual
+var cycleMax = 0;            // maior ângulo do ciclo atual
+var smoothAngle = null;
+var prevAngle = null;
+var voiceOn = false;
+var lastSeenAt = 0;
+
+function setHint() { els.hint.innerHTML = EXERCISES[exercise].hint; }
+setHint();
+
+els.seg.addEventListener("click", function (e) {
+  var btn = e.target.closest ? e.target.closest("button[data-ex]") : null;
+  if (!btn) return;
+  exercise = btn.getAttribute("data-ex");
+  els.seg.querySelectorAll("button").forEach(function (b) {
+    b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+  });
+  resetCount();
+  setHint();
+});
+
+function resetCount() {
+  reps = 0; state = "up"; cycleMin = 999; cycleMax = 0; smoothAngle = null; prevAngle = null;
+  els.repCount.textContent = "0";
+  els.angleNow.textContent = "–";
+  els.phaseNow.textContent = "–";
+  if (running) showFeedback("Entre no enquadramento", "");
+}
+els.resetBtn.addEventListener("click", resetCount);
+
+function showFeedback(msg, kind) {
+  els.feedback.textContent = msg;
+  els.feedback.className = "feedback" + (kind ? " " + kind : "");
+}
+
+function speak(text) {
+  if (!voiceOn || !window.speechSynthesis) return;
+  try {
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "pt-BR";
+    u.rate = 1.05;
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+els.voiceBtn.addEventListener("click", function () {
+  voiceOn = !voiceOn;
+  els.voiceBtn.setAttribute("aria-pressed", voiceOn ? "true" : "false");
+  if (voiceOn) speak("Voz ligada");
+  else if (window.speechSynthesis) window.speechSynthesis.cancel();
+});
+
+function angleAt(a, b, c) {
+  var abx = a.x - b.x, aby = a.y - b.y;
+  var cbx = c.x - b.x, cby = c.y - b.y;
+  var dot = abx * cbx + aby * cby;
+  var mag = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
+  if (!mag) return null;
+  var cos = Math.max(-1, Math.min(1, dot / mag));
+  return Math.acos(cos) * 180 / Math.PI;
+}
+
+function jointAngle(landmarks) {
+  var cfg = EXERCISES[exercise];
+  var vals = [];
+  cfg.joints.forEach(function (j) {
+    var a = landmarks[j[0]], b = landmarks[j[1]], c = landmarks[j[2]];
+    if (!a || !b || !c) return;
+    var vis = Math.min(a.visibility || 0, b.visibility || 0, c.visibility || 0);
+    if (vis < 0.5) return;
+    var ang = angleAt(a, b, c);
+    if (ang !== null) vals.push(ang);
+  });
+  if (!vals.length) return null;
+  return vals.reduce(function (s, v) { return s + v; }, 0) / vals.length;
+}
+
+function updateReps(angle) {
+  var cfg = EXERCISES[exercise];
+  if (smoothAngle === null) smoothAngle = angle;
+  else smoothAngle = smoothAngle * 0.6 + angle * 0.4;
+  var a = smoothAngle;
+
+  cycleMin = Math.min(cycleMin, a);
+  cycleMax = Math.max(cycleMax, a);
+
+  var phase = "–";
+  if (prevAngle !== null) {
+    if (a < prevAngle - 0.4) phase = cfg.downWord;
+    else if (a > prevAngle + 0.4) phase = cfg.upWord;
+  }
+  prevAngle = a;
+  els.phaseNow.textContent = phase;
+  els.angleNow.textContent = Math.round(a) + "°";
+
+  if (state === "up" && a < cfg.downBelow) {
+    state = "down";
+    cycleMin = a;
+  } else if (state === "down" && a > cfg.upAbove) {
+    state = "up";
+    reps += 1;
+    els.repCount.textContent = String(reps);
+    var msg, kind;
+    if (exercise === "curl" && cycleMax < cfg.upAbove) {
+      msg = cfg.shallowMsg; kind = "warn";
+    } else if (cycleMin <= cfg.goodMin) {
+      msg = cfg.goodMsg; kind = "good";
+    } else if (cycleMin > cfg.shallowMin) {
+      msg = cfg.shallowMsg; kind = "warn";
+    } else {
+      msg = "Rep " + reps + " ✓"; kind = "good";
+    }
+    showFeedback(msg, kind);
+    speak(String(reps));
+    cycleMin = 999; cycleMax = a;
+  }
+}
+
+function drawSkeleton(landmarks) {
+  var w = els.canvas.width, h = els.canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  if (!landmarks) return;
+  ctx.lineWidth = Math.max(3, w / 160);
+  ctx.strokeStyle = "rgba(74,222,128,.95)";
+  ctx.lineCap = "round";
+  CONNECTIONS.forEach(function (pair) {
+    var a = landmarks[pair[0]], b = landmarks[pair[1]];
+    if (!a || !b) return;
+    if ((a.visibility || 0) < 0.4 || (b.visibility || 0) < 0.4) return;
+    ctx.beginPath();
+    ctx.moveTo(a.x * w, a.y * h);
+    ctx.lineTo(b.x * w, b.y * h);
+    ctx.stroke();
+  });
+  ctx.fillStyle = "#ffffff";
+  landmarks.forEach(function (p) {
+    if ((p.visibility || 0) < 0.4) return;
+    ctx.beginPath();
+    ctx.arc(p.x * w, p.y * h, Math.max(3, w / 130), 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function loop() {
+  if (!running) return;
+  rafId = requestAnimationFrame(loop);
+  var v = els.video;
+  if (!landmarker || v.readyState < 2 || v.currentTime === lastVideoTime) return;
+  lastVideoTime = v.currentTime;
+
+  if (els.canvas.width !== v.videoWidth || els.canvas.height !== v.videoHeight) {
+    els.canvas.width = v.videoWidth;
+    els.canvas.height = v.videoHeight;
+  }
+
+  var result;
+  try {
+    result = landmarker.detectForVideo(v, performance.now());
+  } catch (e) {
+    return;
+  }
+  var landmarks = result && result.landmarks && result.landmarks[0];
+  if (!landmarks) {
+    drawSkeleton(null);
+    if (performance.now() - lastSeenAt > 1200) {
+      showFeedback("Entre no enquadramento", "");
+      els.phaseNow.textContent = "–";
+    }
+    return;
+  }
+  lastSeenAt = performance.now();
+  drawSkeleton(landmarks);
+  var angle = jointAngle(landmarks);
+  if (angle === null) {
+    showFeedback("Mostre o corpo todo no quadro", "warn");
+    return;
+  }
+  updateReps(angle);
+}
+
+async function loadModel() {
+  if (landmarker) return landmarker;
+  var vision = await FilesetResolver.forVisionTasks(WASM_URL);
+  var base = {
+    baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+    runningMode: "VIDEO",
+    numPoses: 1
+  };
+  try {
+    landmarker = await PoseLandmarker.createFromOptions(vision, base);
+  } catch (e) {
+    base.baseOptions.delegate = "CPU";
+    landmarker = await PoseLandmarker.createFromOptions(vision, base);
+  }
+  return landmarker;
+}
+
+async function startCamera() {
+  els.toggleBtn.disabled = true;
+  els.placeholder.style.display = "flex";
+  els.placeholderText.innerHTML = "Carregando o modelo de pose…";
+  try {
+    await loadModel();
+    els.placeholderText.innerHTML = "Abrindo a câmera…";
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 960 } },
+      audio: false
+    });
+    els.video.srcObject = stream;
+    els.video.classList.toggle("mirror", facing === "user");
+    els.canvas.classList.toggle("mirror", facing === "user");
+    await els.video.play();
+    running = true;
+    lastVideoTime = -1;
+    lastSeenAt = performance.now();
+    els.placeholder.style.display = "none";
+    els.stats.hidden = false;
+    els.feedback.hidden = false;
+    showFeedback("Entre no enquadramento", "");
+    els.toggleBtn.textContent = "Parar câmera";
+    els.toggleBtn.classList.add("stop");
+    loop();
+  } catch (e) {
+    running = false;
+    els.placeholder.style.display = "flex";
+    var name = (e && e.name) ? e.name : "Erro";
+    var extra = name === "NotAllowedError"
+      ? "Permita o acesso à câmera nos ajustes do navegador e tente de novo."
+      : "Confira a conexão (o modelo baixa na primeira vez) e tente de novo.";
+    els.placeholderText.innerHTML = "<span class=\"err\">Não consegui iniciar (" + name + ").</span><br>" + extra;
+    els.toggleBtn.textContent = "Iniciar câmera";
+    els.toggleBtn.classList.remove("stop");
+  } finally {
+    els.toggleBtn.disabled = false;
+  }
+}
+
+function stopCamera() {
+  running = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  stream = null;
+  els.video.srcObject = null;
+  ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+  els.stats.hidden = true;
+  els.feedback.hidden = true;
+  els.placeholder.style.display = "flex";
+  els.placeholderText.innerHTML = "Câmera parada. Toque em iniciar quando quiser treinar de novo.";
+  els.toggleBtn.textContent = "Iniciar câmera";
+  els.toggleBtn.classList.remove("stop");
+}
+
+els.toggleBtn.addEventListener("click", function () {
+  if (running) stopCamera();
+  else startCamera();
+});
+
+els.flipBtn.addEventListener("click", function () {
+  facing = facing === "user" ? "environment" : "user";
+  if (running) {
+    stopCamera();
+    startCamera();
+  }
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(function () {});
+}
+</script>
+</body>
+</html>
