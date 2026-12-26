@@ -191,7 +191,7 @@
   .wheel::-webkit-scrollbar{display:none}
   .wheel-item{height:44px; display:flex; align-items:center; justify-content:center;
     scroll-snap-align:center; font-size:19px; font-weight:700; color:var(--dim)}
-  .wheel-item.sel{color:var(--accent); font-size:23px}
+  .wheel-item.sel{color:var(--accent); font-size:23px; visibility:hidden}
   .wheel-pad{height:44px}
   .wheel.locked{opacity:.45; pointer-events:none}
 
@@ -199,7 +199,7 @@
   .wheelwrap .wheel{margin-top:0; height:132px}
   .wheel-input{pointer-events:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
     width:76px; height:44px; text-align:center; font-size:23px; font-weight:800;
-    color:var(--accent); background:var(--surface); border:2px solid var(--accent);
+    color:var(--accent); background:var(--surface); opacity:1; border:2px solid var(--accent);
     border-radius:12px; padding:0; box-shadow:var(--shadow)}
   .wheel-input:disabled{opacity:.55}
   .scenes{margin-top:16px; padding:18px}
@@ -322,7 +322,7 @@
   </section>
 
 
-  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Cenários: sequências de clipes livres (Pexels) hospedadas no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. <a href="ajuda.html">Guia de uso e instalação 📖</a></p>
+  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, a voz anuncia cada troca. Cenários: vídeos únicos hospedados no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. <a href="ajuda.html">Guia de uso e instalação 📖</a></p>
 </main>
 
 
