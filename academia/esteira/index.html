@@ -192,8 +192,16 @@
   .wheel-item{height:44px; display:flex; align-items:center; justify-content:center;
     scroll-snap-align:center; font-size:19px; font-weight:700; color:var(--dim)}
   .wheel-item.sel{color:var(--accent); font-size:23px}
-  .wheel-pad{height:22px}
+  .wheel-pad{height:44px}
   .wheel.locked{opacity:.45; pointer-events:none}
+
+  .wheelwrap{position:relative; margin-top:6px}
+  .wheelwrap .wheel{margin-top:0; height:132px}
+  .wheel-input{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:76px; height:44px; text-align:center; font-size:23px; font-weight:800;
+    color:var(--accent); background:var(--surface); border:2px solid var(--accent);
+    border-radius:12px; padding:0; box-shadow:var(--shadow)}
+  .wheel-input:disabled{opacity:.55}
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -296,10 +304,10 @@
     <h2>HIIT</h2><p style="margin-top:-2px">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
     <p id="protocolSummary"></p>
     <div class="grid">
-      <div><label for="warmupInput">Aquecimento (min)</label><input id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1"><div class="wheel" id="warmupInputWheel" aria-hidden="true"></div></div>
-      <div><label for="roundsInput">Rodadas</label><input id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1"><div class="wheel" id="roundsInputWheel" aria-hidden="true"></div></div>
-      <div><label for="fastInput">Correndo (seg)</label><input id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5"><div class="wheel" id="fastInputWheel" aria-hidden="true"></div></div>
-      <div><label for="slowInput">Caminhando (seg)</label><input id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5"><div class="wheel" id="slowInputWheel" aria-hidden="true"></div></div>
+      <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><input class="wheel-input" id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1" aria-label="Valor"></div></div>
+      <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><input class="wheel-input" id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1" aria-label="Valor"></div></div>
+      <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><input class="wheel-input" id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
+      <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><input class="wheel-input" id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
     </div>
   </section>
 
