@@ -283,6 +283,17 @@
     </div>
   </section>
 
+  <section class="card settings" aria-label="HIIT">
+    <h2>HIIT</h2><p style="margin-top:-2px">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
+    <p id="protocolSummary"></p>
+    <div class="grid">
+      <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><input class="wheel-input" id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1" aria-label="Valor"></div></div>
+      <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><input class="wheel-input" id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1" aria-label="Valor"></div></div>
+      <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><input class="wheel-input" id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
+      <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><input class="wheel-input" id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
+    </div>
+  </section>
+
   <section class="card settings" id="rpeCard" aria-label="Avaliação de esforço" style="display:none">
     <h2>Como foi o treino? 🧠</h2>
     <p id="rpeText">Sua resposta ajusta a progressão do retorno.</p>
@@ -311,16 +322,6 @@
     </div>
   </section>
 
-  <section class="card settings" aria-label="HIIT">
-    <h2>HIIT</h2><p style="margin-top:-2px">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
-    <p id="protocolSummary"></p>
-    <div class="grid">
-      <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><input class="wheel-input" id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1" aria-label="Valor"></div></div>
-      <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><input class="wheel-input" id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1" aria-label="Valor"></div></div>
-      <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><input class="wheel-input" id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
-      <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><input class="wheel-input" id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
-    </div>
-  </section>
 
   <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, toca o som e vibra. Cenários: sequências de clipes livres (Pexels) hospedadas no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. <a href="ajuda.html">Guia de uso e instalação 📖</a></p>
 </main>
