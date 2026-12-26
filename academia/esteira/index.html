@@ -208,6 +208,13 @@
   #rpeCard .btn{flex:1 1 0; min-width:0; padding:12px 6px; font-size:15px; white-space:nowrap}
 
   .icon-btn{font-size:26px; line-height:1; padding:14px 28px; min-width:96px}
+
+  .timer-card .controls{flex-wrap:wrap; justify-content:center; align-items:center}
+  .timer-card .icon-btn{min-width:76px; display:inline-flex; align-items:center; justify-content:center}
+  .timer-card.has-scene .btn-ghost{background:rgba(10,20,12,.45); color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.55); backdrop-filter:blur(4px)}
+  .timer-card .fs-btn{width:52px; height:52px; padding:0; display:inline-flex;
+    align-items:center; justify-content:center; font-size:20px}
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -269,8 +276,8 @@
       <div class="bar-fill" id="progressFill"></div>
     </div>
     <div class="controls">
-      <button type="button" class="btn btn-primary icon-btn" id="mainBtn" aria-label="Iniciar treino" title="Iniciar treino">▶</button>
-      <button type="button" class="btn btn-ghost icon-btn" id="resetBtn" disabled aria-label="Encerrar" title="Encerrar">⏹</button>
+      <button type="button" class="btn btn-primary icon-btn" id="mainBtn" aria-label="Iniciar treino" title="Iniciar treino"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+      <button type="button" class="btn btn-ghost icon-btn" id="resetBtn" disabled aria-label="Encerrar" title="Encerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do cenário" title="Som do cenário">🔊</button>
       <button type="button" class="btn btn-ghost fs-btn" id="voiceBtn" aria-label="Voz das trocas" title="Voz das trocas">🗣️</button>
       <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia">⛶</button>
@@ -737,8 +744,7 @@
     var pct = totalSeconds() ? Math.round(elapsedSeconds() / totalSeconds() * 100) : 0;
     els.progressFill.style.width = pct + "%";
     els.progressBar.setAttribute("aria-valuenow", pct);
-    els.mainBtn.textContent =
-      state === "running" ? "⏸" : "▶";
+    els.mainBtn.innerHTML = state === "running" ? ICON_PAUSE : ICON_PLAY;
     els.resetBtn.disabled = state === "idle";
     var lockInputs = state === "running" || state === "paused";
     [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput]
@@ -807,6 +813,8 @@
     else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   });
   syncVoiceBtn();
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
   function beepAndVibrate(kind) {
     if (!navigator.vibrate) return;
     if (kind === "fast") navigator.vibrate([120, 80, 120]);       // dois pulsos curtos: correr
@@ -914,7 +922,7 @@
   function startCountdown() {
     var n = 3;
     state = "countdown";
-    els.mainBtn.textContent = "⏹";
+    els.mainBtn.innerHTML = ICON_PAUSE;
     els.resetBtn.disabled = false;
     showToast("Prepare-se… " + n); speak(String(n));
     if (navigator.vibrate) navigator.vibrate([80]);
