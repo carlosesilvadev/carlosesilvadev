@@ -739,16 +739,33 @@
   var VOICE_KEY = "esteira:voice:v1";
   var voiceOn = true;
   try { voiceOn = window.localStorage.getItem(VOICE_KEY) !== "off"; } catch (e) {}
+  var VOICE_FILES = {
+    "Correndo!": "audio/correndo.mp3",
+    "Caminhando!": "audio/caminhando.mp3",
+    "Treino concluído!": "audio/concluido.mp3",
+    "Vai!": "audio/vai.mp3",
+    "3": "audio/tres.mp3",
+    "2": "audio/dois.mp3",
+    "1": "audio/um.mp3",
+    "Voz ativada": "audio/ativada.mp3"
+  };
+  var voiceAudio = null;
   function speak(text) {
-    if (!voiceOn || !("speechSynthesis" in window)) return;
+    if (!voiceOn) return;
+    var file = VOICE_FILES[text];
+    if (file) {
+      try {
+        if (voiceAudio) { voiceAudio.pause(); }
+        voiceAudio = new Audio(file);
+        voiceAudio.play().catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    if (!("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = "pt-BR"; u.rate = 1.05; u.pitch = 1;
-      var voices = window.speechSynthesis.getVoices();
-      for (var i = 0; i < voices.length; i++) {
-        if (voices[i].lang && voices[i].lang.toLowerCase().indexOf("pt") === 0) { u.voice = voices[i]; break; }
-      }
+      u.lang = "pt-BR"; u.rate = 1.05;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
