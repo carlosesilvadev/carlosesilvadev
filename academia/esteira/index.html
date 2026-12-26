@@ -197,7 +197,7 @@
 
   .wheelwrap{position:relative; margin-top:6px}
   .wheelwrap .wheel{margin-top:0; height:132px}
-  .wheel-input{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  .wheel-input{pointer-events:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
     width:76px; height:44px; text-align:center; font-size:23px; font-weight:800;
     color:var(--accent); background:var(--surface); border:2px solid var(--accent);
     border-radius:12px; padding:0; box-shadow:var(--shadow)}
@@ -577,6 +577,29 @@
       wheel.innerHTML = '<div class="wheel-pad"></div>' + vals.map(function (v) {
         return '<div class="wheel-item">' + v + "</div>";
       }).join("") + '<div class="wheel-pad"></div>';
+
+      // arrastar de qualquer ponto (inclusive sobre o numero central) gira a rodinha;
+      // toque curto no centro abre pra digitar
+      var wrap = wheel.parentElement;
+      var input = document.getElementById(w[0]);
+      var startY = null, startScroll = 0, moved = false;
+      wrap.addEventListener("touchstart", function (e) {
+        startY = e.touches[0].clientY; startScroll = wheel.scrollTop; moved = false;
+      }, { passive: true });
+      wrap.addEventListener("touchmove", function (e) {
+        if (startY === null) return;
+        var dy = startY - e.touches[0].clientY;
+        if (Math.abs(dy) > 4) moved = true;
+        if (moved) wheel.scrollTop = startScroll + dy;
+      }, { passive: true });
+      wrap.addEventListener("touchend", function () {
+        if (!moved && input && !input.disabled) {
+          input.style.pointerEvents = "auto";
+          input.focus(); input.select();
+          setTimeout(function () { input.style.pointerEvents = "none"; }, 300);
+        }
+        startY = null;
+      });
       var timer = null;
       wheel.addEventListener("scroll", function () {
         if (timer) clearTimeout(timer);
