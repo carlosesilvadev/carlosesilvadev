@@ -232,6 +232,9 @@
   @media (prefers-reduced-motion: reduce){
     *{animation-duration:.01ms !important; transition-duration:.01ms !important}
   }
+
+  .scene-video{transition:opacity .35s ease}
+  .scene-video.standby{opacity:0; pointer-events:none}
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -277,6 +280,7 @@
 
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
     <video class="scene-video" id="sceneVideo" playsinline preload="auto" aria-hidden="true"></video>
+    <video class="scene-video standby" id="sceneVideoNext" playsinline preload="auto" muted aria-hidden="true"></video>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
@@ -1021,15 +1025,33 @@
   try { soundOn = window.localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
   voiceOn = soundOn;
   var sceneVideo = document.getElementById("sceneVideo");
+  var standbyVideo = document.getElementById("sceneVideoNext");
   var playlist = [], clipIdx = 0;
   var SCENE_DIR = { cidade: "cidade-unico", praia: "praia-unico", mata: "mata-unico" };
+  function clipUrl(i) {
+    return "videos/" + (SCENE_DIR[scene] || scene) + "/" + playlist[((i % playlist.length) + playlist.length) % playlist.length].file;
+  }
   function preloadNext() {
-    if (playlist.length < 2) return;
-    var nxt = playlist[(clipIdx + 1) % playlist.length];
-    var link = document.createElement("link");
-    link.rel = "preload"; link.as = "video";
-    link.href = "videos/" + (SCENE_DIR[scene] || scene) + "/" + nxt.file;
-    document.head.appendChild(link);
+    // proximo trecho ja baixando num player escondido: a troca nao pisca
+    if (playlist.length < 2 || !standbyVideo) return;
+    var url = clipUrl(clipIdx + 1);
+    if (standbyVideo.getAttribute("src") !== url) {
+      standbyVideo.src = url;
+      standbyVideo.load();
+    }
+  }
+  function swapToNext() {
+    if (!standbyVideo || !standbyVideo.getAttribute("src")) { playClip(clipIdx + 1); return; }
+    clipIdx = (clipIdx + 1) % playlist.length;
+    var old = sceneVideo;
+    sceneVideo = standbyVideo;
+    standbyVideo = old;
+    sceneVideo.classList.remove("standby");
+    standbyVideo.classList.add("standby");
+    standbyVideo.pause();
+    syncScene();
+    if (state !== "paused" && state !== "done") sceneVideo.play().catch(function () {});
+    preloadNext();
   }
   function sceneRate() { return 1; }
   function syncScene() {
@@ -1048,9 +1070,11 @@
     syncScene();
     if (state !== "paused" && state !== "done") sceneVideo.play().catch(function () {});
   }
-  sceneVideo.addEventListener("ended", function () { playClip(clipIdx + 1); });
-  sceneVideo.addEventListener("error", function () {
-    if (playlist.length > 1) playClip(clipIdx + 1);
+  [sceneVideo, standbyVideo].forEach(function (v) {
+    v.addEventListener("ended", function () { if (v === sceneVideo) swapToNext(); });
+    v.addEventListener("error", function () {
+      if (v === sceneVideo && playlist.length > 1) playClip(clipIdx + 1);
+    });
   });
   function applyScene() {
     document.querySelectorAll(".scene-btn[data-scene]").forEach(function (b) {
