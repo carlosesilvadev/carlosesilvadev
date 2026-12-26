@@ -206,6 +206,8 @@
   html,body{overflow-x:hidden; max-width:100%}
   #rpeCard .controls{flex-wrap:wrap}
   #rpeCard .btn{flex:1 1 0; min-width:0; padding:12px 6px; font-size:15px; white-space:nowrap}
+
+  .icon-btn{font-size:26px; line-height:1; padding:14px 28px; min-width:96px}
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -267,8 +269,8 @@
       <div class="bar-fill" id="progressFill"></div>
     </div>
     <div class="controls">
-      <button type="button" class="btn btn-primary" id="mainBtn">Iniciar treino</button>
-      <button type="button" class="btn btn-ghost" id="resetBtn" disabled>Encerrar</button>
+      <button type="button" class="btn btn-primary icon-btn" id="mainBtn" aria-label="Iniciar treino" title="Iniciar treino">▶</button>
+      <button type="button" class="btn btn-ghost icon-btn" id="resetBtn" disabled aria-label="Encerrar" title="Encerrar">⏹</button>
       <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do cenário" title="Som do cenário">🔊</button>
       <button type="button" class="btn btn-ghost fs-btn" id="voiceBtn" aria-label="Voz das trocas" title="Voz das trocas">🗣️</button>
       <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia">⛶</button>
@@ -736,9 +738,7 @@
     els.progressFill.style.width = pct + "%";
     els.progressBar.setAttribute("aria-valuenow", pct);
     els.mainBtn.textContent =
-      state === "running" ? "Pausar" :
-      state === "paused" ? "Continuar" :
-      state === "done" ? "Treinar de novo" : "Iniciar treino";
+      state === "running" ? "⏸" : "▶";
     els.resetBtn.disabled = state === "idle";
     var lockInputs = state === "running" || state === "paused";
     [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput]
@@ -914,7 +914,7 @@
   function startCountdown() {
     var n = 3;
     state = "countdown";
-    els.mainBtn.textContent = "Cancelar";
+    els.mainBtn.textContent = "⏹";
     els.resetBtn.disabled = false;
     showToast("Prepare-se… " + n); speak(String(n));
     if (navigator.vibrate) navigator.vibrate([80]);
