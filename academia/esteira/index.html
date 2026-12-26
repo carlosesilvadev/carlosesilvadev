@@ -586,7 +586,7 @@
     if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
     sceneVideo.playbackRate = sceneRate();
     sceneVideo.muted = !soundOn || state !== "running";
-    if (state === "paused") { if (!sceneVideo.paused) sceneVideo.pause(); }
+    if (state === "paused" || state === "done") { if (!sceneVideo.paused) sceneVideo.pause(); }
     else if (sceneVideo.paused && playlist.length) sceneVideo.play().catch(function () {});
   }
   function playClip(i) {
@@ -596,7 +596,7 @@
     preloadNext();
     sceneVideo.load();
     syncScene();
-    if (state !== "paused") sceneVideo.play().catch(function () {});
+    if (state !== "paused" && state !== "done") sceneVideo.play().catch(function () {});
   }
   sceneVideo.addEventListener("ended", function () { playClip(clipIdx + 1); });
   sceneVideo.addEventListener("error", function () {
