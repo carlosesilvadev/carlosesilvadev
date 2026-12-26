@@ -987,6 +987,10 @@
     }).then(done, done);
   }
   btn.addEventListener("click", function () {
+    if (isIOS && !standalone) {
+      showStatus("No iPhone, as notificações só funcionam com o app instalado: toque em Compartilhar → Adicionar à Tela de Início, abra pelo ícone Esteira e toque no sino por lá.", true);
+      return;
+    }
     if (busy) return;
     busy = true; btn.disabled = true;
     var action = currentSub ? unsubscribe() : subscribe();
