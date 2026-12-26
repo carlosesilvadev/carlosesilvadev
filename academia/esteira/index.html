@@ -282,6 +282,16 @@
     </div>
   </section>
 
+  <section class="card settings" id="rpeCard" aria-label="Avaliação de esforço" style="display:none">
+    <h2>Como foi o treino? 🧠</h2>
+    <p id="rpeText">Sua resposta ajusta a progressão do retorno.</p>
+    <div class="controls" style="margin-top:0">
+      <button type="button" class="btn btn-ghost" data-rpe="facil">😌 Fácil</button>
+      <button type="button" class="btn btn-ghost" data-rpe="ponto">💪 No ponto</button>
+      <button type="button" class="btn btn-ghost" data-rpe="pesado">🥵 Pesado</button>
+    </div>
+  </section>
+
   <section class="card settings" aria-label="Histórico de treinos">
     <h2>Histórico 📊</h2>
     <p id="historyText">Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.</p>
@@ -375,6 +385,35 @@
     history = history.slice(0, 200);
     try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
     renderHistory();
+    document.getElementById("rpeCard").style.display = "";
+    document.getElementById("rpeText").textContent = "Sua resposta ajusta a progressão do retorno.";
+  }
+  function answerRpe(level) {
+    if (history[0]) {
+      history[0].rpe = level;
+      try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+    }
+    var msg = "";
+    if (level === "facil" && history[1] && history[1].rpe === "facil") {
+      // dois treinos faceis seguidos: adianta uma semana do plano
+      plan.start = new Date(new Date(plan.start).getTime() - 7 * 86400000).toISOString();
+      savePlan();
+      msg = "Dois treinos fáceis seguidos — adiantei sua progressão em uma semana. 🚀";
+    } else if (level === "pesado") {
+      // pesado: segura uma semana (sem voltar antes da semana 1)
+      var start = new Date(plan.start).getTime() + 7 * 86400000;
+      if (start <= Date.now()) plan.start = new Date(start).toISOString();
+      savePlan();
+      msg = "Treino pesado registrado — segurei a progressão por uma semana pra você consolidar. 🛡️";
+    } else if (level === "facil") {
+      msg = "Registrado! Se o próximo também for fácil, adianto sua progressão.";
+    } else {
+      msg = "No ponto — progressão mantida como planejado. 💪";
+    }
+    document.getElementById("rpeText").textContent = msg;
+    syncSettingsInputs();
+    renderHistory();
+    setTimeout(function () { document.getElementById("rpeCard").style.display = "none"; }, 6000);
   }
   function streakDays() {
     var days = {};
@@ -577,6 +616,9 @@
   }
 
   document.getElementById("shareBtn").addEventListener("click", shareSummary);
+  document.querySelectorAll("[data-rpe]").forEach(function (b) {
+    b.addEventListener("click", function () { answerRpe(b.getAttribute("data-rpe")); });
+  });
   renderHistory();
   document.getElementById("planApply").addEventListener("click", function () {
     var st = planStage();
