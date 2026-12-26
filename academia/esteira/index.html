@@ -841,7 +841,7 @@
       beepAndVibrate(phaseIdx >= phases.length ? "done" : phases[phaseIdx].kind);
       if (phaseIdx >= phases.length) speak("Treino concluído!");
       else if (phases[phaseIdx].kind === "fast") speak("Correndo!");
-      else if (phases[phaseIdx].kind === "slow") speak("Andando!");
+      else if (phases[phaseIdx].kind === "slow") speak("Caminhando!");
       if (phaseIdx >= phases.length) {
         state = "done";
         clearInterval(tickTimer); tickTimer = null;
