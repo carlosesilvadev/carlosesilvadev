@@ -184,6 +184,16 @@
   .phase-toast.show{opacity:1; transform:translate(-50%,0)}
   .timer-card.immersive .phase-toast{bottom:12%; font-size:26px; padding:14px 28px}
 
+
+  .wheel{height:88px; overflow-y:auto; scroll-snap-type:y mandatory; margin-top:6px;
+    border:1px solid var(--border); border-radius:12px; background:var(--surface-alt);
+    scrollbar-width:none; -webkit-overflow-scrolling:touch; position:relative}
+  .wheel::-webkit-scrollbar{display:none}
+  .wheel-item{height:44px; display:flex; align-items:center; justify-content:center;
+    scroll-snap-align:center; font-size:19px; font-weight:700; color:var(--dim)}
+  .wheel-item.sel{color:var(--accent); font-size:23px}
+  .wheel-pad{height:22px}
+  .wheel.locked{opacity:.45; pointer-events:none}
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .scenes p{margin:0 0 14px; font-size:14px; color:var(--dim)}
@@ -286,10 +296,10 @@
     <h2>HIIT</h2><p style="margin-top:-2px">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
     <p id="protocolSummary"></p>
     <div class="grid">
-      <div><label for="warmupInput">Aquecimento (min)</label><input id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1"></div>
-      <div><label for="roundsInput">Rodadas</label><input id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1"></div>
-      <div><label for="fastInput">Correndo (seg)</label><input id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5"></div>
-      <div><label for="slowInput">Caminhando (seg)</label><input id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5"></div>
+      <div><label for="warmupInput">Aquecimento (min)</label><input id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1"><div class="wheel" id="warmupInputWheel" aria-hidden="true"></div></div>
+      <div><label for="roundsInput">Rodadas</label><input id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1"><div class="wheel" id="roundsInputWheel" aria-hidden="true"></div></div>
+      <div><label for="fastInput">Correndo (seg)</label><input id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5"><div class="wheel" id="fastInputWheel" aria-hidden="true"></div></div>
+      <div><label for="slowInput">Caminhando (seg)</label><input id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5"><div class="wheel" id="slowInputWheel" aria-hidden="true"></div></div>
     </div>
   </section>
 
@@ -486,11 +496,64 @@
     return done + cur;
   }
 
+
+  var WHEELS = [
+    ["warmupInput", "warmup", 0, 30, 1],
+    ["roundsInput", "rounds", 1, 40, 1],
+    ["fastInput", "fast", 10, 300, 5],
+    ["slowInput", "slow", 10, 300, 5]
+  ];
+  function wheelValues(min, max, step) {
+    var vals = [];
+    for (var v = min; v <= max; v += step) vals.push(v);
+    return vals;
+  }
+  function syncWheel(inputId, key, min, max, step) {
+    var wheel = document.getElementById(inputId + "Wheel");
+    if (!wheel) return;
+    var vals = wheelValues(min, max, step);
+    var idx = vals.indexOf(settings[key]);
+    if (idx < 0) idx = vals.reduce(function (best, v, i) {
+      return Math.abs(v - settings[key]) < Math.abs(vals[best] - settings[key]) ? i : best;
+    }, 0);
+    wheel.scrollTop = idx * 44;
+    wheel.querySelectorAll(".wheel-item").forEach(function (el, i) {
+      el.classList.toggle("sel", i === idx);
+    });
+  }
+  function buildWheels() {
+    WHEELS.forEach(function (w) {
+      var wheel = document.getElementById(w[0] + "Wheel");
+      if (!wheel || wheel.dataset.built) return;
+      wheel.dataset.built = "1";
+      var vals = wheelValues(w[2], w[3], w[4]);
+      wheel.innerHTML = '<div class="wheel-pad"></div>' + vals.map(function (v) {
+        return '<div class="wheel-item">' + v + "</div>";
+      }).join("") + '<div class="wheel-pad"></div>';
+      var timer = null;
+      wheel.addEventListener("scroll", function () {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(function () {
+          var idx = Math.max(0, Math.min(vals.length - 1, Math.round(wheel.scrollTop / 44)));
+          wheel.scrollTop = idx * 44;
+          if (settings[w[1]] !== vals[idx]) {
+            settings[w[1]] = vals[idx];
+            try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+            syncSettingsInputs();
+            if (state === "idle" || state === "done") reset();
+          }
+          syncWheel(w[0], w[1], w[2], w[3], w[4]);
+        }, 120);
+      });
+    });
+  }
   function syncSettingsInputs() {
     els.warmupInput.value = settings.warmup;
     els.roundsInput.value = settings.rounds;
     els.fastInput.value = settings.fast;
     els.slowInput.value = settings.slow;
+    buildWheels();
+    WHEELS.forEach(function (w) { syncWheel(w[0], w[1], w[2], w[3], w[4]); });
     var total = settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow);
     els.protocolSummary.textContent =
       "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
@@ -593,6 +656,9 @@
     var lockInputs = state === "running" || state === "paused";
     [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput]
       .forEach(function (i) { i.disabled = lockInputs; });
+    document.querySelectorAll(".wheel").forEach(function (w) {
+      w.classList.toggle("locked", lockInputs);
+    });
   }
 
   function beepAndVibrate() {
