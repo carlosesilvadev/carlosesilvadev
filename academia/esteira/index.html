@@ -130,6 +130,31 @@
   .timer-card.slow::before{border-color:var(--blue)}
   .timer-card.done::before{border-color:var(--accent)}
   .timer-card.immersive::before{border-width:10px}
+
+  .ringbox{position:relative; width:min(240px,72vw); aspect-ratio:1; margin:10px auto 0}
+  .ringbox svg{width:100%; height:100%; transform:rotate(-90deg); display:block}
+  .ring-bg{fill:none; stroke:var(--surface-alt); stroke-width:11}
+  .timer-card.has-scene .ring-bg{stroke:rgba(255,255,255,.35)}
+  .ring-fg{fill:none; stroke:var(--amber); stroke-width:11; stroke-linecap:round;
+    stroke-dasharray:553; stroke-dashoffset:0; transition:stroke .4s ease}
+  .timer-card.fast .ring-fg{stroke:var(--terra)}
+  .timer-card.slow .ring-fg{stroke:var(--blue)}
+  .timer-card.done .ring-fg{stroke:var(--accent)}
+  .timer-card.has-scene .ring-fg{stroke:#fff}
+  .ringbox .timer{position:absolute; inset:0; margin:0; display:flex;
+    align-items:center; justify-content:center; font-size:min(17vw,68px)}
+  .timer-card.immersive .ringbox{width:min(300px,80vh)}
+  .timer-card.immersive .ringbox .timer{font-size:min(16vw,84px)}
+  @keyframes framePulse{
+    from{border-width:7px; opacity:1}
+    to{border-width:16px; opacity:.55}
+  }
+  .timer-card.pulsing::before{animation:framePulse .5s ease-in-out infinite alternate}
+  .timer-card.immersive.pulsing::before{animation-name:framePulseBig}
+  @keyframes framePulseBig{
+    from{border-width:10px; opacity:1}
+    to{border-width:22px; opacity:.55}
+  }
   .timer-card.immersive{
     position:fixed; inset:0; z-index:60; margin:0; border-radius:0;
     min-height:100dvh; display:flex; align-items:center; justify-content:center;
@@ -200,7 +225,13 @@
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
-    <p class="timer" id="timer">05:00</p>
+    <div class="ringbox">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="ring-bg" cx="100" cy="100" r="88"></circle>
+        <circle class="ring-fg" id="ringFg" cx="100" cy="100" r="88"></circle>
+      </svg>
+      <p class="timer" id="timer">05:00</p>
+    </div>
     <p class="round" id="roundLabel">Aquecimento de 5 min + 15 rodadas</p>
     <p class="next" id="nextLabel"></p>
     <div class="bar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso do treino">
@@ -325,6 +356,14 @@
   var lastRenderKey = "";
   function render(force) {
     var phase = phases[phaseIdx];
+    var ring = document.getElementById("ringFg");
+    if (ring) {
+      var frac = state === "done" ? 1
+        : phase && phase.seconds ? Math.max(0, Math.min(1, remaining / phase.seconds)) : 1;
+      ring.style.strokeDashoffset = String(553 * (1 - frac));
+    }
+    els.timerCard.classList.toggle("pulsing",
+      state === "running" && remaining <= 5 && remaining > 0);
     var key = [state, phaseIdx, Math.ceil(remaining), scene, immersiveOn, uiVisible].join("|");
     if (!force && key === lastRenderKey) return;
     lastRenderKey = key;
@@ -332,7 +371,8 @@
       (state === "done" ? " done" : phase ? " " + phase.kind : "") +
       (scene ? " has-scene" : "") +
       (immersiveOn ? " immersive" : "") +
-      (uiVisible ? " show-ui" : "");
+      (uiVisible ? " show-ui" : "") +
+      (state === "running" && remaining <= 5 && remaining > 0 ? " pulsing" : "");
     syncScene();
     if (typeof updateImmersive === "function") updateImmersive();
     if (state === "running" && phaseIdx !== lastPhaseIdx) {
