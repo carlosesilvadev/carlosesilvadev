@@ -302,6 +302,8 @@
       <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><input class="wheel-input" id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1" aria-label="Valor"></div></div>
       <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><input class="wheel-input" id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
       <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><input class="wheel-input" id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
+      <div><label for="fastKmhInput">Correndo (km/h)</label><div class="wheelwrap"><div class="wheel" id="fastKmhInputWheel"></div><input class="wheel-input" id="fastKmhInput" type="number" inputmode="decimal" min="4" max="20" step="0.5" aria-label="Valor"></div></div>
+      <div><label for="walkKmhInput">Caminhando (km/h)</label><div class="wheelwrap"><div class="wheel" id="walkKmhInputWheel"></div><input class="wheel-input" id="walkKmhInput" type="number" inputmode="decimal" min="2" max="10" step="0.5" aria-label="Valor"></div></div>
     </div>
   </section>
 
@@ -344,7 +346,7 @@
   "use strict";
   var API = "https://carlosesilvadev.sytes.net/meudia-push";
   var SETTINGS_KEY = "esteira:settings:v1";
-  var settings = { warmup: 5, rounds: 15, fast: 70, slow: 70 };
+  var settings = { warmup: 5, rounds: 15, fast: 70, slow: 70, fastKmh: 10, walkKmh: 6 };
   try {
     var saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null");
     if (saved) settings = Object.assign(settings, saved);
@@ -356,7 +358,7 @@
     { untilWeek: 4, rounds: 10, fastKmh: 11 },
     { untilWeek: 999, rounds: 12, fastKmh: 12 }
   ];
-  var WALK_KMH = 6;
+  var settings.walkKmh = 6;
   var plan = null;
   try { plan = JSON.parse(window.localStorage.getItem(PLAN_KEY) || "null"); } catch (e) {}
   if (!plan || !plan.start) {
@@ -382,18 +384,18 @@
   if (!Array.isArray(history)) history = [];
   function workoutDistance(rounds, fastSec, slowSec, warmupMin, fastKmh) {
     if (!fastKmh) return null;
-    var km = WALK_KMH * warmupMin / 60 +
-      rounds * (fastKmh * fastSec + WALK_KMH * slowSec) / 3600;
+    var km = settings.walkKmh * warmupMin / 60 +
+      rounds * (fastKmh * fastSec + settings.walkKmh * slowSec) / 3600;
     return Math.round(km * 100) / 100;
   }
   function recordWorkout() {
     var entry = {
       date: new Date().toISOString(),
       rounds: settings.rounds, fast: settings.fast, slow: settings.slow,
-      warmup: settings.warmup, fastKmh: plan.appliedKmh || null,
+      warmup: settings.warmup, fastKmh: settings.fastKmh || null,
       totalMin: Math.round((settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow)) / 60),
       runMin: Math.round(settings.rounds * settings.fast / 60 * 10) / 10,
-      km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, plan.appliedKmh)
+      km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh)
     };
     history.unshift(entry);
     history = history.slice(0, 200);
@@ -500,7 +502,7 @@
 
   var els = {};
   ["dateLabel","timerCard","phaseLabel","timer","roundLabel","nextLabel","progressBar","progressFill",
-   "mainBtn","resetBtn","protocolSummary","warmupInput","roundsInput","fastInput","slowInput","beep"]
+   "mainBtn","resetBtn","protocolSummary","warmupInput","roundsInput","fastInput","slowInput","fastKmhInput","walkKmhInput","beep"]
    .forEach(function (id) { els[id] = document.getElementById(id); });
 
   els.dateLabel.textContent = new Date().toLocaleDateString("pt-BR",
@@ -562,11 +564,13 @@
     ["warmupInput", "warmup", 0, 30, 1],
     ["roundsInput", "rounds", 1, 40, 1],
     ["fastInput", "fast", 10, 300, 5],
-    ["slowInput", "slow", 10, 300, 5]
+    ["slowInput", "slow", 10, 300, 5],
+    ["fastKmhInput", "fastKmh", 4, 20, 0.5],
+    ["walkKmhInput", "walkKmh", 2, 10, 0.5]
   ];
   function wheelValues(min, max, step) {
     var vals = [];
-    for (var v = min; v <= max; v += step) vals.push(v);
+    for (var v = min; v <= max + 1e-9; v += step) vals.push(Math.round(v * 10) / 10);
     return vals;
   }
   function syncWheel(inputId, key, min, max, step) {
@@ -636,6 +640,8 @@
     els.roundsInput.value = settings.rounds;
     els.fastInput.value = settings.fast;
     els.slowInput.value = settings.slow;
+    els.fastKmhInput.value = settings.fastKmh;
+    els.walkKmhInput.value = settings.walkKmh;
     buildWheels();
     WHEELS.forEach(function (w) { syncWheel(w[0], w[1], w[2], w[3], w[4]); });
     var total = settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow);
@@ -646,8 +652,8 @@
     var st = planStage();
     document.getElementById("planText").textContent =
       "Semana " + planWeek() + " do retorno: " + st.rounds + " rodadas, caminhando a " +
-      WALK_KMH + " km/h e correndo a " + st.fastKmh + " km/h. " +
-      (settings.rounds === st.rounds && plan.appliedKmh === st.fastKmh
+      settings.walkKmh + " km/h e correndo a " + st.fastKmh + " km/h. " +
+      (settings.rounds === st.rounds && settings.fastKmh === st.fastKmh
         ? "Sugestão já aplicada ✅"
         : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.");
   }
@@ -668,7 +674,8 @@
   document.getElementById("planApply").addEventListener("click", function () {
     var st = planStage();
     settings.rounds = st.rounds;
-    plan.appliedKmh = st.fastKmh;
+    settings.fastKmh = st.fastKmh;
+    settings.walkKmh = 6;
     savePlan();
     try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
     syncSettingsInputs();
@@ -707,9 +714,9 @@
       lastPhaseIdx = phaseIdx;
       if (!isFirst && phase) {
         showToast(phase.kind === "fast"
-                    ? "🏃 Correndo!" + (plan.appliedKmh ? " " + plan.appliedKmh + " km/h" : "")
+                    ? "🏃 Correndo!" + (settings.fastKmh ? " " + settings.fastKmh + " km/h" : "")
                     : phase.kind === "slow"
-                      ? "🚶 Caminhando" + (plan.appliedKmh ? " " + WALK_KMH + " km/h" : "")
+                      ? "🚶 Caminhando" + (settings.fastKmh ? " " + settings.walkKmh + " km/h" : "")
                       : "🔥 " + phase.label);
       }
     }
@@ -724,7 +731,7 @@
       els.timer.textContent = fmt(totalSeconds());
       els.roundLabel.textContent = settings.rounds + " rodadas completas · tempo total do treino";
       var kmDone = workoutDistance(settings.rounds, settings.fast, settings.slow,
-                                   settings.warmup, plan.appliedKmh);
+                                   settings.warmup, settings.fastKmh);
       els.nextLabel.textContent = "Bom trabalho, Carlos!" +
         (kmDone ? " · " + String(kmDone).replace(".", ",") + " km percorridos" : "");
     } else if (phase) {
@@ -734,7 +741,7 @@
       els.roundLabel.textContent = phase.kind === "warmup"
         ? "Aquecimento · depois vêm " + settings.rounds + " rodadas"
         : "Rodada " + phase.round + " de " + settings.rounds +
-          (plan.appliedKmh ? " · " + (phase.kind === "fast" ? plan.appliedKmh : WALK_KMH) + " km/h" : "");
+          (settings.fastKmh ? " · " + (phase.kind === "fast" ? settings.fastKmh : settings.walkKmh) + " km/h" : "");
       var next = phases[phaseIdx + 1];
       els.nextLabel.textContent = next
         ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
@@ -746,7 +753,7 @@
     els.mainBtn.innerHTML = state === "running" ? ICON_PAUSE : ICON_PLAY;
     els.resetBtn.disabled = state === "idle";
     var lockInputs = state === "running" || state === "paused";
-    [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput]
+    [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput, els.fastKmhInput, els.walkKmhInput]
       .forEach(function (i) { i.disabled = lockInputs; });
     document.querySelectorAll(".wheel").forEach(function (w) {
       w.classList.toggle("locked", lockInputs);
@@ -971,7 +978,7 @@
   [["warmupInput","warmup"],["roundsInput","rounds"],["fastInput","fast"],["slowInput","slow"]]
   .forEach(function (pair) {
     els[pair[0]].addEventListener("change", function () {
-      var v = parseInt(els[pair[0]].value, 10);
+      var v = parseFloat(String(els[pair[0]].value).replace(',', '.'));
       if (!isNaN(v) && v >= 0) {
         settings[pair[1]] = v;
         try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
