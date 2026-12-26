@@ -562,9 +562,12 @@
     if (state === "idle") lastPhaseIdx = -1;
     if (state === "done") {
       els.phaseLabel.textContent = "Treino concluído 🎉";
-      els.timer.textContent = "00:00";
-      els.roundLabel.textContent = settings.rounds + " rodadas completas. Bom trabalho, Carlos!";
-      els.nextLabel.textContent = "";
+      els.timer.textContent = fmt(totalSeconds());
+      els.roundLabel.textContent = settings.rounds + " rodadas completas · tempo total do treino";
+      var kmDone = workoutDistance(settings.rounds, settings.fast, settings.slow,
+                                   settings.warmup, plan.appliedKmh);
+      els.nextLabel.textContent = "Bom trabalho, Carlos!" +
+        (kmDone ? " · " + String(kmDone).replace(".", ",") + " km percorridos" : "");
     } else if (phase) {
       els.phaseLabel.textContent =
         state === "paused" ? "Pausado · " + phase.label : phase.label;
