@@ -375,9 +375,9 @@
 
   var PLAN_KEY = "esteira:plan:v1";
   var PLAN = [
-    { untilWeek: 2, rounds: 8,  fastKmh: 10 },
-    { untilWeek: 4, rounds: 10, fastKmh: 11 },
-    { untilWeek: 999, rounds: 12, fastKmh: 12 }
+    { untilWeek: 2, rounds: 8,  fastKmh: 9 },
+    { untilWeek: 4, rounds: 10, fastKmh: 10 },
+    { untilWeek: 999, rounds: 12, fastKmh: 11 }
   ];
   var plan = null;
   try { plan = JSON.parse(window.localStorage.getItem(PLAN_KEY) || "null"); } catch (e) {}
@@ -675,7 +675,8 @@
       settings.walkKmh + " km/h e correndo a " + st.fastKmh + " km/h. " +
       (settings.rounds === st.rounds && settings.fastKmh === st.fastKmh
         ? "Sugestão já aplicada ✅"
-        : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.");
+        : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.") +
+      " Zonas (33 anos): recuperação 130–140, corrida 150–165, teto ~175 bpm.";
   }
 
   document.getElementById("shareBtn").addEventListener("click", shareSummary);
