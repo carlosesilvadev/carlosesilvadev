@@ -263,6 +263,15 @@
     </div>
   </section>
 
+  <section class="card settings" aria-label="Progressão de retorno">
+    <h2>Retorno progressivo 📈</h2>
+    <p id="planText"></p>
+    <div class="controls" style="margin-top:0">
+      <button type="button" class="btn btn-primary" id="planApply">Aplicar sugestão</button>
+      <button type="button" class="btn btn-ghost" id="planRestart">Recomeçar plano</button>
+    </div>
+  </section>
+
   <section class="card settings" aria-label="Ajustes do treino">
     <h2>Protocolo</h2>
     <p id="protocolSummary"></p>
@@ -288,6 +297,32 @@
     var saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null");
     if (saved) settings = Object.assign(settings, saved);
   } catch (e) {}
+
+  var PLAN_KEY = "esteira:plan:v1";
+  var PLAN = [
+    { untilWeek: 2, rounds: 8,  fastKmh: 10 },
+    { untilWeek: 4, rounds: 10, fastKmh: 11 },
+    { untilWeek: 999, rounds: 12, fastKmh: 12 }
+  ];
+  var WALK_KMH = 6;
+  var plan = null;
+  try { plan = JSON.parse(window.localStorage.getItem(PLAN_KEY) || "null"); } catch (e) {}
+  if (!plan || !plan.start) {
+    plan = { start: new Date().toISOString(), appliedKmh: null };
+    try { window.localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch (e) {}
+  }
+  function planWeek() {
+    var days = Math.floor((Date.now() - new Date(plan.start).getTime()) / 86400000);
+    return Math.max(1, Math.floor(days / 7) + 1);
+  }
+  function planStage() {
+    var w = planWeek();
+    for (var i = 0; i < PLAN.length; i++) if (w <= PLAN[i].untilWeek) return PLAN[i];
+    return PLAN[PLAN.length - 1];
+  }
+  function savePlan() {
+    try { window.localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch (e) {}
+  }
 
   var els = {};
   ["dateLabel","timerCard","phaseLabel","timer","roundLabel","nextLabel","progressBar","progressFill",
@@ -358,7 +393,29 @@
       "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
       " rodadas de " + fmtDur(settings.fast) + " correndo e " + fmtDur(settings.slow) +
       " caminhando. Total: " + fmtDur(total) + ".";
+    var st = planStage();
+    document.getElementById("planText").textContent =
+      "Semana " + planWeek() + " do retorno: " + st.rounds + " rodadas, caminhando a " +
+      WALK_KMH + " km/h e correndo a " + st.fastKmh + " km/h. " +
+      (settings.rounds === st.rounds && plan.appliedKmh === st.fastKmh
+        ? "Sugestão já aplicada ✅"
+        : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.");
   }
+
+  document.getElementById("planApply").addEventListener("click", function () {
+    var st = planStage();
+    settings.rounds = st.rounds;
+    plan.appliedKmh = st.fastKmh;
+    savePlan();
+    try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+    syncSettingsInputs();
+    if (state === "idle" || state === "done") reset();
+  });
+  document.getElementById("planRestart").addEventListener("click", function () {
+    plan = { start: new Date().toISOString(), appliedKmh: null };
+    savePlan();
+    syncSettingsInputs();
+  });
 
   var lastRenderKey = "";
   function render(force) {
@@ -386,8 +443,11 @@
       var isFirst = lastPhaseIdx === -1;
       lastPhaseIdx = phaseIdx;
       if (!isFirst && phase) {
-        showToast(phase.kind === "fast" ? "🏃 Correndo!" :
-                  phase.kind === "slow" ? "🚶 Caminhando" : "🔥 " + phase.label);
+        showToast(phase.kind === "fast"
+                    ? "🏃 Correndo!" + (plan.appliedKmh ? " " + plan.appliedKmh + " km/h" : "")
+                    : phase.kind === "slow"
+                      ? "🚶 Caminhando" + (plan.appliedKmh ? " " + WALK_KMH + " km/h" : "")
+                      : "🔥 " + phase.label);
       }
     }
     if (state === "done" && lastPhaseIdx !== 9999) {
@@ -406,7 +466,8 @@
       els.timer.textContent = fmt(remaining);
       els.roundLabel.textContent = phase.kind === "warmup"
         ? "Aquecimento · depois vêm " + settings.rounds + " rodadas"
-        : "Rodada " + phase.round + " de " + settings.rounds;
+        : "Rodada " + phase.round + " de " + settings.rounds +
+          (plan.appliedKmh ? " · " + (phase.kind === "fast" ? plan.appliedKmh : WALK_KMH) + " km/h" : "");
       var next = phases[phaseIdx + 1];
       els.nextLabel.textContent = next
         ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
