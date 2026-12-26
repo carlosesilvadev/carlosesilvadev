@@ -669,8 +669,12 @@
     });
   }
 
-  function beepAndVibrate() {
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  function beepAndVibrate(kind) {
+    if (!navigator.vibrate) return;
+    if (kind === "fast") navigator.vibrate([120, 80, 120]);       // dois pulsos curtos: correr
+    else if (kind === "slow") navigator.vibrate([450]);            // um pulso longo: caminhar
+    else if (kind === "done") navigator.vibrate([200, 100, 200, 100, 450]);
+    else navigator.vibrate([200, 100, 200]);
   }
 
   function requestWakeLock() {
@@ -741,7 +745,7 @@
     remaining = Math.max(0, (endsAt - Date.now()) / 1000);
     if (remaining <= 0) {
       phaseIdx++;
-      beepAndVibrate();
+      beepAndVibrate(phaseIdx >= phases.length ? "done" : phases[phaseIdx].kind);
       if (phaseIdx >= phases.length) {
         state = "done";
         clearInterval(tickTimer); tickTimer = null;
@@ -765,8 +769,37 @@
     render();
   }
 
+  var countdownTimer = null;
+  function startCountdown() {
+    var n = 3;
+    state = "countdown";
+    els.mainBtn.textContent = "Cancelar";
+    els.resetBtn.disabled = false;
+    showToast("Prepare-se… " + n);
+    if (navigator.vibrate) navigator.vibrate([80]);
+    countdownTimer = setInterval(function () {
+      n--;
+      if (n > 0) {
+        showToast("Prepare-se… " + n);
+        if (navigator.vibrate) navigator.vibrate([80]);
+      } else {
+        clearInterval(countdownTimer); countdownTimer = null;
+        showToast("Vai! 🔥");
+        if (navigator.vibrate) navigator.vibrate([250]);
+        startRunning();
+      }
+    }, 1000);
+  }
+  function cancelCountdown() {
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  }
+
   els.mainBtn.addEventListener("click", function () {
-    if (state === "running") {
+    if (state === "countdown") {
+      cancelCountdown();
+      state = "idle";
+      render(true);
+    } else if (state === "running") {
       state = "paused";
       remaining = Math.max(0, (endsAt - Date.now()) / 1000);
       clearInterval(tickTimer); tickTimer = null;
@@ -775,13 +808,16 @@
       render();
     } else if (state === "done") {
       reset();
+      startCountdown();
+    } else if (state === "paused") {
       startRunning();
     } else {
-      startRunning();
+      startCountdown();
     }
   });
 
   function reset() {
+    cancelCountdown();
     state = "idle";
     phases = buildPhases();
     phaseIdx = 0;
