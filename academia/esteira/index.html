@@ -358,7 +358,6 @@
     { untilWeek: 4, rounds: 10, fastKmh: 11 },
     { untilWeek: 999, rounds: 12, fastKmh: 12 }
   ];
-  var settings.walkKmh = 6;
   var plan = null;
   try { plan = JSON.parse(window.localStorage.getItem(PLAN_KEY) || "null"); } catch (e) {}
   if (!plan || !plan.start) {
