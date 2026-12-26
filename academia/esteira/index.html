@@ -278,8 +278,7 @@
     <div class="controls">
       <button type="button" class="btn btn-primary icon-btn" id="mainBtn" aria-label="Iniciar treino" title="Iniciar treino"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
       <button type="button" class="btn btn-ghost icon-btn" id="resetBtn" disabled aria-label="Encerrar" title="Encerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
-      <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do cenário" title="Som do cenário">🔊</button>
-      <button type="button" class="btn btn-ghost fs-btn" id="voiceBtn" aria-label="Voz das trocas" title="Voz das trocas">🗣️</button>
+      <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do vídeo e voz" title="Som do vídeo e voz">🔊</button>
       <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia">⛶</button>
     </div>
     </div>
@@ -802,17 +801,7 @@
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
-  var voiceBtn = document.getElementById("voiceBtn");
-  function syncVoiceBtn() { voiceBtn.textContent = voiceOn ? "🗣️" : "🤐"; }
-  voiceBtn.addEventListener("click", function () {
-    unlockVoice();
-    voiceOn = !voiceOn;
-    try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
-    syncVoiceBtn();
-    if (voiceOn) speak("Voz ativada");
-    else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  });
-  syncVoiceBtn();
+  // voz e som do video compartilham o mesmo botao (soundBtn)
   var ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
   function beepAndVibrate(kind) {
@@ -1007,6 +996,7 @@
   if (!SCENE_RATES[scene]) scene = "";
   var soundOn = true;
   try { soundOn = window.localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
+  voiceOn = soundOn;
   var sceneVideo = document.getElementById("sceneVideo");
   var playlist = [], clipIdx = 0;
   var SCENE_DIR = { cidade: "cidade-unico", praia: "praia-unico", mata: "mata-unico" };
@@ -1069,7 +1059,12 @@
   var soundBtn = document.getElementById("soundBtn");
   function syncSoundBtn() { soundBtn.textContent = soundOn ? "🔊" : "🔇"; }
   soundBtn.addEventListener("click", function () {
+    unlockVoice();
     soundOn = !soundOn;
+    voiceOn = soundOn;
+    try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
+    if (voiceOn) speak("Voz ativada");
+    else { if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
     try { window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
     syncSoundBtn();
     syncScene();
