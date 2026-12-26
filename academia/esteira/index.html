@@ -176,12 +176,13 @@
   .timer-card.immersive::after{opacity:0; transition:opacity .35s ease}
   .timer-card.immersive.show-ui::after{opacity:1}
   .phase-toast{
-    position:absolute; left:50%; top:12%; transform:translate(-50%,-8px); z-index:2;
+    position:absolute; left:50%; bottom:16%; top:auto; transform:translate(-50%,8px); z-index:6;
     background:rgba(0,0,0,.55); color:#fff; border-radius:999px;
     padding:12px 22px; font-size:22px; font-weight:800; white-space:nowrap;
     opacity:0; pointer-events:none; transition:opacity .3s ease, transform .3s ease;
   }
   .phase-toast.show{opacity:1; transform:translate(-50%,0)}
+  .timer-card.immersive .phase-toast{bottom:12%; font-size:26px; padding:14px 28px}
 
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
