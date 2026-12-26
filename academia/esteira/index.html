@@ -749,15 +749,28 @@
     "1": "audio/um.mp3",
     "Voz ativada": "audio/ativada.mp3"
   };
-  var voiceAudio = null;
+  var voiceAudio = new Audio();
+  voiceAudio.preload = "auto";
+  function unlockVoice() {
+    // destrava o player dentro do toque do usuario (exigencia do iPhone)
+    try {
+      voiceAudio.muted = true;
+      voiceAudio.src = "audio/vai.mp3";
+      var pr = voiceAudio.play();
+      if (pr) pr.then(function () {
+        voiceAudio.pause(); voiceAudio.currentTime = 0; voiceAudio.muted = false;
+      }).catch(function () { voiceAudio.muted = false; });
+    } catch (e) {}
+  }
   function speak(text) {
     if (!voiceOn) return;
     var file = VOICE_FILES[text];
     if (Array.isArray(file)) file = file[Math.floor(Math.random() * file.length)];
     if (file) {
       try {
-        if (voiceAudio) { voiceAudio.pause(); }
-        voiceAudio = new Audio(file);
+        voiceAudio.pause();
+        voiceAudio.muted = false;
+        voiceAudio.src = file;
         voiceAudio.play().catch(function () {});
         return;
       } catch (e) {}
@@ -773,6 +786,7 @@
   var voiceBtn = document.getElementById("voiceBtn");
   function syncVoiceBtn() { voiceBtn.textContent = voiceOn ? "🗣️" : "🤐"; }
   voiceBtn.addEventListener("click", function () {
+    unlockVoice();
     voiceOn = !voiceOn;
     try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
     syncVoiceBtn();
@@ -909,6 +923,7 @@
   }
 
   els.mainBtn.addEventListener("click", function () {
+    unlockVoice();
     if (state === "countdown") {
       cancelCountdown();
       state = "idle";
