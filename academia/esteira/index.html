@@ -263,6 +263,15 @@
     </div>
   </section>
 
+  <section class="card settings" aria-label="Histórico de treinos">
+    <h2>Histórico 📊</h2>
+    <p id="historyText">Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.</p>
+    <div id="historyList"></div>
+    <div class="controls" style="margin-top:12px">
+      <button type="button" class="btn btn-primary" id="shareBtn">Compartilhar resumo</button>
+    </div>
+  </section>
+
   <section class="card settings" aria-label="Progressão de retorno">
     <h2>Retorno progressivo 📈</h2>
     <p id="planText"></p>
@@ -322,6 +331,99 @@
   }
   function savePlan() {
     try { window.localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch (e) {}
+  }
+
+  var HISTORY_KEY = "esteira:history:v1";
+  var history = [];
+  try { history = JSON.parse(window.localStorage.getItem(HISTORY_KEY) || "[]"); } catch (e) {}
+  if (!Array.isArray(history)) history = [];
+  function workoutDistance(rounds, fastSec, slowSec, warmupMin, fastKmh) {
+    if (!fastKmh) return null;
+    var km = WALK_KMH * warmupMin / 60 +
+      rounds * (fastKmh * fastSec + WALK_KMH * slowSec) / 3600;
+    return Math.round(km * 100) / 100;
+  }
+  function recordWorkout() {
+    var entry = {
+      date: new Date().toISOString(),
+      rounds: settings.rounds, fast: settings.fast, slow: settings.slow,
+      warmup: settings.warmup, fastKmh: plan.appliedKmh || null,
+      totalMin: Math.round((settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow)) / 60),
+      runMin: Math.round(settings.rounds * settings.fast / 60 * 10) / 10,
+      km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, plan.appliedKmh)
+    };
+    history.unshift(entry);
+    history = history.slice(0, 200);
+    try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+    renderHistory();
+  }
+  function streakDays() {
+    var days = {};
+    history.forEach(function (h) { days[h.date.slice(0, 10)] = true; });
+    var streak = 0, d = new Date();
+    if (!days[d.toISOString().slice(0, 10)]) d.setDate(d.getDate() - 1);
+    while (days[d.toISOString().slice(0, 10)]) { streak++; d.setDate(d.getDate() - 1); }
+    return streak;
+  }
+  function renderHistory() {
+    var text = document.getElementById("historyText");
+    var list = document.getElementById("historyList");
+    if (!text) return;
+    if (!history.length) {
+      text.textContent = "Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.";
+      list.innerHTML = "";
+      return;
+    }
+    var totalKm = history.reduce(function (a, h) { return a + (h.km || 0); }, 0);
+    text.textContent = history.length + (history.length === 1 ? " treino" : " treinos") +
+      " · sequência de " + streakDays() + (streakDays() === 1 ? " dia" : " dias") +
+      (totalKm ? " · " + totalKm.toFixed(1).replace(".", ",") + " km no total" : "");
+    list.innerHTML = history.slice(0, 7).map(function (h) {
+      var d = new Date(h.date);
+      var label = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      return '<p style="margin:6px 0;font-size:14px;color:var(--dim)">' + label + " — " +
+        h.rounds + " rodadas" + (h.fastKmh ? " a " + h.fastKmh + " km/h" : "") +
+        " · " + h.totalMin + " min" + (h.km ? " · " + String(h.km).replace(".", ",") + " km" : "") + "</p>";
+    }).join("");
+  }
+  function shareSummary() {
+    var h = history[0];
+    var canvas = document.createElement("canvas");
+    canvas.width = 1080; canvas.height = 1080;
+    var c = canvas.getContext("2d");
+    var grad = c.createLinearGradient(0, 0, 0, 1080);
+    grad.addColorStop(0, "#14532d"); grad.addColorStop(1, "#166534");
+    c.fillStyle = grad; c.fillRect(0, 0, 1080, 1080);
+    c.fillStyle = "#ffffff"; c.textAlign = "center";
+    c.font = "800 64px -apple-system, system-ui, sans-serif";
+    c.fillText("🏃 Esteira", 540, 180);
+    c.font = "800 92px -apple-system, system-ui, sans-serif";
+    c.fillText(h ? "Treino concluído!" : "Meu treino", 540, 320);
+    c.font = "600 52px -apple-system, system-ui, sans-serif";
+    var lines = h ? [
+      h.rounds + " rodadas" + (h.fastKmh ? " · corrida a " + h.fastKmh + " km/h" : ""),
+      h.totalMin + " minutos de treino",
+      h.runMin + " minutos correndo",
+      h.km ? String(h.km).replace(".", ",") + " km percorridos" : "",
+      new Date(h.date).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
+    ] : ["Intervalado com aviso em cada troca de ritmo"];
+    lines.filter(Boolean).forEach(function (line, i) { c.fillText(line, 540, 480 + i * 95); });
+    c.font = "600 40px -apple-system, system-ui, sans-serif";
+    c.fillStyle = "rgba(255,255,255,.75)";
+    c.fillText("carlosesilvadev.github.io", 540, 990);
+    canvas.toBlob(function (blob) {
+      if (!blob) return;
+      var file = new File([blob], "treino-esteira.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: "Treino concluído" }).catch(function () {});
+      } else {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "treino-esteira.png";
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }
+    }, "image/png");
   }
 
   var els = {};
@@ -402,6 +504,8 @@
         : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.");
   }
 
+  document.getElementById("shareBtn").addEventListener("click", shareSummary);
+  renderHistory();
   document.getElementById("planApply").addEventListener("click", function () {
     var st = planStage();
     settings.rounds = st.rounds;
@@ -452,6 +556,7 @@
     }
     if (state === "done" && lastPhaseIdx !== 9999) {
       lastPhaseIdx = 9999;
+      recordWorkout();
       showToast("🎉 Treino concluído!");
     }
     if (state === "idle") lastPhaseIdx = -1;
