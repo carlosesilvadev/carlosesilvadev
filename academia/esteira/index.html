@@ -267,6 +267,7 @@
       <button type="button" class="btn btn-primary" id="mainBtn">Iniciar treino</button>
       <button type="button" class="btn btn-ghost" id="resetBtn" disabled>Encerrar</button>
       <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do cenário" title="Som do cenário">🔊</button>
+      <button type="button" class="btn btn-ghost fs-btn" id="voiceBtn" aria-label="Voz das trocas" title="Voz das trocas">🗣️</button>
       <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia">⛶</button>
     </div>
     </div>
@@ -734,6 +735,33 @@
     });
   }
 
+
+  var VOICE_KEY = "esteira:voice:v1";
+  var voiceOn = true;
+  try { voiceOn = window.localStorage.getItem(VOICE_KEY) !== "off"; } catch (e) {}
+  function speak(text) {
+    if (!voiceOn || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "pt-BR"; u.rate = 1.05; u.pitch = 1;
+      var voices = window.speechSynthesis.getVoices();
+      for (var i = 0; i < voices.length; i++) {
+        if (voices[i].lang && voices[i].lang.toLowerCase().indexOf("pt") === 0) { u.voice = voices[i]; break; }
+      }
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  var voiceBtn = document.getElementById("voiceBtn");
+  function syncVoiceBtn() { voiceBtn.textContent = voiceOn ? "🗣️" : "🤐"; }
+  voiceBtn.addEventListener("click", function () {
+    voiceOn = !voiceOn;
+    try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
+    syncVoiceBtn();
+    if (voiceOn) speak("Voz ativada");
+    else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  });
+  syncVoiceBtn();
   function beepAndVibrate(kind) {
     if (!navigator.vibrate) return;
     if (kind === "fast") navigator.vibrate([120, 80, 120]);       // dois pulsos curtos: correr
@@ -811,6 +839,9 @@
     if (remaining <= 0) {
       phaseIdx++;
       beepAndVibrate(phaseIdx >= phases.length ? "done" : phases[phaseIdx].kind);
+      if (phaseIdx >= phases.length) speak("Treino concluído!");
+      else if (phases[phaseIdx].kind === "fast") speak("Correndo!");
+      else if (phases[phaseIdx].kind === "slow") speak("Andando!");
       if (phaseIdx >= phases.length) {
         state = "done";
         clearInterval(tickTimer); tickTimer = null;
@@ -840,16 +871,16 @@
     state = "countdown";
     els.mainBtn.textContent = "Cancelar";
     els.resetBtn.disabled = false;
-    showToast("Prepare-se… " + n);
+    showToast("Prepare-se… " + n); speak(String(n));
     if (navigator.vibrate) navigator.vibrate([80]);
     countdownTimer = setInterval(function () {
       n--;
       if (n > 0) {
-        showToast("Prepare-se… " + n);
+        showToast("Prepare-se… " + n); speak(String(n));
         if (navigator.vibrate) navigator.vibrate([80]);
       } else {
         clearInterval(countdownTimer); countdownTimer = null;
-        showToast("Vai! 🔥");
+        showToast("Vai! 🔥"); speak("Vai!");
         if (navigator.vibrate) navigator.vibrate([250]);
         startRunning();
       }
