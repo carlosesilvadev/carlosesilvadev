@@ -740,9 +740,9 @@
   var voiceOn = true;
   try { voiceOn = window.localStorage.getItem(VOICE_KEY) !== "off"; } catch (e) {}
   var VOICE_FILES = {
-    "Correndo!": "audio/correndo.mp3",
-    "Caminhando!": "audio/caminhando.mp3",
-    "Treino concluído!": "audio/concluido.mp3",
+    "Correndo!": ["audio/correndo.mp3", "audio/correndo1.mp3", "audio/correndo2.mp3", "audio/correndo3.mp3"],
+    "Caminhando!": ["audio/caminhando.mp3", "audio/caminhando1.mp3", "audio/caminhando2.mp3", "audio/caminhando3.mp3"],
+    "Treino concluído!": ["audio/concluido.mp3", "audio/concluido2.mp3"],
     "Vai!": "audio/vai.mp3",
     "3": "audio/tres.mp3",
     "2": "audio/dois.mp3",
@@ -753,6 +753,7 @@
   function speak(text) {
     if (!voiceOn) return;
     var file = VOICE_FILES[text];
+    if (Array.isArray(file)) file = file[Math.floor(Math.random() * file.length)];
     if (file) {
       try {
         if (voiceAudio) { voiceAudio.pause(); }
