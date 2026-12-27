@@ -1214,7 +1214,7 @@
   var playlist = [], clipIdx = 0;
   var SCENE_DIR = { cidade: "cidade-unico", praia: "praia-unico", mata: "mata-unico" };
   // cidade: arquivo unico de 40min no GitHub Releases (sem troca de trecho, sem flash) cidade-40min-v1
-  var SCENE_SINGLE = { cidade: "https://github.com/carlosesilvadev/carlosesilvadev/releases/download/cenarios-v1/cidade-40min.mp4" };
+  var SCENE_SINGLE = { cidade: "https://carlosesilvadev.sytes.net/cenarios/cidade-40min.mp4" };
   function clipUrl(i) {
     return "videos/" + (SCENE_DIR[scene] || scene) + "/" + playlist[((i % playlist.length) + playlist.length) % playlist.length].file;
   }
