@@ -2124,7 +2124,7 @@
   });
 
 
-  // --- Conta e sincronizacao (Supabase, REST direto) supabase-sync-v1 ---
+  // --- Conta e sincronizacao (Supabase, REST direto) supabase-sync-v2 ---
   // Chave publishable e publica por desenho; a seguranca vem do RLS por usuario.
   var SB_URL = "https://opuioeoqrfmcrusuajyv.supabase.co";
   var SB_KEY = "sb_publishable_dpImRuFkpOt4rs2v6dKIeQ_WRTW8yWg";
@@ -2132,6 +2132,7 @@
   var SYNC_QUEUE_KEY = "esteira:sync-queue:v1";
   var SYNC_STAMPS_KEY = "esteira:sync-stamps:v1";
   var SYNC_TOMB_KEY = "esteira:sync-tombstones:v1";
+  var SYNC_KNOWN_KEY = "esteira:sync-known-workouts:v1"; // treinos ja vistos na nuvem (por conta)
   var authSession = null;
   try { authSession = JSON.parse(window.localStorage.getItem(AUTH_KEY) || "null"); } catch (e) {}
   var syncQueue = [];
@@ -2144,6 +2145,11 @@
     var savedTomb = JSON.parse(window.localStorage.getItem(SYNC_TOMB_KEY) || "null");
     if (savedTomb && Array.isArray(savedTomb.keys)) syncTomb = savedTomb;
   } catch (e) {}
+  var syncKnown = { uid: null, keys: [] };
+  try {
+    var savedKnown = JSON.parse(window.localStorage.getItem(SYNC_KNOWN_KEY) || "null");
+    if (savedKnown && Array.isArray(savedKnown.keys)) syncKnown = savedKnown;
+  } catch (e) {}
   var syncBusy = false, syncAgain = false, syncApplying = false;
   var syncState = authSession ? "pendente" : "local"; // local | sincronizado | pendente | sincronizando | erro
 
@@ -2152,6 +2158,7 @@
       window.localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue));
       window.localStorage.setItem(SYNC_STAMPS_KEY, JSON.stringify(syncStamps));
       window.localStorage.setItem(SYNC_TOMB_KEY, JSON.stringify(syncTomb));
+      window.localStorage.setItem(SYNC_KNOWN_KEY, JSON.stringify(syncKnown));
     } catch (e) {}
   }
   function syncUi() {
@@ -2460,11 +2467,16 @@
           var h = rowToWorkout(r);
           merged[workoutKey(h)] = h;
         });
+        // Exclusao em outro aparelho: treino que ja esteve na nuvem (syncKnown)
+        // e nao esta mais la foi deletado -> sai do local e nao volta.
+        // Treino local nunca sincronizado (ex.: criado offline) sobe normalmente.
+        var knownKeys = (syncKnown.uid === uid) ? syncKnown.keys : [];
         var uploads = [], patches = [];
         history.forEach(function (h) {
           if (!h || !h.date) return;
           var k = workoutKey(h);
           if (syncTomb.keys.indexOf(k) >= 0) return;
+          if (!merged[k] && knownKeys.indexOf(k) >= 0) return; // deletado em outro aparelho
           if (!merged[k]) { merged[k] = h; uploads.push(h); }
           else if (h.rpe && merged[k].rpe !== h.rpe) {
             merged[k].rpe = h.rpe;
@@ -2500,6 +2512,8 @@
         });
         return ops.then(function () {
           syncTomb = { keys: [], clearAllAt: 0 };
+          // registra o que ficou na nuvem: base pra detectar exclusoes futuras
+          syncKnown = { uid: uid, keys: Object.keys(merged) };
           syncSaveLocal();
         });
       });
