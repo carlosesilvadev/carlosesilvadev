@@ -1540,6 +1540,11 @@
     }
     render(true);
   }
+  // iPhone sem Bluefy nao tem Bluetooth web: esconde o botao (pedido de Carlos)
+  if (!navigator.bluetooth) {
+    var _hrB = document.getElementById("hrBtn");
+    if (_hrB) _hrB.style.display = "none";
+  }
   document.getElementById("metricHr").addEventListener("click", function (e) {
     e.stopPropagation();
     document.getElementById("hrBtn").click();
