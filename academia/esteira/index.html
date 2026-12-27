@@ -433,7 +433,9 @@
   .age-card input{width:110px; font:inherit; font-size:28px; font-weight:800; text-align:center;
     padding:10px; border-radius:14px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text)}
   .age-row{display:flex; gap:10px; margin-top:16px} .age-row .btn{flex:1}
-  .age-edit{display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; color:var(--dim)}
+  .age-edit{margin-top:12px; font-size:14px; color:var(--dim)}
+  .age-wheelwrap{max-width:180px}
+  .age-edit #ageZones{display:block; margin-top:6px; font-weight:700}
   .age-edit input{width:70px; font:inherit; font-weight:700; text-align:center; padding:8px;
     border-radius:10px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text)}
   @keyframes fcPulse{from{opacity:1}to{opacity:.45}}
@@ -604,10 +606,10 @@
     <div class="bar series-bar" role="progressbar" id="planProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso da série">
       <div class="bar-fill" id="planProgressFill"></div>
     </div>
-    <label class="age-edit">Sua idade (pras zonas de FC)
-      <input type="number" id="ageInput" min="10" max="100" inputmode="numeric" aria-label="Sua idade">
+    <div class="age-edit"><label for="ageInput">Sua idade (pras zonas de FC)</label>
+      <div class="wheelwrap age-wheelwrap"><div class="wheel" id="ageInputWheel"></div><input class="wheel-input" id="ageInput" type="number" inputmode="numeric" min="10" max="100" step="1" aria-label="Sua idade"></div>
       <span id="ageZones"></span>
-    </label>
+    </div>
     <div class="controls" style="margin-top:0">
       <button type="button" class="btn btn-primary" id="planApply">Aplicar sugestão</button>
       <button type="button" class="btn btn-ghost" id="planRestart">Recomeçar plano</button>
@@ -1709,6 +1711,33 @@
   (function initAge() {
     syncAgeUi();
     var inp = document.getElementById("ageInput");
+    var wheel = document.getElementById("ageInputWheel");
+    if (wheel && inp) {
+      var html = '<div class="wheel-pad"></div>';
+      for (var a = 10; a <= 100; a++) html += '<div class="wheel-item" data-v="' + a + '">' + a + '</div>';
+      wheel.innerHTML = html + '<div class="wheel-pad"></div>';
+      function syncWheel() {
+        wheel.scrollTop = (userAge - 10) * 44;
+        wheel.querySelectorAll(".wheel-item").forEach(function (el) {
+          el.classList.toggle("sel", parseInt(el.getAttribute("data-v"), 10) === userAge);
+        });
+      }
+      var raf = null, commit = null;
+      wheel.addEventListener("scroll", function () {
+        if (raf) return;
+        raf = requestAnimationFrame(function () {
+          raf = null;
+          var v = Math.max(10, Math.min(100, 10 + Math.round(wheel.scrollTop / 44)));
+          inp.value = v;
+          wheel.querySelectorAll(".wheel-item").forEach(function (el) {
+            el.classList.toggle("sel", parseInt(el.getAttribute("data-v"), 10) === v);
+          });
+          clearTimeout(commit);
+          commit = setTimeout(function () { if (v !== userAge) setAge(v); }, 250);
+        });
+      }, { passive: true });
+      syncWheel();
+    }
     if (inp) inp.addEventListener("change", function () { setAge(inp.value); syncAgeUi(); });
     var hasAge = false, skipped = false;
     try {
