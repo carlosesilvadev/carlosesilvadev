@@ -301,6 +301,22 @@
   .timer-card.immersive .icon-btn svg{width:36px; height:36px}
   .timer-card.immersive .fs-btn{width:56px; height:56px; border-radius:50%}
   .series-bar{margin:10px 0 4px}
+
+  /* seletor de cenarios estilo Kinomap: previa grande + tira rolavel */
+  .scene-hero{position:relative; border-radius:16px; overflow:hidden; aspect-ratio:16/9;
+    background:linear-gradient(150deg,#166534,#0e3b21); margin-bottom:12px}
+  .scene-hero img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+  .scene-hero .hero-shade{position:absolute; inset:0;
+    background:linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,0) 55%)}
+  .scene-hero .hero-text{position:absolute; left:16px; right:16px; bottom:12px; color:#fff}
+  .scene-hero .hero-name{font-size:22px; font-weight:800; line-height:1.15; text-shadow:0 1px 10px rgba(0,0,0,.5)}
+  .scene-hero .hero-sub{font-size:13px; font-weight:600; opacity:.92; margin-top:2px}
+  .scene-strip{display:flex; gap:10px; overflow-x:auto; padding:4px 2px 8px;
+    scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none}
+  .scene-strip::-webkit-scrollbar{display:none}
+  .scene-strip .scene-btn{flex:0 0 118px; scroll-snap-align:start}
+  .scene-strip .scene-btn img{height:66px}
+  .scene-strip .scene-btn[aria-pressed="true"]{box-shadow:0 0 0 3px #f5b301, var(--shadow); border-color:transparent}
   .foot{margin:16px 2px 0; font-size:13px; line-height:1.5; color:var(--dim)}
   .foot a{color:var(--accent); font-weight:700}
 </style>
@@ -358,7 +374,13 @@
 
   <section class="card scenes" aria-label="Cenário do treino">
     <h2>Cenário</h2>
-    <div class="scene-grid" id="sceneGrid">
+    <div class="scene-hero" id="sceneHero">
+      <img id="sceneHeroImg" src="videos/cidade.jpg" alt="">
+      <div class="hero-shade"></div>
+      <div class="hero-text"><div class="hero-name" id="sceneHeroName">Cidade</div>
+      <div class="hero-sub" id="sceneHeroSub">Alicante, Espanha · 15 min</div></div>
+    </div>
+    <div class="scene-strip" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
       <button type="button" class="scene-btn" data-scene="praia" aria-pressed="false"><img src="videos/praia.jpg" alt=""><span>Praia</span></button>
@@ -1223,10 +1245,24 @@
       if (v === sceneVideo && playlist.length > 1) playClip(clipIdx + 1);
     });
   });
+  var SCENE_INFO = {
+    "": ["Sem vídeo", "Só a cor da fase na tela", ""],
+    cidade: ["Cidade", "Alicante, Espanha · 15 min", "videos/cidade.jpg"],
+    praia: ["Praia", "Piran, Eslovênia · 9 min", "videos/praia.jpg"],
+    mata: ["Mata", "Floresta na Eslovênia · 5 min", "videos/mata.jpg"]
+  };
   function applyScene() {
     document.querySelectorAll(".scene-btn[data-scene]").forEach(function (b) {
-      b.setAttribute("aria-pressed", b.getAttribute("data-scene") === scene ? "true" : "false");
+      var on = b.getAttribute("data-scene") === scene;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on && b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
     });
+    var info = SCENE_INFO[scene] || SCENE_INFO[""];
+    document.getElementById("sceneHeroName").textContent = info[0];
+    document.getElementById("sceneHeroSub").textContent = info[1];
+    var heroImg = document.getElementById("sceneHeroImg");
+    if (info[2]) { heroImg.src = info[2]; heroImg.style.display = ""; }
+    else heroImg.style.display = "none";
     playlist = [];
     if (scene) {
       var wanted = scene;
