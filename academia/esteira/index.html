@@ -432,7 +432,7 @@
       </button>
       <button type="button" class="metric" id="metricHr" aria-label="Frequência cardíaca e alvo">
         <svg id="metricHrIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.2 5 5.6 5c2 0 3.4 1.1 4.4 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.2 3.6 3.6 6.7C19.5 16.3 12 21 12 21z" /></svg>
-        <span><span class="m-val" id="metricHrVal">--</span><span class="m-lab" id="metricHrLab">F.C. alvo 130–140 bpm</span></span>
+        <span><span class="m-val" id="metricHrVal">--</span><span class="m-lab" id="metricHrLab">F.C. bpm</span></span>
       </button>
     </div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
@@ -1084,9 +1084,8 @@
         var hasBpm = typeof hrBpm !== "undefined" && hrBpm;
         hrVal.className = "m-val" + (hasBpm
           ? " " + fcZone(hrBpm).cls + (hrBpm > fcTargets().teto ? " zona-teto" : "") : "");
-        hrLab.textContent = phase && phase.kind === "fast"
-          ? "F.C. alvo " + tg.runLo + "–" + tg.runHi + " bpm"
-          : "F.C. alvo " + tg.recLo + "–" + tg.recHi + " bpm";
+        hrLab.textContent = "F.C. bpm";
+        window.__fcTarget = phase && phase.kind === "fast" ? tg.runLo + "–" + tg.runHi : tg.recLo + "–" + tg.recHi;
         var hrIcon = document.getElementById("metricHrIcon");
         if (hrIcon) {
           hrIcon.style.color = hasBpm ? fcZone(hrBpm).cor : "";
@@ -1549,7 +1548,11 @@
   }
   document.getElementById("metricHr").addEventListener("click", function (e) {
     e.stopPropagation();
-    document.getElementById("hrBtn").click();
+    if (typeof hrBpm !== "undefined" && hrBpm) {
+      showToast("F.C. alvo " + (window.__fcTarget || "") + " bpm");
+    } else {
+      document.getElementById("hrBtn").click();
+    }
   });
   document.getElementById("hrBtn").addEventListener("click", function (e) {
     e.stopPropagation();
