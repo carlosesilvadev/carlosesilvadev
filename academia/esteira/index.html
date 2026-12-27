@@ -317,6 +317,22 @@
   .scene-strip .scene-btn{flex:0 0 118px; scroll-snap-align:start}
   .scene-strip .scene-btn img{height:66px}
   .scene-strip .scene-btn[aria-pressed="true"]{box-shadow:0 0 0 3px #f5b301, var(--shadow); border-color:transparent}
+
+  /* imersivo estilo Prime Video: tudo dentro da tela, controles no centro */
+  .timer-card.immersive .timer-inner{
+    height:100dvh; max-width:none; display:flex; flex-direction:column;
+    align-items:center; justify-content:flex-end;
+    padding:76px 20px max(14px, env(safe-area-inset-bottom));
+    box-sizing:border-box;
+  }
+  .timer-card.immersive .phase-chip{margin:0}
+  .timer-card.immersive .ringbox{width:min(170px,34vh); margin-top:6px}
+  .timer-card.immersive .ringbox .timer{font-size:min(9vh,46px)}
+  .timer-card.immersive .round{margin-top:2px}
+  .timer-card.immersive .next{display:none}
+  .timer-card.immersive .controls{margin-top:auto; padding-top:8px}
+  .timer-card.immersive .bar{width:min(92%,720px); margin-top:14px}
+  .timer-card.immersive .metricbar{width:min(92%,560px)}
   .foot{margin:16px 2px 0; font-size:13px; line-height:1.5; color:var(--dim)}
   .foot a{color:var(--accent); font-weight:700}
 </style>
