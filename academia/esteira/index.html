@@ -1101,7 +1101,7 @@
         var hasBpm = typeof hrBpm !== "undefined" && hrBpm;
         hrVal.className = "m-val" + (hasBpm
           ? " " + fcZone(hrBpm).cls + (hrBpm > fcTargets().teto ? " zona-teto" : "") : "");
-        hrLab.textContent = navigator.bluetooth ? "F.C. bpm"
+        hrLab.textContent = hasBpm ? "F.C. bpm"
           : "F.C. alvo " + (phase && phase.kind === "fast" ? tg.runLo + "–" + tg.runHi : tg.recLo + "–" + tg.recHi);
         window.__fcTarget = phase && phase.kind === "fast" ? tg.runLo + "–" + tg.runHi : tg.recLo + "–" + tg.recHi;
         var hrIcon = document.getElementById("metricHrIcon");
