@@ -754,11 +754,18 @@
   }
   var hrBpm = null, hrDevice = null, hrSamples = [], hrLastAlert = 0;
   // Idade + zonas de FC: FCmax Tanaka (208 - 0,7 x idade), cores da tabela da esteira
-  var AGE_KEY = "esteira:age:v1", AGE_SKIP_KEY = "esteira:age-skipped:v1";
+  var AGE_KEY = "esteira:age:v1", AGE_SKIP_KEY = "esteira:age-skipped:v1", BIRTH_YEAR_KEY = "esteira:birth-year:v1";
   var userAge = 33;
   try {
+    // idade sobe +1 a cada virada de ano (pedido de Carlos): guarda o ano de nascimento
+    var birthYear = parseInt(window.localStorage.getItem(BIRTH_YEAR_KEY), 10);
     var savedAge = parseInt(window.localStorage.getItem(AGE_KEY), 10);
-    if (savedAge >= 10 && savedAge <= 120) userAge = savedAge;
+    if (birthYear >= 1900 && birthYear <= new Date().getFullYear()) {
+      userAge = Math.min(120, new Date().getFullYear() - birthYear);
+    } else if (savedAge >= 10 && savedAge <= 120) {
+      userAge = savedAge;
+      window.localStorage.setItem(BIRTH_YEAR_KEY, String(new Date().getFullYear() - savedAge));
+    }
   } catch (e) {}
   function fcMax() { return Math.round(208 - 0.7 * userAge); }
   function fcPct(p) { return Math.round(fcMax() * p); }
@@ -1946,6 +1953,7 @@
     userAge = v;
     try {
       window.localStorage.setItem(AGE_KEY, String(v));
+      window.localStorage.setItem(BIRTH_YEAR_KEY, String(new Date().getFullYear() - v));
       window.localStorage.removeItem(AGE_SKIP_KEY);
     } catch (e) {}
     queueSync("profile");
@@ -2300,6 +2308,7 @@
         userAge = p.idade;
         try {
           window.localStorage.setItem(AGE_KEY, String(p.idade));
+          window.localStorage.setItem(BIRTH_YEAR_KEY, String(new Date().getFullYear() - p.idade));
           window.localStorage.removeItem(AGE_SKIP_KEY);
         } catch (e) {}
         var modal = document.getElementById("ageModal");
