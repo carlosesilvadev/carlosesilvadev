@@ -1106,6 +1106,7 @@
   var VOICE_KEY = "esteira:voice:v1";
   var voiceOn = true;
   try { voiceOn = window.localStorage.getItem(VOICE_KEY) !== "off"; } catch (e) {}
+  var voiceBags = {}, voiceLast = {};
   var VOICE_FILES = {
     "Correndo!": ["audio/correndo-a.mp3", "audio/correndo-b.mp3", "audio/correndo-c.mp3", "audio/correndo-d.mp3", "audio/correndo-e.mp3", "audio/correndo-f.mp3"],
     "Caminhando!": ["audio/caminhando-a.mp3", "audio/caminhando-b.mp3", "audio/caminhando-c.mp3", "audio/caminhando-d.mp3", "audio/caminhando-e.mp3", "audio/caminhando-f.mp3"],
@@ -1137,7 +1138,22 @@
   function speak(text) {
     if (!voiceOn) return;
     var file = VOICE_FILES[text];
-    if (Array.isArray(file)) file = file[Math.floor(Math.random() * file.length)];
+    if (Array.isArray(file)) {
+      // saco embaralhado: so repete depois de usar todas (pedido de Carlos)
+      voiceBags[text] = (voiceBags[text] || []).filter(function (f) { return file.indexOf(f) >= 0; });
+      if (!voiceBags[text].length) {
+        voiceBags[text] = file.slice();
+        for (var i = voiceBags[text].length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = voiceBags[text][i]; voiceBags[text][i] = voiceBags[text][j]; voiceBags[text][j] = tmp;
+        }
+        if (voiceLast[text] && voiceBags[text].length > 1 && voiceBags[text][0] === voiceLast[text]) {
+          voiceBags[text].push(voiceBags[text].shift());
+        }
+      }
+      file = voiceBags[text].shift();
+      voiceLast[text] = file;
+    }
     if (file) {
       try {
         voiceAudio.pause();
