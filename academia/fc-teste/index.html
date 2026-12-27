@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Teste de FC — cinta iGPSPORT</title>
+<style>
+  :root{--accent:#166534;--bg:#f3f6f1;--surface:#fff;--text:#14201a;--dim:#5b6b60;--border:#dbe5dc}
+  @media (prefers-color-scheme:dark){:root{--bg:#0e130f;--surface:#18211a;--text:#eef5ef;--dim:#a7b8ab;--border:#2a3a2e}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{max-width:480px;margin:0 auto;padding:24px 18px}
+  h1{font-size:24px;margin:0 0 6px} p{color:var(--dim);line-height:1.5}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:20px;
+    padding:24px;text-align:center;margin-top:18px}
+  .bpm{font-size:96px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .bpm small{font-size:22px;color:var(--dim);font-weight:700}
+  .zona{font-size:17px;font-weight:700;margin-top:10px;min-height:24px}
+  button{width:100%;min-height:56px;border:0;border-radius:999px;background:var(--accent);
+    color:#fff;font:inherit;font-size:18px;font-weight:800;cursor:pointer;margin-top:18px}
+  button:active{transform:scale(.98)} button:disabled{opacity:.5}
+  .status{font-size:14px;margin-top:14px;word-break:break-word}
+  .minmax{display:flex;gap:10px;margin-top:16px}
+  .minmax div{flex:1;background:var(--bg);border-radius:14px;padding:12px}
+  .minmax b{font-size:22px;display:block} .minmax span{font-size:12px;color:var(--dim);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste de frequência cardíaca</h1>
+  <p>Coloque a cinta iGPSPORT no peito (umedecer os eletrodos ajuda), toque em conectar e escolha a cinta na lista. Funciona no navegador <strong>Bluefy</strong> — o Safari não suporta Bluetooth web.</p>
+  <div class="card">
+    <div class="bpm"><span id="bpm">--</span> <small>bpm</small></div>
+    <div class="zona" id="zona"></div>
+    <div class="minmax">
+      <div><b id="min">--</b><span>MÍNIMA</span></div>
+      <div><b id="max">--</b><span>MÁXIMA</span></div>
+      <div><b id="n">0</b><span>LEITURAS</span></div>
+    </div>
+    <button type="button" id="btn">Conectar na cinta</button>
+    <p class="status" id="status" aria-live="polite"></p>
+  </div>
+  <p>Zonas de referência (33 anos): recuperação 130–140 · corrida 150–165 · teto ~175 bpm.</p>
+</main>
+<script>
+(function(){
+  "use strict";
+  var btn=document.getElementById("btn"),status=document.getElementById("status");
+  var bpmEl=document.getElementById("bpm"),zonaEl=document.getElementById("zona");
+  var min=Infinity,max=0,n=0,device=null;
+  function zona(b){
+    if(b<130)return"Abaixo da recuperação";
+    if(b<=140)return"Recuperação (130–140) ✓";
+    if(b<150)return"Entre recuperação e corrida";
+    if(b<=165)return"Corrida (150–165) ✓";
+    if(b<=175)return"Acima da corrida — atenção";
+    return"Acima do teto (~175) — diminui!";
+  }
+  function onValue(e){
+    var v=e.target.value,flags=v.getUint8(0);
+    var bpm=(flags&1)?v.getUint16(1,true):v.getUint8(1);
+    n++; if(bpm<min)min=bpm; if(bpm>max)max=bpm;
+    bpmEl.textContent=bpm; zonaEl.textContent=zona(bpm);
+    document.getElementById("min").textContent=min;
+    document.getElementById("max").textContent=max;
+    document.getElementById("n").textContent=n;
+    status.textContent="Conectado em "+(device&&device.name?device.name:"cinta")+" — recebendo ao vivo.";
+  }
+  btn.addEventListener("click",function(){
+    if(!navigator.bluetooth){
+      status.textContent="Este navegador não suporta Bluetooth web. Abra esta página no Bluefy.";
+      return;
+    }
+    btn.disabled=true; status.textContent="Procurando a cinta…";
+    navigator.bluetooth.requestDevice({filters:[{services:["heart_rate"]}]})
+    .then(function(d){
+      device=d;
+      d.addEventListener("gattserverdisconnected",function(){
+        status.textContent="Cinta desconectou. Toque em conectar de novo.";
+        btn.disabled=false; btn.textContent="Conectar na cinta";
+      });
+      return d.gatt.connect();
+    })
+    .then(function(server){return server.getPrimaryService("heart_rate");})
+    .then(function(service){return service.getCharacteristic("heart_rate_measurement");})
+    .then(function(ch){
+      ch.addEventListener("characteristicvaluechanged",onValue);
+      return ch.startNotifications();
+    })
+    .then(function(){
+      btn.textContent="Conectado ✓"; btn.disabled=false;
+      status.textContent="Conectado. Aguardando a primeira leitura…";
+    })
+    .catch(function(err){
+      btn.disabled=false;
+      status.textContent="Não conectou: "+(err&&err.name?err.name:"erro")+
+        ". Confira se a cinta está no peito e tente de novo.";
+    });
+  });
+})();
+</script>
+</body>
+</html>
