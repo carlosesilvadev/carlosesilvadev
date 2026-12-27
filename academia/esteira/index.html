@@ -187,7 +187,8 @@
 
   .wheel{height:88px; overflow-y:auto; scroll-snap-type:y mandatory; margin-top:6px;
     border:1px solid var(--border); border-radius:12px; background:var(--surface-alt);
-    scrollbar-width:none; -webkit-overflow-scrolling:touch; position:relative}
+    scrollbar-width:none; -webkit-overflow-scrolling:touch; position:relative;
+    overscroll-behavior:contain; touch-action:pan-y}
   .wheel::-webkit-scrollbar{display:none}
   .wheel-item{height:44px; display:flex; align-items:center; justify-content:center;
     scroll-snap-align:center; font-size:19px; font-weight:700; color:var(--dim)}
@@ -769,19 +770,16 @@
         return '<div class="wheel-item">' + v + "</div>";
       }).join("") + '<div class="wheel-pad"></div>';
 
-      // arrastar de qualquer ponto (inclusive sobre o numero central) gira a rodinha;
-      // toque curto no centro abre pra digitar
+      // roleta de verdade: rolagem nativa com inercia e snap; o numero central
+      // acompanha ao vivo enquanto gira; toque curto no centro abre pra digitar
       var wrap = wheel.parentElement;
       var input = document.getElementById(w[0]);
-      var startY = null, startScroll = 0, moved = false;
+      var startY = null, moved = false;
       wrap.addEventListener("touchstart", function (e) {
-        startY = e.touches[0].clientY; startScroll = wheel.scrollTop; moved = false;
+        startY = e.touches[0].clientY; moved = false;
       }, { passive: true });
       wrap.addEventListener("touchmove", function (e) {
-        if (startY === null) return;
-        var dy = startY - e.touches[0].clientY;
-        if (Math.abs(dy) > 4) moved = true;
-        if (moved) wheel.scrollTop = startScroll + dy;
+        if (startY !== null && Math.abs(startY - e.touches[0].clientY) > 6) moved = true;
       }, { passive: true });
       wrap.addEventListener("touchend", function () {
         if (!moved && input && !input.disabled) {
@@ -791,20 +789,26 @@
         }
         startY = null;
       });
-      var timer = null;
+      var timer = null, raf = null;
       wheel.addEventListener("scroll", function () {
+        if (!raf) raf = requestAnimationFrame(function () {
+          raf = null;
+          var idx = Math.max(0, Math.min(vals.length - 1, Math.round(wheel.scrollTop / 44)));
+          if (input && document.activeElement !== input) input.value = vals[idx];
+          wheel.querySelectorAll(".wheel-item").forEach(function (el, i) {
+            el.classList.toggle("sel", i === idx);
+          });
+        });
         if (timer) clearTimeout(timer);
         timer = setTimeout(function () {
           var idx = Math.max(0, Math.min(vals.length - 1, Math.round(wheel.scrollTop / 44)));
-          wheel.scrollTop = idx * 44;
           if (settings[w[1]] !== vals[idx]) {
             settings[w[1]] = vals[idx];
             try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
             syncSettingsInputs();
             if (state === "idle" || state === "done") reset();
           }
-          syncWheel(w[0], w[1], w[2], w[3], w[4]);
-        }, 120);
+        }, 160);
       });
     });
   }
