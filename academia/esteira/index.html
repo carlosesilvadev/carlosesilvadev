@@ -1548,9 +1548,8 @@
   }
   document.getElementById("metricHr").addEventListener("click", function (e) {
     e.stopPropagation();
-    if (typeof hrBpm !== "undefined" && hrBpm) {
-      showToast("F.C. alvo " + (window.__fcTarget || "") + " bpm");
-    } else {
+    showToast("F.C. alvo " + (window.__fcTarget || "") + " bpm");
+    if (!(typeof hrBpm !== "undefined" && hrBpm) && navigator.bluetooth) {
       document.getElementById("hrBtn").click();
     }
   });
