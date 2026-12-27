@@ -22,7 +22,9 @@ a{color:var(--accent);font-weight:700}
 .badge{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:2px 12px;font-weight:800;font-size:14px}
 @media (prefers-color-scheme:dark){.badge{color:#0e130f}}
 table{width:100%;border-collapse:collapse;font-size:15px}
-td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left}
+td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+.dot{display:inline-block;width:16px;height:16px;border-radius:5px;border:1px solid rgba(0,0,0,.25);vertical-align:-3px;margin-right:8px}
+.z-branca{background:#ffffff}.z-azul{background:#38bdf8}.z-cinza{background:#6b7280}.z-laranja{background:#f59e0b}.z-vermelha{background:#dc2626}
 .foot{color:var(--dim);font-size:14px;margin-top:36px}
 </style>
 </head>
@@ -41,8 +43,9 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left}
 <li>Role e toque em <strong>“Adicionar à Tela de Início”</strong>.</li>
 <li>Confirme o nome <strong>Esteira</strong> e toque em <strong>Adicionar</strong>.</li>
 <li>Abra pelo ícone na tela de início — ele roda em tela cheia, como um app.</li>
+<li>Toque no <strong>sino</strong> no canto superior direito pra ativar as notificações de troca de ritmo. No iPhone, elas só funcionam com o app instalado na tela de início.</li>
 </ol>
-<p><strong>Importante:</strong> no iPhone, as notificações só funcionam com o app instalado na tela de início. Depois de instalar, abra o app e toque no <strong>sino</strong> no canto superior direito pra ativar os avisos de troca de ritmo.</p>
+<p><strong>Limitação do iPhone:</strong> o Safari não oferece Bluetooth pras páginas web, então a cinta de frequência cardíaca <strong>não conecta</strong> no app instalado nem no Safari — o botão “Conectar cinta” nem aparece nesses casos. Pra usar a cinta no iPhone, abra o app pelo navegador <strong>Bluefy</strong> (veja “Cinta de frequência cardíaca” abaixo).</p>
 </div>
 <div class="card">
 <h3>🤖 Android (Chrome)</h3>
@@ -53,60 +56,131 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left}
 <li>Confirme e abra pelo ícone <strong>Esteira</strong>.</li>
 <li>Toque no <strong>sino</strong> no canto superior direito e permita as notificações.</li>
 </ol>
+<p>No Android, o Chrome suporta Bluetooth web: a cinta de frequência cardíaca conecta direto no app instalado, sem navegador especial.</p>
 </div>
 
-<h2>Como funciona</h2>
-<p>O Esteira é um cronômetro de <strong>HIIT (High-Intensity Interval Training — Treino Intervalado de Alta Intensidade)</strong>: você alterna períodos correndo e caminhando, e o app avisa cada troca com vibração, aviso na tela e notificação — mesmo com a tela bloqueada.</p>
+<h2>Primeiro acesso: sua idade</h2>
+<p>Na primeira abertura, o app pede <strong>sua idade</strong> num cartão discreto. É só pra calcular suas zonas de frequência cardíaca (veja a tabela abaixo) — fica salva <strong>só no aparelho</strong>.</p>
 <ul>
-<li><strong>Iniciar treino</strong> começa o aquecimento e as rodadas.</li>
-<li><strong>Pausar / Continuar</strong> congela e retoma de onde parou (as notificações acompanham).</li>
-<li><strong>Encerrar</strong> para tudo e cancela os avisos pendentes.</li>
-<li>O <strong>anel</strong> ao redor do cronômetro mostra quanto falta da fase atual.</li>
-<li>A <strong>borda colorida</strong> indica o ritmo: <span class="badge">âmbar = aquecimento</span> <span class="badge">vermelho = correndo</span> <span class="badge">azul = caminhando</span> <span class="badge">verde = concluído</span>. Nos últimos 5 segundos ela <strong>pulsa</strong>: prepare a mão no botão da esteira.</li>
-<li>Ao concluir, o vídeo pausa, o cronômetro mostra o <strong>tempo total</strong> e o treino entra no histórico.</li>
+<li><strong>Salvar</strong> grava a idade e o cartão não aparece mais.</li>
+<li><strong>Pular</strong> fecha naquela vez, mas enquanto a idade estiver vazia o app pergunta de novo na próxima abertura.</li>
+<li>Pra mudar depois, edite o campo <strong>“Sua idade (pras zonas de FC)”</strong> no cartão <strong>Série de retorno</strong>, no fim da página. Os alvos se recalculam na hora.</li>
 </ul>
+
+<h2>Como funciona</h2>
+<p>O Esteira é um cronômetro de <strong>HIIT (High-Intensity Interval Training — Treino Intervalado de Alta Intensidade)</strong>: você alterna períodos correndo e caminhando, e o app avisa cada troca com voz, aviso na tela e notificação — mesmo com a tela bloqueada. Não tem apito nem flash de tela nas trocas.</p>
+<ul>
+<li><strong>Iniciar</strong> começa com uma <strong>contagem 3-2-1</strong> (“Prepare-se… 3, 2, 1, Vai!”) e depois o aquecimento e as rodadas. Tocar em pausar durante a contagem cancela.</li>
+<li><strong>Pausar / Continuar</strong> congela e retoma de onde parou, sem contagem nova (as notificações acompanham).</li>
+<li><strong>Encerrar</strong> para tudo e cancela os avisos pendentes daquele treino.</li>
+<li>O <strong>anel</strong> ao redor do cronômetro mostra quanto falta da fase atual.</li>
+<li>A <strong>borda colorida</strong> ao redor do vídeo indica o ritmo: <span class="badge">âmbar = aquecimento</span> <span class="badge">vermelho = correndo</span> <span class="badge">azul = caminhando</span> <span class="badge">verde = concluído</span>. Nos últimos 5 segundos ela <strong>pulsa</strong>: prepare a mão no botão da esteira.</li>
+<li>O aviso de troca aparece na parte de baixo da tela, com a velocidade a marcar (ex.: “🏃 Correndo! 9 km/h”).</li>
+<li>Ao concluir, o <strong>vídeo pausa</strong> (pra você não continuar correndo sem perceber), o cronômetro mostra o <strong>tempo total</strong> do treino e ele entra no histórico.</li>
+</ul>
+
+<h2>Barra de métricas e botão olho</h2>
+<p>No topo do cartão do treino fica uma barra em vidro com três blocos:</p>
+<ul>
+<li><strong>Calorias estimadas</strong> — toque pra alternar entre o total do treino e o ritmo por hora (cals/h). É uma estimativa a partir das velocidades e dos tempos, não uma medição.</li>
+<li><strong>Tempo</strong> — toque pra alternar entre tempo <strong>decorrido</strong> e tempo <strong>restante</strong>.</li>
+<li><strong>F.C.</strong> — sua frequência cardíaca ao vivo em <strong>bpm</strong> (com a cinta conectada; sem cinta aparece <strong>--</strong>) e, embaixo, o <strong>alvo da fase</strong> (ex.: “F.C. alvo 130–140 bpm” caminhando, “F.C. alvo 150–165 bpm” correndo). O coração e o número mudam de cor conforme a zona (veja a tabela). Tocar nesse bloco também inicia a conexão com a cinta, onde ela é suportada.</li>
+</ul>
+<p>No <strong>tela cheia</strong>, o botão de <strong>olho</strong> no canto inferior direito fica <strong>fixo</strong> mesmo quando o resto da interface some. Ele fixa ou esconde a barra inteira — calorias, tempo e F.C. — o tempo todo, do jeito que você preferir. A escolha fica salva pro próximo treino.</p>
 
 <h2>HIIT — o protocolo</h2>
 <p>O padrão é <strong>5 min de aquecimento + rodadas de 70s correndo / 70s caminhando</strong>: 1 minuto em cada ritmo + 10 segundos pra apertar os botões e a esteira trocar de velocidade. É a proporção clássica 1:1 da literatura (o famoso 10×1), com transição prática.</p>
-<p>No cartão <strong>HIIT</strong> você ajusta aquecimento (min), número de rodadas e os segundos de cada ritmo. As alterações ficam salvas no aparelho.</p>
+<p>No cartão <strong>HIIT</strong> você ajusta aquecimento (min), número de rodadas, os segundos de cada ritmo e as velocidades <strong>correndo (km/h)</strong> e <strong>caminhando (km/h)</strong>. Os campos são <strong>rodinhas</strong>: deslize o dedo pra girar, com inércia, vendo o número mudar ao vivo — ou toque no número central pra <strong>digitar</strong>. As alterações ficam salvas no aparelho e travam durante o treino. A velocidade alvo aparece no rótulo da rodada e no aviso de cada troca, pra você marcar no painel da esteira.</p>
 <p><strong>Intensidade:</strong> correndo deve ser forte a ponto de só saírem frases curtas; caminhando deve deixar a respiração recuperar. Se sentir dor, tontura ou mal-estar, pare o treino.</p>
 
-<h2>Retorno progressivo 📈</h2>
-<p>Pra quem está voltando depois de um tempo parado, o cartão <strong>Retorno progressivo</strong> sugere a configuração de cada semana:</p>
+<h3>Voz do treinador e som</h3>
+<ul>
+<li>Um <strong>botão de som único</strong> liga/desliga tudo junto: o som ambiente do cenário e a voz do treinador. A escolha fica salva.</li>
+<li>A voz é <strong>natural, gravada</strong>, com frases de treinador presente — incentivo, postura e respiração. São <strong>12 frases</strong> (6 pra corrida, 6 pra recuperação), sorteadas a cada troca <strong>sem repetir</strong> até todas terem sido usadas.</li>
+<li>Não tem apito nas trocas. Com a tela bloqueada, quem avisa é a notificação.</li>
+</ul>
+
+<h2>Série de retorno 📈</h2>
+<p>Pra quem está voltando depois de um tempo parado, o cartão <strong>Série de retorno</strong> organiza a progressão como uma jornada de <strong>6 semanas / 18 treinos</strong>, mostrando “Semana X de 6 · treino Y de 18” e uma barra de progresso:</p>
 <table>
 <tr><th>Semanas</th><th>Rodadas</th><th>Caminhando</th><th>Correndo</th></tr>
-<tr><td>1–2</td><td>8</td><td>6 km/h</td><td>10 km/h</td></tr>
-<tr><td>3–4</td><td>10</td><td>6 km/h</td><td>11 km/h</td></tr>
-<tr><td>5+</td><td>12</td><td>6 km/h</td><td>12 km/h</td></tr>
+<tr><td>1–2</td><td>8</td><td>6 km/h</td><td>9 km/h</td></tr>
+<tr><td>3–4</td><td>10</td><td>6 km/h</td><td>10 km/h</td></tr>
+<tr><td>5+</td><td>12</td><td>6 km/h</td><td>11 km/h</td></tr>
 </table>
 <ul>
-<li><strong>Aplicar sugestão</strong> ajusta as rodadas automaticamente; a velocidade alvo aparece no cartão do treino e no aviso de cada troca, pra você marcar na esteira.</li>
-<li>Só avance de etapa se terminar a última rodada sentindo que aguentaria mais 2.</li>
-<li><strong>Recomeçar plano</strong> zera a contagem de semanas (semana 1 de novo), útil após férias ou uma pausa longa.</li>
+<li><strong>Aplicar sugestão</strong> ajusta as rodadas e os campos de km/h automaticamente (não mexe no aquecimento nem nos tempos de 70s).</li>
+<li>Só avance de etapa se terminar a última rodada sentindo que aguentaria mais 2 — e com a frequência sob controle (recuperação voltando pra faixa-alvo, pico abaixo do teto).</li>
+<li><strong>Recomeçar plano</strong> zera a contagem (semana 1 de novo), útil após férias ou uma pausa longa.</li>
+<li>Ao concluir, o app pergunta <strong>“Como foi o treino?”</strong> (😌 Fácil / 💪 No ponto / 🥵 Pesado). A resposta ajusta a série: dois “fácil” seguidos adiantam a progressão em uma semana; “pesado” segura uma semana; “no ponto” mantém.</li>
 </ul>
+
+<h2>Frequência cardíaca e zonas</h2>
+<p>A frequência máxima estimada usa a fórmula de <strong>Tanaka: FCmáx = 208 − 0,7 × idade</strong> — mais precisa que a antiga 220 − idade das tabelas clássicas de esteira. As zonas seguem os percentuais e as cores dessa tabela clássica:</p>
+<table>
+<tr><th>Zona</th><th>% da FCmáx</th><th>Exemplo aos 33 anos (FCmáx 185 bpm)</th></tr>
+<tr><td><span class="dot z-branca"></span>Branca — atividade moderada</td><td>abaixo de 60%</td><td>abaixo de 111 bpm</td></tr>
+<tr><td><span class="dot z-azul"></span>Azul — controle de peso</td><td>60–70%</td><td>111–130 bpm</td></tr>
+<tr><td><span class="dot z-cinza"></span>Cinza — aeróbica</td><td>70–80%</td><td>130–148 bpm</td></tr>
+<tr><td><span class="dot z-laranja"></span>Laranja — limiar anaeróbico</td><td>80–90%</td><td>148–167 bpm</td></tr>
+<tr><td><span class="dot z-vermelha"></span>Vermelha — esforço máximo</td><td>90% ou mais</td><td>167 bpm ou mais</td></tr>
+</table>
+<p>Com a cinta conectada, o <strong>coração e o número</strong> na barra de métricas mudam de cor conforme a zona em que você está. Acima do <strong>teto de segurança</strong> (cerca de 95% da FCmáx), o vermelho <strong>pulsa</strong> e o app avisa na tela e por voz pra diminuir a velocidade (no máximo uma vez a cada 30 segundos).</p>
+<h3>Alvos por fase</h3>
+<p>Os alvos do HIIT são calculados da sua idade: <strong>recuperação</strong> (aquecimento e caminhando) em torno de 70–76% da FCmáx, <strong>corrida</strong> em torno de 81–89% e <strong>teto</strong> em torno de 95%. Aos <strong>33 anos</strong>: recuperação <strong>130–140 bpm</strong>, corrida <strong>150–165 bpm</strong>, teto <strong>175 bpm</strong>.</p>
+<ul>
+<li>Se no fim da recuperação a frequência continuar acima da faixa, caminhe mais devagar (ex.: 5–5,5 km/h) ou alongue a recuperação.</li>
+<li>Se correndo ela ficar abaixo da faixa, suba 0,5 km/h.</li>
+<li>Encostando no teto, baixe a velocidade na hora.</li>
+</ul>
+<p>É uma estimativa pra orientar o treino, não uma medição clínica. O app <strong>não mede pressão arterial</strong> — cinta e relógio não fazem isso de forma confiável.</p>
+
+<h2>Cinta de frequência cardíaca ❤️</h2>
+<ul>
+<li><strong>Onde conecta:</strong> no <strong>Android</strong> (Chrome/app instalado) e no iPhone pelo navegador <strong>Bluefy</strong>, que suporta Bluetooth web. No app instalado do iPhone e no Safari, não conecta e o botão nem aparece.</li>
+<li><strong>Antes de conectar:</strong> cinta no peito (ela só liga em contato com a pele; umedeça os eletrodos se precisar) e <strong>feche o app da iGPSPORT</strong> — a cinta aceita <strong>uma conexão por vez</strong>, e o app dela segura a conexão e esconde a cinta dos outros.</li>
+<li>Toque em <strong>“♥ Conectar cinta”</strong> (ou no bloco F.C. da barra), permita o Bluetooth se o navegador pedir e escolha a cinta na lista. Conectada, o botão some e o <strong>bpm ao vivo</strong> aparece na barra, com a cor da zona.</li>
+<li>Se a cinta desconectar no meio, o treino continua normalmente e o botão de reconectar volta a aparecer.</li>
+<li>Ao concluir, a <strong>FC máxima e a média</strong> do treino ficam registradas no histórico.</li>
+<li><strong>Limitação no Bluefy:</strong> lá não há notificação do sino com a tela bloqueada. Com o celular no painel e a tela acesa, voz, borda e F.C. funcionam normalmente. No Android, tudo funciona junto: app instalado, cinta e notificações.</li>
+</ul>
+<p>O app <strong>não controla a velocidade da esteira</strong> por Bluetooth — a troca continua sendo você digitando a velocidade no painel e confirmando.</p>
 
 <h2>Cenários 🎬</h2>
 <ul>
-<li>Escolha <strong>Cidade</strong>, <strong>Praia</strong>, <strong>Mata</strong> ou <strong>Sem vídeo</strong> no cartão Cenário. São vídeos únicos e contínuos, com som ambiente e sem anúncios.</li>
-<li>O botão <strong>🔊/🔇</strong> liga e desliga o som do cenário. O áudio toca durante o treino.</li>
-<li>Virando o celular na <strong>horizontal</strong>, o vídeo preenche a tela e os textos somem — fica só o cenário, a borda colorida e o aviso rápido de cada troca. Toque na tela pra ver os controles; <strong>✕</strong> sai da tela cheia.</li>
-<li>O botão <strong>⛶</strong> entra em tela cheia mesmo na vertical.</li>
+<li>Três cenários em vídeo, cada um um <strong>arquivo único e contínuo de 40 minutos</strong> — sem cortes, sem troca de trecho e sem flash no meio: <strong>Cidade</strong> (Alicante, Espanha), <strong>Praia</strong> (orla do Funchal, Madeira) e <strong>Mata</strong> (floresta na Eslovênia). Também dá pra treinar <strong>Sem vídeo</strong>.</li>
+<li>O seletor mostra uma <strong>prévia grande</strong> com nome, origem e duração, e uma <strong>tira de miniaturas</strong> rolável embaixo — toque pra trocar; o selecionado fica com contorno amarelo.</li>
+<li>O vídeo roda em <strong>velocidade normal contínua</strong>, com <strong>som ambiente</strong> (ligado/desligado no mesmo botão da voz), sem anúncios. Precisa de internet pra carregar.</li>
+<li>Virando o celular na <strong>horizontal</strong> — ou tocando no botão de expandir — entra o <strong>tela cheia</strong>: vídeo preenchendo a tela, métricas no topo, <strong>controles grandes</strong> de pausar/encerrar fáceis de acertar correndo e a barra de progresso embaixo. Os textos somem depois de alguns segundos; toque na tela pra trazê-los de volta, e o <strong>olho</strong> no canto fixa/esconde as métricas. O ✕ sai da tela cheia mesmo na horizontal.</li>
+<li>Ao concluir o treino, o vídeo pausa sozinho.</li>
 </ul>
 
 <h2>Histórico e compartilhar 📊</h2>
 <ul>
-<li>Todo treino concluído entra automaticamente no <strong>Histórico</strong>: data, rodadas, velocidade, tempo total e distância estimada.</li>
+<li>Todo treino concluído entra automaticamente no <strong>Histórico</strong>: data, rodadas, velocidade, tempo total, distância estimada e, com a cinta, <strong>FC máxima e média</strong>.</li>
 <li>O cartão mostra o total de treinos, a <strong>sequência de dias</strong> e os km acumulados, com os últimos 7 treinos.</li>
 <li><strong>Compartilhar resumo</strong> gera um cartão com os dados do último treino e abre o compartilhamento do celular (WhatsApp, Instagram etc.).</li>
 <li>Na tela de <strong>Treino concluído</strong>, o tempo total fica em destaque — dá pra printar e compartilhar direto dali.</li>
+<li><strong>Limpar histórico</strong> apaga todos os treinos salvos, com confirmação antes. Não dá pra desfazer.</li>
+<li>Histórico, configurações e idade ficam salvos <strong>só no aparelho</strong> — cada celular/navegador tem os seus.</li>
 </ul>
 
 <h2>Notificações 🔔</h2>
 <ul>
 <li>O <strong>sino</strong> no canto superior direito ativa/desativa os avisos. Sino verde com pontinho = ativado.</li>
-<li>Com o app aberto, a troca aparece na tela e vibra. Com a tela bloqueada, chega como notificação.</li>
-<li>Cada aparelho recebe só os avisos do próprio treino — várias pessoas podem usar ao mesmo tempo sem misturar.</li>
-<li>Se não chegar: confira se o app está instalado na tela de início, se o sino está ativado e se as notificações estão permitidas nos ajustes do celular.</li>
+<li>Com o app aberto, a troca aparece na tela com voz. Com a tela bloqueada, chega como notificação.</li>
+<li>Cada aparelho recebe só os avisos do <strong>próprio treino</strong> — várias pessoas podem usar ao mesmo tempo sem misturar, e encerrar um treino não cancela o de outra pessoa.</li>
+<li>Se não chegar: confira se o app está instalado na tela de início, se o sino está ativado e se as notificações estão permitidas nos ajustes do celular. No Bluefy, não há notificação com a tela bloqueada.</li>
+</ul>
+
+<h2>Solução de problemas</h2>
+<ul>
+<li><strong>Atualizou e não mudou nada / comportamento estranho:</strong> feche o app por completo e abra de novo pelo ícone. A versão nova pode levar alguns minutos pra chegar (cache).</li>
+<li><strong>Vídeo não carregou:</strong> confira a internet — os cenários são vídeos longos e carregam pela rede. Tente trocar de cenário e voltar, ou fechar e reabrir o app. O treino funciona sem vídeo também.</li>
+<li><strong>Cinta não aparece na lista:</strong> confirme que ela está no peito (umedecida), que o app da iGPSPORT está fechado e que você está no Android ou no Bluefy — no Safari/app do iPhone ela não conecta. Se a bateria estiver fraca, troque a CR2032.</li>
+<li><strong>Idade errada ou zonas estranhas:</strong> corrija a idade no cartão Série de retorno; os alvos e a FCmáx se recalculam na hora.</li>
+<li><strong>Configurações diferentes em cada aparelho:</strong> rodinhas, histórico e idade são por aparelho/navegador. Confira as rodadas e os km/h no aparelho que você vai usar no treino.</li>
+<li><strong>Notificação dessincronizada:</strong> encerre o treino aberto em outro aparelho/navegador — cada um agenda os próprios avisos.</li>
 </ul>
 
 <p class="foot">Esteira faz parte da rotina do <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. Vídeos de cenário: tomadas contínuas com licença livre (CC BY) do Wikimedia Commons — créditos no arquivo CREDITOS.md do projeto.</p>
