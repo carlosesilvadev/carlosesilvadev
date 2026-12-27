@@ -539,7 +539,7 @@
     </div>
     <p class="round" id="roundLabel">Aquecimento de 5 min + 15 rodadas</p>
     <p class="next" id="nextLabel"></p>
-    <div class="bar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso do treino">
+    <div class="bar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="0" aria-label="Progresso do treino">
       <div class="bar-fill" id="progressFill"></div>
     </div>
     <div class="controls">
@@ -603,11 +603,11 @@
   <section class="card settings" aria-label="Progressão de retorno">
     <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>Série de retorno</h2>
     <p id="planText"></p>
-    <div class="bar series-bar" role="progressbar" id="planProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso da série">
+    <div class="bar series-bar" role="progressbar" id="planProgress" aria-valuemin="0" aria-valuemax="120" aria-valuenow="0" aria-label="Progresso da série">
       <div class="bar-fill" id="planProgressFill"></div>
     </div>
     <div class="age-edit"><label for="ageInput">Sua idade (pras zonas de FC)</label>
-      <div class="wheelwrap age-wheelwrap"><div class="wheel" id="ageInputWheel"></div><input class="wheel-input" id="ageInput" type="number" inputmode="numeric" min="10" max="100" step="1" aria-label="Sua idade"></div>
+      <div class="wheelwrap age-wheelwrap"><div class="wheel" id="ageInputWheel"></div><input class="wheel-input" id="ageInput" type="number" inputmode="numeric" min="10" max="120" step="1" aria-label="Sua idade"></div>
       <span id="ageZones"></span>
     </div>
     <div class="controls" style="margin-top:0">
@@ -623,7 +623,7 @@
   <div class="age-card">
     <h2 id="ageTitle">Qual a sua idade?</h2>
     <p>É pra calcular suas zonas de frequência cardíaca e os alvos do treino. Fica salvo só neste aparelho.</p>
-    <input type="number" id="ageModalInput" min="10" max="100" inputmode="numeric" placeholder="33" aria-label="Sua idade">
+    <input type="number" id="ageModalInput" min="10" max="120" inputmode="numeric" placeholder="33" aria-label="Sua idade">
     <div class="age-row">
       <button type="button" class="btn btn-ghost" id="ageSkip">Pular</button>
       <button type="button" class="btn btn-primary" id="ageSave">Salvar</button>
@@ -1699,7 +1699,7 @@
   }
   function setAge(v) {
     v = parseInt(v, 10);
-    if (!(v >= 10 && v <= 100)) return false;
+    if (!(v >= 10 && v <= 120)) return false;
     userAge = v;
     try {
       window.localStorage.setItem(AGE_KEY, String(v));
@@ -1714,7 +1714,7 @@
     var wheel = document.getElementById("ageInputWheel");
     if (wheel && inp) {
       var html = '<div class="wheel-pad"></div>';
-      for (var a = 10; a <= 100; a++) html += '<div class="wheel-item" data-v="' + a + '">' + a + '</div>';
+      for (var a = 10; a <= 120; a++) html += '<div class="wheel-item" data-v="' + a + '">' + a + '</div>';
       wheel.innerHTML = html + '<div class="wheel-pad"></div>';
       function syncWheel() {
         wheel.scrollTop = (userAge - 10) * 44;
@@ -1727,7 +1727,7 @@
         if (raf) return;
         raf = requestAnimationFrame(function () {
           raf = null;
-          var v = Math.max(10, Math.min(100, 10 + Math.round(wheel.scrollTop / 44)));
+          var v = Math.max(10, Math.min(120, 10 + Math.round(wheel.scrollTop / 44)));
           inp.value = v;
           wheel.querySelectorAll(".wheel-item").forEach(function (el) {
             el.classList.toggle("sel", parseInt(el.getAttribute("data-v"), 10) === v);
