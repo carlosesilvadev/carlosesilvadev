@@ -49,13 +49,19 @@
   button:disabled{cursor:default; opacity:.45}
   button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
   .wrap{width:100%; max-width:640px; margin:0 auto; padding:24px 16px 40px}
-  header{position:relative; padding-right:108px}
-  .theme-btn{position:absolute; top:0; right:52px; width:44px; height:44px; min-height:44px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--dim); display:inline-flex; align-items:center; justify-content:center; padding:0; box-shadow:var(--shadow); font-size:20px}
+  header{position:relative; padding-right:56px}
+  .settings-wrap{position:absolute; top:0; right:0}
+  .settings-btn{width:44px; height:44px; min-height:44px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--dim); display:inline-flex; align-items:center; justify-content:center; padding:0; box-shadow:var(--shadow); font-size:20px}
+  .settings-menu{position:absolute; top:52px; right:0; z-index:40; background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 12px 32px rgba(0,0,0,.25); padding:8px; min-width:220px}
+  .settings-menu[hidden]{display:none !important}
+  .settings-item{display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; border:0; border-radius:10px; background:transparent; color:var(--text); font:inherit; font-weight:600; text-align:left}
+  .settings-item:active{background:var(--surface-alt)}
+  .theme-btn{position:static; width:44px; height:44px; min-height:44px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--dim); display:inline-flex; align-items:center; justify-content:center; padding:0; box-shadow:var(--shadow); font-size:20px}
   .date{margin:0; font-size:14px; font-weight:600; color:var(--dim)}
   h1{margin:4px 0 0; font-size:32px; line-height:1.12; font-weight:800; letter-spacing:-.02em}
   .subtitle{margin:6px 0 0; font-size:16px; color:var(--dim)}
   .bell-btn{
-    position:absolute; top:0; right:0; width:44px; height:44px; min-height:44px;
+    position:static; width:44px; height:44px; min-height:44px;
     border-radius:50%; border:1px solid var(--border); background:var(--surface);
     color:var(--dim); display:inline-flex; align-items:center; justify-content:center;
     padding:0; box-shadow:var(--shadow);
@@ -417,11 +423,13 @@
   <header>
     <p class="date" id="dateLabel"></p>
     <h1>Esteira 🏃</h1>
-    <button type="button" class="theme-btn" id="themeBtn" aria-label="Alternar tema claro e escuro" title="Tema claro/escuro">🌙</button>
-    <button type="button" class="bell-btn" id="pushBtn" aria-label="Ativar notificações" title="Ativar notificações">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg>
-      <span class="dot"></span>
-    </button>
+    <div class="settings-wrap">
+      <button type="button" class="settings-btn" id="settingsBtn" aria-label="Ajustes" aria-haspopup="true" aria-expanded="false" title="Ajustes">⚙️</button>
+      <div class="settings-menu" id="settingsMenu" hidden>
+        <button type="button" class="settings-item" id="themeBtn"><span id="themeIcon">🌙</span> Tema claro/escuro</button>
+        <button type="button" class="settings-item" id="pushBtn"><span>🔔</span> <span id="pushLabel">Notificações</span></button>
+      </div>
+    </div>
     <p class="push-status" id="pushStatus" aria-live="polite"></p>
   </header>
 
@@ -556,7 +564,7 @@
   "use strict";
   var API = "https://carlosesilvadev.sytes.net/meudia-push";
   var SETTINGS_KEY = "esteira:settings:v1";
-  var settings = { warmup: 5, rounds: 15, fast: 70, slow: 70, fastKmh: 10, walkKmh: 6 };
+  var settings = { warmup: 5, rounds: 8, fast: 70, slow: 70, fastKmh: 9, walkKmh: 6 };
   try {
     var saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null");
     if (saved) settings = Object.assign(settings, saved);
@@ -1652,6 +1660,20 @@
     }
   })();
 
+  (function initSettingsMenu() {
+    var b = document.getElementById("settingsBtn");
+    var m = document.getElementById("settingsMenu");
+    if (!b || !m) return;
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      m.hidden = !m.hidden;
+      b.setAttribute("aria-expanded", String(!m.hidden));
+    });
+    document.addEventListener("click", function (e) {
+      if (!m.hidden && !m.contains(e.target)) { m.hidden = true; b.setAttribute("aria-expanded", "false"); }
+    });
+  })();
+
   // Tema claro/escuro manual (pedido de Carlos), salvo no aparelho
   (function initTheme() {
     var KEY = "esteira:theme:v1";
@@ -1662,7 +1684,7 @@
     function apply(t) {
       if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
       else document.documentElement.removeAttribute("data-theme");
-      if (btn) btn.textContent = isDark(t) ? "☀️" : "🌙";
+      var ic = document.getElementById("themeIcon"); if (ic) ic.textContent = isDark(t) ? "☀️" : "🌙";
     }
     var saved = null;
     try { saved = window.localStorage.getItem(KEY); } catch (e) {}
@@ -1778,6 +1800,8 @@
     btn.setAttribute("aria-label", label);
     btn.setAttribute("title", label);
     btn.setAttribute("aria-pressed", on ? "true" : "false");
+    var pl = document.getElementById("pushLabel");
+    if (pl) pl.textContent = on ? "Notificações ativadas" : "Ativar notificações";
   }
   var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
   var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
