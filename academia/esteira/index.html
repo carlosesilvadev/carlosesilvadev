@@ -398,7 +398,7 @@
       </button>
     </div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
-    <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"></button>
+    <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span><br>
     <span class="fc-pill" id="fcLabel"></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar cinta de frequência cardíaca">♥ Conectar cinta</button>
@@ -1383,12 +1383,15 @@
     if (voiceOn) speak("Voz ativada");
     else { if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
     try { window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
-  
+    syncSoundBtn();
+    syncScene();
+  });
+
   var METRICS_VIS_KEY = "esteira:metrics-visible:v1";
   var metricsVisible = true;
   try { metricsVisible = window.localStorage.getItem(METRICS_VIS_KEY) !== "off"; } catch (e) {}
-  var EYE_ON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-  var EYE_OFF = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 8 10 8a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg>';
+  var EYE_ON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 8 10 8a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg>';
   function syncMetricsToggle() {
     els.timerCard.classList.toggle("metrics-hidden", !metricsVisible);
     var b = document.getElementById("metricsToggle");
@@ -1400,6 +1403,7 @@
   }
   document.getElementById("metricsToggle").addEventListener("click", function (e) {
     e.stopPropagation();
+    flashUI();
     metricsVisible = !metricsVisible;
     try { window.localStorage.setItem(METRICS_VIS_KEY, metricsVisible ? "on" : "off"); } catch (err) {}
     syncMetricsToggle();
@@ -1463,9 +1467,6 @@
         hrSetBtn("♥ Conectar cinta");
         showToast("Cinta não conectou (" + (err && err.name ? err.name : "erro") + ")");
       });
-  });
-  syncSoundBtn();
-    syncScene();
   });
   syncSoundBtn();
 
