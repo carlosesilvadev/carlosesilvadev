@@ -378,8 +378,21 @@
   .timer-card:not(.has-scene):not(.immersive) .hr-btn{background:var(--surface-alt); color:var(--text);
     box-shadow:inset 0 0 0 1px var(--border)}
   .fc-bpm{font-size:16px}
-  .fc-bpm.zona-rec{color:#7dd3fc} .fc-bpm.zona-run{color:#4ade80}
-  .fc-bpm.zona-alta{color:#f87171; animation:fcPulse .6s ease-in-out infinite alternate}
+  .zona-moderada{color:#fff !important} .zona-peso{color:#38bdf8 !important}
+  .zona-aerobica{color:#d1d5db !important} .zona-limiar{color:#fb923c !important}
+  .zona-maxima{color:#f87171 !important}
+  .zona-teto{animation:fcPulse .6s ease-in-out infinite alternate}
+  .age-modal{position:fixed; inset:0; z-index:50; display:flex; align-items:center;
+    justify-content:center; padding:20px; background:rgba(6,14,8,.55); backdrop-filter:blur(4px)}
+  .age-card{background:var(--surface); color:var(--text); border-radius:20px; padding:22px;
+    width:min(100%,360px); box-shadow:0 20px 50px rgba(0,0,0,.35); text-align:center}
+  .age-card h2{margin:0 0 8px} .age-card p{color:var(--dim); line-height:1.45}
+  .age-card input{width:110px; font:inherit; font-size:28px; font-weight:800; text-align:center;
+    padding:10px; border-radius:14px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text)}
+  .age-row{display:flex; gap:10px; margin-top:16px} .age-row .btn{flex:1}
+  .age-edit{display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; color:var(--dim)}
+  .age-edit input{width:70px; font:inherit; font-weight:700; text-align:center; padding:8px;
+    border-radius:10px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text)}
   @keyframes fcPulse{from{opacity:1}to{opacity:.45}}
   .foot{margin:16px 2px 0; font-size:13px; line-height:1.5; color:var(--dim)}
   .foot a{color:var(--accent); font-weight:700}
@@ -497,6 +510,10 @@
     <div class="bar series-bar" role="progressbar" id="planProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso da série">
       <div class="bar-fill" id="planProgressFill"></div>
     </div>
+    <label class="age-edit">Sua idade (pras zonas de FC)
+      <input type="number" id="ageInput" min="10" max="100" inputmode="numeric" aria-label="Sua idade">
+      <span id="ageZones"></span>
+    </label>
     <div class="controls" style="margin-top:0">
       <button type="button" class="btn btn-primary" id="planApply">Aplicar sugestão</button>
       <button type="button" class="btn btn-ghost" id="planRestart">Recomeçar plano</button>
@@ -506,6 +523,17 @@
 
   <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, a voz anuncia cada troca. Cenários: vídeos únicos hospedados no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. <a href="ajuda.html">Guia de uso e instalação 📖</a></p>
 </main>
+<div class="age-modal" id="ageModal" hidden role="dialog" aria-modal="true" aria-labelledby="ageTitle">
+  <div class="age-card">
+    <h2 id="ageTitle">Qual a sua idade?</h2>
+    <p>É pra calcular suas zonas de frequência cardíaca e os alvos do treino. Fica salvo só neste aparelho.</p>
+    <input type="number" id="ageModalInput" min="10" max="100" inputmode="numeric" placeholder="33" aria-label="Sua idade">
+    <div class="age-row">
+      <button type="button" class="btn btn-ghost" id="ageSkip">Pular</button>
+      <button type="button" class="btn btn-primary" id="ageSave">Salvar</button>
+    </div>
+  </div>
+</div>
 
 
 <script>
@@ -556,6 +584,28 @@
     return Math.round(km * 100) / 100;
   }
   var hrBpm = null, hrDevice = null, hrSamples = [], hrLastAlert = 0;
+  // Idade + zonas de FC: FCmax Tanaka (208 - 0,7 x idade), cores da tabela da esteira
+  var AGE_KEY = "esteira:age:v1", AGE_SKIP_KEY = "esteira:age-skipped:v1";
+  var userAge = 33;
+  try {
+    var savedAge = parseInt(window.localStorage.getItem(AGE_KEY), 10);
+    if (savedAge >= 10 && savedAge <= 100) userAge = savedAge;
+  } catch (e) {}
+  function fcMax() { return Math.round(208 - 0.7 * userAge); }
+  function fcPct(p) { return Math.round(fcMax() * p); }
+  function fcTargets() {
+    // percentuais calibrados: aos 33 (FCmax 185) dao 130-140 / 150-165 / teto 175
+    return { recLo: fcPct(0.703), recHi: fcPct(0.757), runLo: fcPct(0.811),
+             runHi: fcPct(0.892), teto: fcPct(0.946) };
+  }
+  function fcZone(bpm) {
+    var pct = bpm / fcMax();
+    if (pct < 0.60) return { cls: "zona-moderada", cor: "#ffffff", nome: "moderada" };
+    if (pct < 0.70) return { cls: "zona-peso", cor: "#38bdf8", nome: "controle de peso" };
+    if (pct < 0.80) return { cls: "zona-aerobica", cor: "#d1d5db", nome: "aeróbica" };
+    if (pct < 0.90) return { cls: "zona-limiar", cor: "#fb923c", nome: "limiar anaeróbico" };
+    return { cls: "zona-maxima", cor: "#f87171", nome: "esforço máximo" };
+  }
   function recordWorkout() {
     var entry = {
       date: new Date().toISOString(),
@@ -895,7 +945,9 @@
       (settings.rounds === st.rounds && settings.fastKmh === st.fastKmh
         ? "Sugestão já aplicada ✅"
         : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.") +
-      " Zonas (33 anos): recuperação 130–140, corrida 150–165, teto ~175 bpm.";
+       " Zonas (" + userAge + " anos, FCmáx ~" + fcMax() + "): recuperação " +
+      fcTargets().recLo + "–" + fcTargets().recHi + ", corrida " + fcTargets().runLo +
+      "–" + fcTargets().runHi + ", teto ~" + fcTargets().teto + " bpm.";
     var pct = Math.round(Math.min(done, SERIES_WORKOUTS) / SERIES_WORKOUTS * 100);
     document.getElementById("planProgressFill").style.width = pct + "%";
     document.getElementById("planProgress").setAttribute("aria-valuenow", pct);
@@ -975,9 +1027,9 @@
       lastPhaseIdx = phaseIdx;
       if (!isFirst && phase) {
         showToast(phase.kind === "fast"
-                    ? "🏃 Correndo!" + (settings.fastKmh ? " " + settings.fastKmh + " km/h" : "") + " · FC 150–165"
+                    ? "🏃 Correndo!" + (settings.fastKmh ? " " + settings.fastKmh + " km/h" : "") + " · FC " + fcTargets().runLo + "–" + fcTargets().runHi
                     : phase.kind === "slow"
-                      ? "🚶 Caminhando" + (settings.fastKmh ? " " + settings.walkKmh + " km/h" : "") + " · FC 130–140"
+                      ? "🚶 Caminhando" + (settings.fastKmh ? " " + settings.walkKmh + " km/h" : "") + " · FC " + fcTargets().recLo + "–" + fcTargets().recHi
                       : "🔥 " + phase.label);
       }
     }
@@ -1010,25 +1062,29 @@
     }
     var fcEl = document.getElementById("fcLabel");
     if (fcEl) {
-      var fcTxt = state === "done" ? "FC alvo: recuperação 130–140 bpm"
-        : phase && phase.kind === "fast" ? "FC alvo 150–165 bpm · teto ~175"
-        : "FC alvo 130–140 bpm";
+      var tg = fcTargets();
+      var fcTxt = state === "done" ? "FC alvo: recuperação " + tg.recLo + "–" + tg.recHi + " bpm"
+        : phase && phase.kind === "fast" ? "FC alvo " + tg.runLo + "–" + tg.runHi + " bpm · teto ~" + tg.teto
+        : "FC alvo " + tg.recLo + "–" + tg.recHi + " bpm";
       var bpmHtml = "";
       if (typeof hrBpm !== "undefined" && hrBpm) {
-        var zona = hrBpm > 175 ? "zona-alta" : hrBpm >= 145 ? "zona-run" : "zona-rec";
-        bpmHtml = '<span class="fc-bpm ' + zona + '">♥ ' + hrBpm + "</span> · ";
+        bpmHtml = '<span class="fc-bpm ' + fcZone(hrBpm).cls + '">♥ ' + hrBpm + "</span> · ";
       }
       fcEl.innerHTML = bpmHtml + fcTxt;
       var hrVal = document.getElementById("metricHrVal");
       var hrLab = document.getElementById("metricHrLab");
       if (hrVal && hrLab) {
         hrVal.textContent = (typeof hrBpm !== "undefined" && hrBpm) ? hrBpm : "--";
-        hrVal.className = "m-val" + ((typeof hrBpm !== "undefined" && hrBpm)
-          ? " fc-bpm " + (hrBpm > 175 ? "zona-alta" : hrBpm >= 145 ? "zona-run" : "zona-rec") : "");
-        hrLab.textContent = phase && phase.kind === "fast" ? "alvo 150–165" : "alvo 130–140";
+        var hasBpm = typeof hrBpm !== "undefined" && hrBpm;
+        hrVal.className = "m-val" + (hasBpm
+          ? " " + fcZone(hrBpm).cls + (hrBpm > fcTargets().teto ? " zona-teto" : "") : "");
+        hrLab.textContent = phase && phase.kind === "fast"
+          ? "alvo " + tg.runLo + "–" + tg.runHi : "alvo " + tg.recLo + "–" + tg.recHi;
         var hrIcon = document.getElementById("metricHrIcon");
-        if (hrIcon) hrIcon.style.color = (typeof hrBpm !== "undefined" && hrBpm)
-          ? (hrBpm > 175 ? "#f87171" : hrBpm >= 145 ? "#4ade80" : "#7dd3fc") : "";
+        if (hrIcon) {
+          hrIcon.style.color = hasBpm ? fcZone(hrBpm).cor : "";
+          hrIcon.classList.toggle("zona-teto", !!(hasBpm && hrBpm > fcTargets().teto));
+        }
       }
     }
     updateMetrics();
@@ -1455,7 +1511,7 @@
     hrBpm = (flags & 1) ? v.getUint16(1, true) : v.getUint8(1);
     if (state === "running" && hrBpm > 30 && hrBpm < 230) {
       hrSamples.push(hrBpm);
-      if (hrBpm > 175 && Date.now() - hrLastAlert > 30000) {
+      if (hrBpm > fcTargets().teto && Date.now() - hrLastAlert > 30000) {
         hrLastAlert = Date.now();
         showToast("⚠️ FC alta (" + hrBpm + ") — diminui a velocidade");
         if (voiceOn) speak("Frequência alta. Diminui a velocidade.");
@@ -1505,6 +1561,46 @@
         showToast("Cinta não conectou (" + (err && err.name ? err.name : "erro") + ")");
       });
   });
+  // Idade: pede no primeiro acesso, editavel no cartao da serie
+  function syncAgeUi() {
+    var inp = document.getElementById("ageInput");
+    if (inp) inp.value = userAge;
+    var z = document.getElementById("ageZones");
+    if (z) z.textContent = "FCmáx ~" + fcMax() + " bpm";
+  }
+  function setAge(v) {
+    v = parseInt(v, 10);
+    if (!(v >= 10 && v <= 100)) return false;
+    userAge = v;
+    try {
+      window.localStorage.setItem(AGE_KEY, String(v));
+      window.localStorage.removeItem(AGE_SKIP_KEY);
+    } catch (e) {}
+    syncAgeUi(); updatePlanCard(); render(true);
+    return true;
+  }
+  (function initAge() {
+    syncAgeUi();
+    var inp = document.getElementById("ageInput");
+    if (inp) inp.addEventListener("change", function () { setAge(inp.value); syncAgeUi(); });
+    var hasAge = false, skipped = false;
+    try {
+      hasAge = !!window.localStorage.getItem(AGE_KEY);
+      skipped = !!window.localStorage.getItem(AGE_SKIP_KEY);
+    } catch (e) {}
+    if (!hasAge && !skipped) {
+      var modal = document.getElementById("ageModal");
+      modal.hidden = false;
+      document.getElementById("ageSave").addEventListener("click", function () {
+        if (setAge(document.getElementById("ageModalInput").value)) modal.hidden = true;
+      });
+      document.getElementById("ageSkip").addEventListener("click", function () {
+        try { window.localStorage.setItem(AGE_SKIP_KEY, "1"); } catch (e) {}
+        modal.hidden = true;
+      });
+    }
+  })();
+
   syncSoundBtn();
 
   // Tela cheia limpa: textos somem, so o aviso da troca aparece
