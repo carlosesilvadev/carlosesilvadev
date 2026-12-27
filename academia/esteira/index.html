@@ -838,13 +838,21 @@
       document.getElementById("metricTimeLab").textContent = "decorrido";
     }
   }
-  document.getElementById("metricCal").addEventListener("click", function () {
+  document.getElementById("metricCal").addEventListener("click", function (e) {
+    e.stopPropagation();
     metricPrefs.cal = metricPrefs.cal === "rate" ? "total" : "rate";
     saveMetricPrefs(); updateMetrics();
+    showToast(metricPrefs.cal === "rate"
+      ? "Calorias por hora (estimativa pelo seu peso e ritmo)"
+      : "Calorias queimadas no treino (estimativa)");
   });
-  document.getElementById("metricTime").addEventListener("click", function () {
+  document.getElementById("metricTime").addEventListener("click", function (e) {
+    e.stopPropagation();
     metricPrefs.time = metricPrefs.time === "remaining" ? "elapsed" : "remaining";
     saveMetricPrefs(); updateMetrics();
+    showToast(metricPrefs.time === "remaining"
+      ? "Tempo restante do treino"
+      : "Tempo decorrido do treino");
   });
 
   var WHEELS = [
@@ -1660,6 +1668,7 @@
     var now = Date.now();
     if (now - lastCardTap < 700) return;
     lastCardTap = now;
+    if (e.target.closest && e.target.closest(".metricbar")) { return; }
     if (e.target.closest && e.target.closest("button")) { flashUI(); return; }
     if (uiVisible) {
       setUi(false);
