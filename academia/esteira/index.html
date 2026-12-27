@@ -354,6 +354,18 @@
   .timer-card.immersive.show-ui .metrics-toggle{opacity:1; pointer-events:auto}
   .timer-card.metrics-hidden .metricbar{opacity:0 !important; pointer-events:none !important}
   .metricbar{transition:opacity .35s ease}
+
+  .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
+    padding:6px 12px; border-radius:999px; font:inherit; font-size:13px; font-weight:800;
+    min-height:32px; cursor:pointer; border:0;
+    background:rgba(20,28,24,.55); color:#fff; backdrop-filter:blur(6px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+  .timer-card:not(.has-scene):not(.immersive) .hr-btn{background:var(--surface-alt); color:var(--text);
+    box-shadow:inset 0 0 0 1px var(--border)}
+  .fc-bpm{font-size:16px}
+  .fc-bpm.zona-rec{color:#7dd3fc} .fc-bpm.zona-run{color:#4ade80}
+  .fc-bpm.zona-alta{color:#f87171; animation:fcPulse .6s ease-in-out infinite alternate}
+  @keyframes fcPulse{from{opacity:1}to{opacity:.45}}
   .foot{margin:16px 2px 0; font-size:13px; line-height:1.5; color:var(--dim)}
   .foot a{color:var(--accent); font-weight:700}
 </style>
@@ -389,7 +401,7 @@
     <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"></button>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span><br>
-    <span class="fc-pill" id="fcLabel"></span>
+    <span class="fc-pill" id="fcLabel"></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar cinta de frequência cardíaca">♥ Conectar cinta</button>
     <div class="ringbox">
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <circle class="ring-bg" cx="100" cy="100" r="88"></circle>
@@ -524,6 +536,7 @@
       rounds * (fastKmh * fastSec + settings.walkKmh * slowSec) / 3600;
     return Math.round(km * 100) / 100;
   }
+  var hrBpm = null, hrDevice = null, hrSamples = [], hrLastAlert = 0;
   function recordWorkout() {
     var entry = {
       date: new Date().toISOString(),
@@ -531,7 +544,9 @@
       warmup: settings.warmup, fastKmh: settings.fastKmh || null,
       totalMin: Math.round((settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow)) / 60),
       runMin: Math.round(settings.rounds * settings.fast / 60 * 10) / 10,
-      km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh)
+      km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh),
+      fcMax: hrSamples.length ? Math.max.apply(null, hrSamples) : null,
+      fcMedia: hrSamples.length ? Math.round(hrSamples.reduce(function (a, b) { return a + b; }, 0) / hrSamples.length) : null
     };
     history.unshift(entry);
     history = history.slice(0, 200);
@@ -594,7 +609,8 @@
       var label = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
       return '<p style="margin:6px 0;font-size:14px;color:var(--dim)">' + label + " — " +
         h.rounds + " rodadas" + (h.fastKmh ? " a " + h.fastKmh + " km/h" : "") +
-        " · " + h.totalMin + " min" + (h.km ? " · " + String(h.km).replace(".", ",") + " km" : "") + "</p>";
+        " · " + h.totalMin + " min" + (h.km ? " · " + String(h.km).replace(".", ",") + " km" : "") +
+        (h.fcMax ? " · FC máx " + h.fcMax + " · média " + h.fcMedia + " bpm" : "") + "</p>";
     }).join("");
   }
   function shareSummary() {
@@ -978,7 +994,12 @@
       var fcTxt = state === "done" ? "FC alvo: recuperação 130–140 bpm"
         : phase && phase.kind === "fast" ? "FC alvo 150–165 bpm · teto ~175"
         : "FC alvo 130–140 bpm";
-      fcEl.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1 0)"/></svg>' + fcTxt;
+      var bpmHtml = "";
+      if (typeof hrBpm !== "undefined" && hrBpm) {
+        var zona = hrBpm > 175 ? "zona-alta" : hrBpm >= 145 ? "zona-run" : "zona-rec";
+        bpmHtml = '<span class="fc-bpm ' + zona + '">♥ ' + hrBpm + "</span> · ";
+      }
+      fcEl.innerHTML = bpmHtml + fcTxt;
     }
     updateMetrics();
     var pct = totalSeconds() ? Math.round(elapsedSeconds() / totalSeconds() * 100) : 0;
@@ -1155,6 +1176,7 @@
 
   var countdownTimer = null;
   function startCountdown() {
+    hrSamples = []; hrLastAlert = 0;
     var n = 3;
     state = "countdown";
     els.mainBtn.innerHTML = ICON_PAUSE;
@@ -1383,6 +1405,61 @@
     syncMetricsToggle();
   });
   syncMetricsToggle();
+
+  // Cinta de FC via Web Bluetooth (Bluefy no iPhone; Safari nao suporta)
+  function hrSetBtn(txt) {
+    var b = document.getElementById("hrBtn");
+    if (b) b.textContent = txt;
+  }
+  function onHrValue(e) {
+    var v = e.target.value;
+    var flags = v.getUint8(0);
+    hrBpm = (flags & 1) ? v.getUint16(1, true) : v.getUint8(1);
+    if (state === "running" && hrBpm > 30 && hrBpm < 230) {
+      hrSamples.push(hrBpm);
+      if (hrBpm > 175 && Date.now() - hrLastAlert > 30000) {
+        hrLastAlert = Date.now();
+        showToast("⚠️ FC alta (" + hrBpm + ") — diminui a velocidade");
+        if (voiceOn) speak("Frequência alta. Diminui a velocidade.");
+      }
+    }
+    render(true);
+  }
+  document.getElementById("hrBtn").addEventListener("click", function () {
+    if (!navigator.bluetooth) {
+      showToast("Cinta só no Bluefy: abra este app lá pra conectar");
+      return;
+    }
+    if (hrDevice && hrDevice.gatt && hrDevice.gatt.connected) {
+      hrDevice.gatt.disconnect();
+      return;
+    }
+    hrSetBtn("♥ Procurando…");
+    navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] })
+      .then(function (device) {
+        hrDevice = device;
+        device.addEventListener("gattserverdisconnected", function () {
+          hrBpm = null;
+          hrSetBtn("♥ Reconectar cinta");
+          showToast("Cinta desconectou");
+          render(true);
+        });
+        return device.gatt.connect();
+      })
+      .then(function (server) { return server.getPrimaryService("heart_rate"); })
+      .then(function (svc) { return svc.getCharacteristic("heart_rate_measurement"); })
+      .then(function (ch) {
+        ch.addEventListener("characteristicvaluechanged", onHrValue);
+        return ch.startNotifications();
+      })
+      .then(function () {
+        hrSetBtn("♥ Cinta conectada");
+        showToast("♥ Cinta conectada");
+      })
+      .catch(function () {
+        hrSetBtn("♥ Conectar cinta");
+      });
+  });
   syncSoundBtn();
     syncScene();
   });
