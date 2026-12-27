@@ -354,6 +354,14 @@
   .timer-card.immersive .metrics-toggle{opacity:1 !important; pointer-events:auto !important}
   .timer-card.metrics-hidden .metricbar{opacity:0 !important; pointer-events:none !important}
   .metricbar{transition:opacity .35s ease}
+  /* olho fixa/esconde calorias+tempo+FC no tela cheia (pedido de Carlos) */
+  .hr-fixed{text-align:center; margin-top:8px}
+  .timer-card.immersive .hr-fixed{position:absolute; left:0; right:0; z-index:7;
+    top:calc(max(14px, env(safe-area-inset-top)) + 92px); margin-top:0;
+    opacity:1; pointer-events:auto; transition:opacity .35s ease}
+  .timer-card.immersive:not(.metrics-hidden) .metricbar{opacity:1 !important; pointer-events:auto !important}
+  .timer-card.metrics-hidden .hr-fixed{opacity:0 !important; pointer-events:none !important}
+
 
   .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
     padding:6px 12px; border-radius:999px; font:inherit; font-size:13px; font-weight:800;
@@ -399,9 +407,9 @@
     </div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <div class="hr-fixed"><span class="fc-pill" id="fcLabel"></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar cinta de frequência cardíaca">♥ Conectar cinta</button></div>
     <div class="timer-inner">
-    <span class="phase-chip" id="phaseLabel">Pronto pra começar</span><br>
-    <span class="fc-pill" id="fcLabel"></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar cinta de frequência cardíaca">♥ Conectar cinta</button>
+    <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
     <div class="ringbox">
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <circle class="ring-bg" cx="100" cy="100" r="88"></circle>
