@@ -938,15 +938,20 @@
   };
   var voiceAudio = new Audio();
   voiceAudio.preload = "auto";
+  var voiceUnlocked = false;
   function unlockVoice() {
-    // destrava o player dentro do toque do usuario (exigencia do iPhone)
+    // destrava o player dentro do toque do usuario (exigencia do iPhone), uma vez so
+    if (voiceUnlocked) return;
+    voiceUnlocked = true;
     try {
       voiceAudio.muted = true;
+      voiceAudio.volume = 0;
       voiceAudio.src = "audio/vai.mp3";
       var pr = voiceAudio.play();
       if (pr) pr.then(function () {
-        voiceAudio.pause(); voiceAudio.currentTime = 0; voiceAudio.muted = false;
-      }).catch(function () { voiceAudio.muted = false; });
+        voiceAudio.pause(); voiceAudio.currentTime = 0;
+        voiceAudio.muted = false; voiceAudio.volume = 1;
+      }).catch(function () { voiceAudio.muted = false; voiceAudio.volume = 1; });
     } catch (e) {}
   }
   function speak(text) {
