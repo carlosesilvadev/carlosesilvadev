@@ -412,7 +412,7 @@
         <span class="m-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="metric" id="metricHr" aria-label="Frequência cardíaca e alvo">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.2 5 5.6 5c2 0 3.4 1.1 4.4 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.2 3.6 3.6 6.7C19.5 16.3 12 21 12 21z" transform="scale(.92) translate(1 0)"/></svg>
+        <svg id="metricHrIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.2 5 5.6 5c2 0 3.4 1.1 4.4 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.2 3.6 3.6 6.7C19.5 16.3 12 21 12 21z" transform="scale(.92) translate(1 0)"/></svg>
         <span><span class="m-val" id="metricHrVal">--</span><span class="m-lab" id="metricHrLab">alvo 130–140</span></span>
       </button>
     </div>
@@ -1026,6 +1026,9 @@
         hrVal.className = "m-val" + ((typeof hrBpm !== "undefined" && hrBpm)
           ? " fc-bpm " + (hrBpm > 175 ? "zona-alta" : hrBpm >= 145 ? "zona-run" : "zona-rec") : "");
         hrLab.textContent = phase && phase.kind === "fast" ? "alvo 150–165" : "alvo 130–140";
+        var hrIcon = document.getElementById("metricHrIcon");
+        if (hrIcon) hrIcon.style.color = (typeof hrBpm !== "undefined" && hrBpm)
+          ? (hrBpm > 175 ? "#f87171" : hrBpm >= 145 ? "#4ade80" : "#7dd3fc") : "";
       }
     }
     updateMetrics();
