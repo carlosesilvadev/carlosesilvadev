@@ -1260,8 +1260,10 @@
   [sceneVideo, standbyVideo].forEach(function (v) {
     v.addEventListener("ended", function () { if (v === sceneVideo && !SCENE_SINGLE[scene]) swapToNext(); });
     v.addEventListener("error", function () {
-      if (v === sceneVideo && playlist.length > 1) playClip(clipIdx + 1);
+      if (v === sceneVideo && SCENE_SINGLE[scene]) showToast("Vídeo não carregou (erro " + (v.error ? v.error.code : "?") + ")");
+      else if (v === sceneVideo && playlist.length > 1) playClip(clipIdx + 1);
     });
+    v.addEventListener("playing", function () { if (v === sceneVideo) syncScene(); });
   });
   var SCENE_INFO = {
     "": ["Sem vídeo", "Só a cor da fase na tela", ""],
@@ -1286,6 +1288,7 @@
       if (standbyVideo) { standbyVideo.pause(); standbyVideo.removeAttribute("src"); standbyVideo.load(); }
       sceneVideo.loop = true;
       if (sceneVideo.getAttribute("src") !== SCENE_SINGLE[scene]) {
+        sceneVideo.muted = true;
         sceneVideo.src = SCENE_SINGLE[scene];
         sceneVideo.load();
       }
