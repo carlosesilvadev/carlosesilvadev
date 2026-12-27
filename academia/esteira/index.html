@@ -1609,7 +1609,10 @@
       var modal = document.getElementById("ageModal");
       modal.hidden = false;
       document.getElementById("ageSave").addEventListener("click", function () {
-        if (setAge(document.getElementById("ageModalInput").value)) modal.hidden = true;
+        var inp = document.getElementById("ageModalInput");
+        var v = inp.value.trim() === "" ? "33" : inp.value;
+        if (setAge(v)) { modal.hidden = true; }
+        else { inp.focus(); inp.style.borderColor = "#dc2626"; }
       });
       document.getElementById("ageSkip").addEventListener("click", function () {
         try { window.localStorage.setItem(AGE_SKIP_KEY, "1"); } catch (e) {}
