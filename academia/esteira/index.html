@@ -1606,7 +1606,7 @@
       hasAge = !!window.localStorage.getItem(AGE_KEY);
       skipped = !!window.localStorage.getItem(AGE_SKIP_KEY);
     } catch (e) {}
-    if (!hasAge && !skipped) {
+    if (!hasAge) { // sem idade salva, pergunta de novo (pedido de Carlos)
       var modal = document.getElementById("ageModal");
       modal.hidden = false;
       document.getElementById("ageSave").addEventListener("click", function () {
