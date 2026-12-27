@@ -262,6 +262,44 @@
     color:var(--text); background:var(--surface-alt);
     border:1px solid var(--border); border-radius:12px;
   }
+
+  /* --- iFIT-inspired: metric bar + big immersive controls + series (ifit-metrics-v1) --- */
+  .metricbar{
+    position:absolute; top:max(14px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    z-index:4; display:flex; width:min(92%,520px);
+    background:rgba(20,28,24,.55); color:#fff; border-radius:20px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35); backdrop-filter:blur(8px);
+    overflow:hidden;
+  }
+  .timer-card:not(.has-scene):not(.immersive) .metricbar{background:rgba(22,101,52,.92)}
+  .metric{
+    flex:1; min-width:0; min-height:56px; border:0; background:transparent; color:#fff;
+    display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 6px;
+    font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .metric + .metric{box-shadow:inset 1px 0 0 rgba(255,255,255,.25)}
+  .metric:active{background:rgba(255,255,255,.14)}
+  .metric svg{flex:0 0 auto}
+  .metric .m-val{display:block; font-size:24px; font-weight:800; line-height:1.05;
+    font-variant-numeric:tabular-nums; white-space:nowrap}
+  .metric .m-lab{display:block; font-size:12px; font-weight:600; opacity:.85; white-space:nowrap}
+  .metric .m-chev{opacity:.7; font-size:11px}
+  .timer-card .timer-inner{padding-top:76px}
+  .timer-card.immersive .timer-inner{padding-top:12px}
+  .timer-card.immersive .metricbar{opacity:0; pointer-events:none; transition:opacity .35s ease}
+  .timer-card.immersive.show-ui .metricbar{opacity:1; pointer-events:auto}
+  /* controles grandes no imersivo: faceis de acertar correndo */
+  .timer-card.immersive .ringbox{width:min(210px,44vh)}
+  .timer-card.immersive .ringbox .timer{font-size:min(10vh,52px)}
+  .timer-card.immersive .controls{gap:14px; margin-top:12px}
+  .timer-card.immersive .icon-btn{
+    width:88px; height:88px; min-width:88px; padding:0; border-radius:50%;
+    background:rgba(10,20,12,.55); color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.55); backdrop-filter:blur(4px);
+  }
+  .timer-card.immersive .icon-btn svg{width:36px; height:36px}
+  .timer-card.immersive .fs-btn{width:56px; height:56px; border-radius:50%}
+  .series-bar{margin:10px 0 4px}
   .foot{margin:16px 2px 0; font-size:13px; line-height:1.5; color:var(--dim)}
   .foot a{color:var(--accent); font-weight:700}
 </style>
@@ -281,6 +319,18 @@
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
     <video class="scene-video" id="sceneVideo" playsinline preload="auto" aria-hidden="true"></video>
     <video class="scene-video standby" id="sceneVideoNext" playsinline preload="auto" muted aria-hidden="true"></video>
+    <div class="metricbar" id="metricBar" aria-label="Métricas do treino">
+      <button type="button" class="metric" id="metricCal" aria-label="Alternar calorias total e por hora">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3-2 4.5-2 7a2 2 0 0 0 4 0c0-1-.5-1.8-.5-1.8S16 9 16 12a4.5 4.5 0 0 1-9 0C7 7 11 5 12 2z" transform="translate(1.5 1) scale(.92)"/></svg>
+        <span><span class="m-val" id="metricCalVal">0</span><span class="m-lab" id="metricCalLab">cals (est.)</span></span>
+        <span class="m-chev" aria-hidden="true">▾</span>
+      </button>
+      <button type="button" class="metric" id="metricTime" aria-label="Alternar tempo decorrido e restante">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span><span class="m-val" id="metricTimeVal">0:00</span><span class="m-lab" id="metricTimeLab">decorrido</span></span>
+        <span class="m-chev" aria-hidden="true">▾</span>
+      </button>
+    </div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
@@ -349,8 +399,11 @@
   </section>
 
   <section class="card settings" aria-label="Progressão de retorno">
-    <h2>Retorno progressivo</h2>
+    <h2>Série de retorno</h2>
     <p id="planText"></p>
+    <div class="bar series-bar" role="progressbar" id="planProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso da série">
+      <div class="bar-fill" id="planProgressFill"></div>
+    </div>
     <div class="controls" style="margin-top:0">
       <button type="button" class="btn btn-primary" id="planApply">Aplicar sugestão</button>
       <button type="button" class="btn btn-ghost" id="planRestart">Recomeçar plano</button>
@@ -373,6 +426,7 @@
     if (saved) settings = Object.assign(settings, saved);
   } catch (e) {}
 
+  var PESO_KG = 77.7; // peso atual de Carlos, base da estimativa de calorias
   var PLAN_KEY = "esteira:plan:v1";
   var PLAN = [
     { untilWeek: 2, rounds: 8,  fastKmh: 9 },
@@ -421,6 +475,7 @@
     history = history.slice(0, 200);
     try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
     renderHistory();
+    if (typeof updatePlanCard === "function") updatePlanCard();
     document.getElementById("rpeCard").style.display = "";
     document.getElementById("rpeText").textContent = "Sua resposta ajusta a progressão do retorno.";
   }
@@ -580,6 +635,65 @@
   }
 
 
+
+  // --- Metricas estilo iFIT: calorias estimadas (MET) e tempo, tocaveis ---
+  var METRICS_KEY = "esteira:metrics:v1";
+  var metricPrefs = { cal: "total", time: "elapsed" };
+  try {
+    var savedMetrics = JSON.parse(window.localStorage.getItem(METRICS_KEY) || "null");
+    if (savedMetrics) metricPrefs = Object.assign(metricPrefs, savedMetrics);
+  } catch (e) {}
+  function saveMetricPrefs() {
+    try { window.localStorage.setItem(METRICS_KEY, JSON.stringify(metricPrefs)); } catch (e) {}
+  }
+  function metFor(kind) {
+    // caminhando ~3,5 MET a 6 km/h; correndo ~1 MET por km/h (9 km/h = 9 MET)
+    if (kind === "fast") return Math.max(6, settings.fastKmh || 9);
+    return Math.max(2, Math.min(6, 3.5 * (settings.walkKmh || 6) / 6));
+  }
+  function caloriesSoFar() {
+    var kcal = 0;
+    for (var i = 0; i < phases.length; i++) {
+      var secs = 0;
+      if (i < phaseIdx) secs = phases[i].seconds;
+      else if (i === phaseIdx && state !== "idle") secs = phases[i].seconds - remaining;
+      if (secs > 0) kcal += metFor(phases[i].kind) * PESO_KG * secs / 3600;
+    }
+    return kcal;
+  }
+  function updateMetrics() {
+    var calVal = document.getElementById("metricCalVal");
+    if (!calVal) return;
+    var kcal = caloriesSoFar();
+    var phase = phases[phaseIdx];
+    var rate = state === "done" && totalSeconds() > 0
+      ? kcal / (totalSeconds() / 3600)
+      : metFor(phase ? phase.kind : "warmup") * PESO_KG;
+    if (metricPrefs.cal === "rate") {
+      calVal.textContent = String(Math.round(rate));
+      document.getElementById("metricCalLab").textContent = "cals/h (est.)";
+    } else {
+      calVal.textContent = String(Math.round(kcal));
+      document.getElementById("metricCalLab").textContent = "cals (est.)";
+    }
+    var elapsed = Math.min(elapsedSeconds(), totalSeconds());
+    if (metricPrefs.time === "remaining") {
+      document.getElementById("metricTimeVal").textContent = fmt(totalSeconds() - elapsed);
+      document.getElementById("metricTimeLab").textContent = "restante";
+    } else {
+      document.getElementById("metricTimeVal").textContent = fmt(elapsed);
+      document.getElementById("metricTimeLab").textContent = "decorrido";
+    }
+  }
+  document.getElementById("metricCal").addEventListener("click", function () {
+    metricPrefs.cal = metricPrefs.cal === "rate" ? "total" : "rate";
+    saveMetricPrefs(); updateMetrics();
+  });
+  document.getElementById("metricTime").addEventListener("click", function () {
+    metricPrefs.time = metricPrefs.time === "remaining" ? "elapsed" : "remaining";
+    saveMetricPrefs(); updateMetrics();
+  });
+
   var WHEELS = [
     ["warmupInput", "warmup", 0, 30, 1],
     ["roundsInput", "rounds", 1, 40, 1],
@@ -655,6 +769,37 @@
       });
     });
   }
+
+  // --- Serie de retorno: 6 semanas, 3 treinos/semana (ter/qui/sab) = 18 treinos ---
+  var SERIES_WEEKS = 6, SERIES_WORKOUTS = 18;
+  function seriesDone() {
+    var start = new Date(plan.start).getTime();
+    return history.filter(function (h) { return new Date(h.date).getTime() >= start; }).length;
+  }
+  function stageGoal(st) {
+    if (st.untilWeek <= 2) return "Objetivo: consolidar o ritmo sem estourar a frequência.";
+    if (st.untilWeek <= 4) return "Objetivo: ganhar rodadas mantendo a recuperação sob controle.";
+    return "Objetivo: fechar a série forte, perto do seu ritmo antigo.";
+  }
+  function updatePlanCard() {
+    var st = planStage();
+    var done = seriesDone();
+    var week = Math.min(planWeek(), SERIES_WEEKS);
+    var next = Math.min(done + 1, SERIES_WORKOUTS);
+    var head = done >= SERIES_WORKOUTS
+      ? "Série completa 🎉 " + SERIES_WORKOUTS + " de " + SERIES_WORKOUTS + " treinos."
+      : "Semana " + week + " de " + SERIES_WEEKS + " · treino " + next + " de " + SERIES_WORKOUTS + ".";
+    document.getElementById("planText").textContent =
+      head + " " + st.rounds + " rodadas, caminhando a " + settings.walkKmh +
+      " km/h e correndo a " + st.fastKmh + " km/h. " + stageGoal(st) + " " +
+      (settings.rounds === st.rounds && settings.fastKmh === st.fastKmh
+        ? "Sugestão já aplicada ✅"
+        : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.") +
+      " Zonas (33 anos): recuperação 130–140, corrida 150–165, teto ~175 bpm.";
+    var pct = Math.round(Math.min(done, SERIES_WORKOUTS) / SERIES_WORKOUTS * 100);
+    document.getElementById("planProgressFill").style.width = pct + "%";
+    document.getElementById("planProgress").setAttribute("aria-valuenow", pct);
+  }
   function syncSettingsInputs() {
     els.warmupInput.value = settings.warmup;
     els.roundsInput.value = settings.rounds;
@@ -669,14 +814,7 @@
       "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
       " rodadas de " + fmtDur(settings.fast) + " correndo e " + fmtDur(settings.slow) +
       " caminhando. Total: " + fmtDur(total) + ".";
-    var st = planStage();
-    document.getElementById("planText").textContent =
-      "Semana " + planWeek() + " do retorno: " + st.rounds + " rodadas, caminhando a " +
-      settings.walkKmh + " km/h e correndo a " + st.fastKmh + " km/h. " +
-      (settings.rounds === st.rounds && settings.fastKmh === st.fastKmh
-        ? "Sugestão já aplicada ✅"
-        : "Toque em aplicar pra ajustar as rodadas; a velocidade você marca na esteira.") +
-      " Zonas (33 anos): recuperação 130–140, corrida 150–165, teto ~175 bpm.";
+    updatePlanCard();
   }
 
   document.getElementById("shareBtn").addEventListener("click", shareSummary);
@@ -686,6 +824,7 @@
     history = [];
     try { window.localStorage.removeItem(HISTORY_KEY); } catch (e) {}
     renderHistory();
+    updatePlanCard();
     showToast("Histórico limpo 🧹");
   });
   document.querySelectorAll("[data-rpe]").forEach(function (b) {
@@ -768,6 +907,7 @@
         ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
         : "Última fase do treino";
     }
+    updateMetrics();
     var pct = totalSeconds() ? Math.round(elapsedSeconds() / totalSeconds() * 100) : 0;
     els.progressFill.style.width = pct + "%";
     els.progressBar.setAttribute("aria-valuenow", pct);
