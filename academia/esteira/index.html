@@ -394,7 +394,7 @@
       <img id="sceneHeroImg" src="videos/cidade.jpg" alt="">
       <div class="hero-shade"></div>
       <div class="hero-text"><div class="hero-name" id="sceneHeroName">Cidade</div>
-      <div class="hero-sub" id="sceneHeroSub">Alicante, Espanha · 15 min</div></div>
+      <div class="hero-sub" id="sceneHeroSub">Alicante, Espanha · 40 min</div></div>
     </div>
     <div class="scene-strip" id="sceneGrid">
       <button type="button" class="scene-btn" data-scene="" aria-pressed="true"><span class="scene-btn none-thumb">∅</span><span>Sem vídeo</span></button>
@@ -1213,6 +1213,8 @@
   var standbyVideo = document.getElementById("sceneVideoNext");
   var playlist = [], clipIdx = 0;
   var SCENE_DIR = { cidade: "cidade-unico", praia: "praia-unico", mata: "mata-unico" };
+  // cidade: arquivo unico de 40min no GitHub Releases (sem troca de trecho, sem flash) cidade-40min-v1
+  var SCENE_SINGLE = { cidade: "https://github.com/carlosesilvadev/carlosesilvadev/releases/download/cenarios-v1/cidade-40min.mp4" };
   function clipUrl(i) {
     return "videos/" + (SCENE_DIR[scene] || scene) + "/" + playlist[((i % playlist.length) + playlist.length) % playlist.length].file;
   }
@@ -1244,7 +1246,7 @@
     sceneVideo.playbackRate = sceneRate();
     sceneVideo.muted = !soundOn || state !== "running";
     if (state === "paused" || state === "done") { if (!sceneVideo.paused) sceneVideo.pause(); }
-    else if (sceneVideo.paused && playlist.length) sceneVideo.play().catch(function () {});
+    else if (sceneVideo.paused && (playlist.length || SCENE_SINGLE[scene])) sceneVideo.play().catch(function () {});
   }
   function playClip(i) {
     if (!playlist.length) return;
@@ -1256,14 +1258,14 @@
     if (state !== "paused" && state !== "done") sceneVideo.play().catch(function () {});
   }
   [sceneVideo, standbyVideo].forEach(function (v) {
-    v.addEventListener("ended", function () { if (v === sceneVideo) swapToNext(); });
+    v.addEventListener("ended", function () { if (v === sceneVideo && !SCENE_SINGLE[scene]) swapToNext(); });
     v.addEventListener("error", function () {
       if (v === sceneVideo && playlist.length > 1) playClip(clipIdx + 1);
     });
   });
   var SCENE_INFO = {
     "": ["Sem vídeo", "Só a cor da fase na tela", ""],
-    cidade: ["Cidade", "Alicante, Espanha · 15 min", "videos/cidade.jpg"],
+    cidade: ["Cidade", "Alicante, Espanha · 40 min", "videos/cidade.jpg"],
     praia: ["Praia", "Piran, Eslovênia · 9 min", "videos/praia.jpg"],
     mata: ["Mata", "Floresta na Eslovênia · 5 min", "videos/mata.jpg"]
   };
@@ -1280,7 +1282,17 @@
     if (info[2]) { heroImg.src = info[2]; heroImg.style.display = ""; }
     else heroImg.style.display = "none";
     playlist = [];
-    if (scene) {
+    if (scene && SCENE_SINGLE[scene]) {
+      if (standbyVideo) { standbyVideo.pause(); standbyVideo.removeAttribute("src"); standbyVideo.load(); }
+      sceneVideo.loop = true;
+      if (sceneVideo.getAttribute("src") !== SCENE_SINGLE[scene]) {
+        sceneVideo.src = SCENE_SINGLE[scene];
+        sceneVideo.load();
+      }
+      syncScene();
+      if (state !== "paused" && state !== "done") sceneVideo.play().catch(function () {});
+    } else if (scene) {
+      sceneVideo.loop = false;
       var wanted = scene;
       fetch("videos/" + (SCENE_DIR[scene] || scene) + ".json").then(function (r) { return r.json(); })
         .then(function (list) {
