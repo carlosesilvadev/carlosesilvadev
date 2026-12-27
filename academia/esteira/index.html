@@ -357,7 +357,8 @@
   .phase-toast{max-width:calc(100% - 32px); white-space:normal; text-align:center;
     line-height:1.25; box-sizing:border-box}
   /* olho fixa/esconde calorias+tempo+FC no tela cheia (pedido de Carlos) */
-  .hr-fixed{text-align:center; margin-top:8px}
+  .hr-fixed{text-align:center; margin-top:96px; position:relative; z-index:7}
+  .timer-card .timer-inner{padding-top:14px}
   .timer-card.immersive .hr-fixed{position:absolute; left:0; right:0; z-index:7;
     top:calc(max(14px, env(safe-area-inset-top)) + 92px); margin-top:0;
     opacity:1; pointer-events:auto; transition:opacity .35s ease}
