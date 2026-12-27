@@ -1270,7 +1270,7 @@
   var playlist = [], clipIdx = 0;
   var SCENE_DIR = { cidade: "cidade-unico", praia: "praia-unico", mata: "mata-unico" };
   // cidade: arquivo unico de 40min no GitHub Releases (sem troca de trecho, sem flash) cidade-40min-v1
-  var SCENE_SINGLE = { cidade: "https://carlosesilvadev.sytes.net/cenarios/cidade-40min.mp4", mata: "https://carlosesilvadev.sytes.net/cenarios/mata-40min.mp4" }; /* mata-40min-v1 */
+  var SCENE_SINGLE = { cidade: "https://carlosesilvadev.sytes.net/cenarios/cidade-40min.mp4", mata: "https://carlosesilvadev.sytes.net/cenarios/mata-40min.mp4", praia: "https://carlosesilvadev.sytes.net/cenarios/praia-40min.mp4" }; /* mata-praia-40min-v1 */
   function clipUrl(i) {
     return "videos/" + (SCENE_DIR[scene] || scene) + "/" + playlist[((i % playlist.length) + playlist.length) % playlist.length].file;
   }
@@ -1324,7 +1324,7 @@
   var SCENE_INFO = {
     "": ["Sem vídeo", "Só a cor da fase na tela", ""],
     cidade: ["Cidade", "Alicante, Espanha · 40 min", "videos/cidade.jpg"],
-    praia: ["Praia", "Piran, Eslovênia · 9 min", "videos/praia.jpg"],
+    praia: ["Praia", "Funchal, Madeira · 40 min", "videos/praia.jpg"],
     mata: ["Mata", "Floresta na Eslovênia · 40 min", "videos/mata.jpg"]
   };
   function applyScene() {
