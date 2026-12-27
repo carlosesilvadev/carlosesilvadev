@@ -489,6 +489,22 @@
     .card:not(.timer-card),.settings-menu,.age-card{background:var(--surface)}
     .settings-btn,.card:not(.timer-card) .btn-ghost{background:var(--surface)}
   }
+
+  /* Grafico de historico (padrao Meu Dia: expandir + deslizar) */
+  .hist-chart{margin-top:12px}
+  .hist-tools{display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between}
+  .hist-seg{display:flex; gap:4px; padding:4px; border-radius:999px; border:1px solid var(--border);
+    background:var(--surface-alt); backdrop-filter:blur(10px)}
+  .hist-seg button{min-height:36px; padding:6px 12px; border:0; border-radius:999px; background:transparent;
+    color:var(--dim); font-weight:700; font-size:13px}
+  .hist-seg button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent)}
+  .hist-expand{min-height:36px; padding:6px 12px; border-radius:999px; border:1px solid var(--border);
+    background:var(--surface-alt); color:var(--text); font-weight:700; font-size:13px}
+  .hist-svg{width:100%; height:auto; display:block; margin-top:8px; touch-action:pan-y; cursor:pointer}
+  .hist-detail{margin-top:8px; padding:12px 14px; border-radius:16px; border:1px solid var(--border);
+    background:var(--surface-alt); backdrop-filter:blur(10px); font-size:14px; line-height:1.5}
+  .hist-detail strong{font-size:16px}
+  .hist-hint{margin:6px 0 0; font-size:12px; color:var(--dim)}
 </style>
 </head>
 <body>
@@ -593,6 +609,15 @@
   <section class="card settings" aria-label="Histórico de treinos">
     <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span>Histórico</h2>
     <p id="historyText">Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.</p>
+    <div class="hist-chart" id="histChart" hidden>
+      <div class="hist-tools">
+        <div class="hist-seg" id="histSeg" role="group" aria-label="Métrica do gráfico"></div>
+        <button type="button" class="hist-expand" id="histExpand" aria-expanded="false">Expandir</button>
+      </div>
+      <svg class="hist-svg" id="histSvg" role="img" aria-label="Gráfico de evolução dos treinos"></svg>
+      <p class="hist-hint">Deslize o dedo pelo gráfico para navegar entre os treinos.</p>
+      <div class="hist-detail" id="histDetail" aria-live="polite"></div>
+    </div>
     <div id="historyList"></div>
     <div class="controls" style="margin-top:12px">
       <button type="button" class="btn btn-primary" id="shareBtn">Compartilhar resumo</button>
@@ -756,6 +781,148 @@
     while (days[d.toISOString().slice(0, 10)]) { streak++; d.setDate(d.getDate() - 1); }
     return streak;
   }
+
+  // Grafico de evolucao do historico (padrao do Meu Dia)
+  var histMetric = "km", histExpanded = false, histSel = -1;
+  var HIST_METRICS = [
+    { key: "km", label: "Distância", unit: "km", get: function (h) { return h.km; },
+      fmt: function (v) { return v.toFixed(2).replace(".", ","); } },
+    { key: "totalMin", label: "Tempo", unit: "min", get: function (h) { return h.totalMin; },
+      fmt: function (v) { return String(Math.round(v)); } },
+    { key: "fcMax", label: "FC máx", unit: "bpm", get: function (h) { return h.fcMax; },
+      fmt: function (v) { return String(Math.round(v)); } }
+  ];
+  function histData() {
+    return history.slice().reverse().filter(function (h) { return h && h.date; });
+  }
+  function renderHistChart() {
+    var wrap = document.getElementById("histChart");
+    if (!wrap) return;
+    var data = histData();
+    if (!data.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var avail = HIST_METRICS.filter(function (m) {
+      return data.some(function (h) { var v = m.get(h); return v != null && isFinite(v); });
+    });
+    if (!avail.length) { wrap.hidden = true; return; }
+    if (!avail.some(function (m) { return m.key === histMetric; })) histMetric = avail[0].key;
+    var metric = avail.filter(function (m) { return m.key === histMetric; })[0];
+    var seg = document.getElementById("histSeg");
+    seg.innerHTML = avail.map(function (m) {
+      return '<button type="button" data-metric="' + m.key + '" aria-pressed="' +
+        (m.key === histMetric) + '">' + m.label + '</button>';
+    }).join("");
+    seg.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { histMetric = b.getAttribute("data-metric"); renderHistChart(); });
+    });
+    var expBtn = document.getElementById("histExpand");
+    expBtn.textContent = histExpanded ? "Reduzir" : "Expandir";
+    expBtn.setAttribute("aria-expanded", String(histExpanded));
+
+    var pts = data.map(function (h, i) {
+      return { h: h, i: i, t: new Date(h.date).getTime(), v: metric.get(h) };
+    }).filter(function (p) { return p.v != null && isFinite(p.v); });
+    if (histSel < 0 || histSel >= pts.length) histSel = pts.length - 1;
+
+    var W = 640, H = histExpanded ? 460 : 240;
+    var padL = 56, padR = 18, padT = 22, padB = 38;
+    var vals = pts.map(function (p) { return p.v; });
+    var vMin = Math.min.apply(null, vals), vMax = Math.max.apply(null, vals);
+    if (vMax === vMin) { vMax += Math.abs(vMax) * 0.1 + 1; vMin = Math.max(0, vMin - Math.abs(vMin) * 0.1 - 1); }
+    var pad = (vMax - vMin) * 0.15; vMax += pad; vMin = Math.max(0, vMin - pad);
+    var tMin = pts[0].t, tMax = pts[pts.length - 1].t;
+    function X(p) {
+      if (pts.length === 1) return (padL + W - padR) / 2;
+      var frac = tMax > tMin ? (p.t - tMin) / (tMax - tMin) : p.i / (pts.length - 1);
+      return padL + frac * (W - padL - padR);
+    }
+    function Y(v) { return padT + (1 - (v - vMin) / (vMax - vMin)) * (H - padT - padB); }
+    var esc = function (x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+    var out = [];
+    // grade + eixo Y (4 linhas)
+    for (var g = 0; g <= 3; g++) {
+      var gv = vMin + (vMax - vMin) * g / 3, gy = Y(gv);
+      out.push('<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy +
+        '" stroke="var(--border)" stroke-width="1"/>');
+      out.push('<text x="' + (padL - 8) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="15" fill="var(--dim)">' +
+        esc(metric.fmt(gv)) + '</text>');
+    }
+    out.push('<text x="' + padL + '" y="15" font-size="15" font-weight="700" fill="var(--dim)">' +
+      esc(metric.label + " (" + metric.unit + ")") + '</text>');
+    // linha
+    if (pts.length > 1) {
+      var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(p).toFixed(1) + " " + Y(p.v).toFixed(1); }).join(" ");
+      out.push('<path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>');
+    }
+    // selecao
+    var sel = pts[histSel];
+    out.push('<line x1="' + X(sel) + '" y1="' + padT + '" x2="' + X(sel) + '" y2="' + (H - padB) +
+      '" stroke="var(--amber)" stroke-width="2" stroke-dasharray="6 5"/>');
+    pts.forEach(function (p, i) {
+      var on = i === histSel;
+      out.push('<circle cx="' + X(p) + '" cy="' + Y(p.v) + '" r="' + (on ? 9 : 5.5) +
+        '" fill="' + (on ? "var(--amber)" : "var(--accent)") + '" stroke="var(--surface)" stroke-width="2.5"/>');
+    });
+    // datas: primeira, selecionada, ultima (sem repetir)
+    var shown = {};
+    [pts[0], sel, pts[pts.length - 1]].forEach(function (p) {
+      var lab = new Date(p.h.date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      var key = Math.round(X(p) / 70);
+      if (shown[key]) return; shown[key] = true;
+      out.push('<text x="' + X(p) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="15" fill="var(--dim)">' + lab + '</text>');
+    });
+    var svg = document.getElementById("histSvg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.innerHTML = out.join("");
+    svg._pts = pts; svg._X = X; svg._W = W;
+
+    var h = sel.h;
+    var rpeTxt = h.rpe === "facil" ? "😌 Fácil" : h.rpe === "ponto" ? "💪 No ponto" :
+      h.rpe === "pesado" ? "🥵 Pesado" : null;
+    var lines = [
+      h.rounds + " rodadas" + (h.fastKmh ? " · corrida a " + String(h.fastKmh).replace(".", ",") + " km/h" : "") +
+        (h.walkKmh ? " · caminhada a " + String(h.walkKmh).replace(".", ",") + " km/h" : ""),
+      h.totalMin + " min de treino" + (h.runMin ? " · " + String(h.runMin).replace(".", ",") + " min correndo" : "") +
+        (h.km ? " · " + String(h.km).replace(".", ",") + " km" : ""),
+      h.fcMax ? "FC máx " + h.fcMax + " bpm" + (h.fcMedia ? " · média " + h.fcMedia + " bpm" : "") : null,
+      rpeTxt ? "Esforço: " + rpeTxt : null
+    ].filter(Boolean);
+    document.getElementById("histDetail").innerHTML =
+      "<strong>" + new Date(h.date).toLocaleDateString("pt-BR",
+        { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) + "</strong> · " +
+      esc(metric.fmt(sel.v)) + " " + metric.unit + "<br>" + lines.map(esc).join("<br>") +
+      (pts.length === 1 ? "<br>Primeiro treino registrado — a evolução aparece a partir do próximo." : "");
+  }
+  (function initHistChart() {
+    var svg = document.getElementById("histSvg");
+    var expBtn = document.getElementById("histExpand");
+    if (expBtn) expBtn.addEventListener("click", function () {
+      histExpanded = !histExpanded; renderHistChart();
+    });
+    if (!svg) return;
+    var dragging = false;
+    function pick(e) {
+      var pts = svg._pts; if (!pts || !pts.length) return;
+      var r = svg.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width * svg._W;
+      var best = 0, bd = Infinity;
+      pts.forEach(function (p, i) {
+        var d = Math.abs(svg._X(p) - x);
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best !== histSel) { histSel = best; renderHistChart(); }
+    }
+    svg.addEventListener("pointerdown", function (e) {
+      dragging = true;
+      try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+      pick(e);
+    });
+    svg.addEventListener("pointermove", function (e) { if (dragging) pick(e); });
+    ["pointerup", "pointercancel"].forEach(function (ev) {
+      svg.addEventListener(ev, function () { dragging = false; });
+    });
+  })();
+
   function renderHistory() {
     var text = document.getElementById("historyText");
     var list = document.getElementById("historyList");
@@ -763,6 +930,7 @@
     if (!history.length) {
       text.textContent = "Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.";
       list.innerHTML = "";
+      renderHistChart();
       return;
     }
     var totalKm = history.reduce(function (a, h) { return a + (h.km || 0); }, 0);
@@ -777,6 +945,7 @@
         " · " + h.totalMin + " min" + (h.km ? " · " + String(h.km).replace(".", ",") + " km" : "") +
         (h.fcMax ? " · FC máx " + h.fcMax + " · média " + h.fcMedia + " bpm" : "") + "</p>";
     }).join("");
+    renderHistChart();
   }
   function shareSummary() {
     var h = history[0];
