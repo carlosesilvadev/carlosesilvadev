@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esteira — Guia de uso</title>
-<meta name="theme-color" content="#2b5ce6">
+<meta name="theme-color" content="#0a1626">
+<script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("esteira:theme:v1")==="light"?"light":"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <style>
-:root{--bg:#f4f6ff;--surface:#fff;--text:#141c28;--dim:#4e5d73;--accent:#2b5ce6;--border:#d4deef}
-@media (prefers-color-scheme:dark){:root{--bg:#0a1626;--surface:#12233a;--text:#edf3ff;--dim:#a9bcd6;--accent:#6ea8ff;--border:#263d5c}}
+:root{--bg:#0a1626;--surface:#12233a;--text:#edf3ff;--dim:#a9bcd6;--accent:#6ea8ff;--border:#263d5c}
+:root[data-theme="light"]{--bg:#f4f6ff;--surface:#fff;--text:#141c28;--dim:#4e5d73;--accent:#2b5ce6;--border:#d4deef}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,"Segoe UI",sans-serif;line-height:1.55}
 main{max-width:760px;margin:0 auto;padding:28px 18px 48px}
@@ -19,8 +20,8 @@ p,li{font-size:16px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px;margin-top:16px}
 ol,ul{padding-left:22px}
 a{color:var(--accent);font-weight:700}
-.badge{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:2px 12px;font-weight:800;font-size:14px}
-@media (prefers-color-scheme:dark){.badge{color:#071426}}
+.badge{display:inline-block;background:var(--accent);color:#071426;border-radius:999px;padding:2px 12px;font-weight:800;font-size:14px}
+:root[data-theme="light"] .badge{color:#fff}
 table{width:100%;border-collapse:collapse;font-size:15px}
 td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
 .dot{display:inline-block;width:16px;height:16px;border-radius:5px;border:1px solid rgba(0,0,0,.25);vertical-align:-3px;margin-right:8px}
@@ -47,7 +48,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>Abra pelo ícone na tela de início — ele roda em tela cheia, como um app.</li>
 <li>Toque no <strong>sino</strong> no canto superior direito pra ativar as notificações de troca de ritmo. No iPhone, elas só funcionam com o app instalado na tela de início.</li>
 </ol>
-<p><strong>Limitação do iPhone:</strong> o Safari não oferece Bluetooth pras páginas web, então a cinta de frequência cardíaca <strong>não conecta</strong> no app instalado nem no Safari — o botão “Conectar cinta” nem aparece nesses casos. Pra usar a cinta no iPhone, abra o app pelo navegador <strong>Bluefy</strong> (veja “Cinta de frequência cardíaca” abaixo).</p>
+<p><strong>Limitação do iPhone:</strong> o Safari não oferece Bluetooth pras páginas web, então o acessório de frequência cardíaca <strong>não conecta</strong> no app instalado nem no Safari — o botão “Conectar acessório de FC” nem aparece nesses casos. Pra usar o acessório no iPhone, abra o app pelo navegador <strong>Bluefy</strong> (veja “Acessório de Frequência Cardíaca” abaixo).</p>
 </div>
 <div class="card">
 <h3>🤖 Android (Chrome)</h3>
@@ -58,7 +59,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>Confirme e abra pelo ícone <strong>Esteira</strong>.</li>
 <li>Toque no <strong>sino</strong> no canto superior direito e permita as notificações.</li>
 </ol>
-<p>No Android, o Chrome suporta Bluetooth web: a cinta de frequência cardíaca conecta direto no app instalado, sem navegador especial.</p>
+<p>No Android, o Chrome suporta Bluetooth web: o acessório de frequência cardíaca conecta direto no app instalado, sem navegador especial.</p>
 </div>
 
 <h2>Primeiro acesso: sua idade</h2>
@@ -86,7 +87,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <ul>
 <li><strong>Calorias estimadas</strong> — toque pra alternar entre o total do treino e o ritmo por hora (cals/h). É uma estimativa a partir das velocidades e dos tempos, não uma medição.</li>
 <li><strong>Tempo</strong> — toque pra alternar entre tempo <strong>decorrido</strong> e tempo <strong>restante</strong>.</li>
-<li><strong>F.C.</strong> — sua frequência cardíaca ao vivo em <strong>bpm</strong> (com a cinta conectada; sem cinta aparece <strong>--</strong>) e, embaixo, o <strong>alvo da fase</strong> (ex.: “F.C. alvo 130–140 bpm” caminhando, “F.C. alvo 150–165 bpm” correndo). O coração e o número mudam de cor conforme a zona (veja a tabela). Tocar nesse bloco também inicia a conexão com a cinta, onde ela é suportada.</li>
+<li><strong>F.C.</strong> — sua frequência cardíaca ao vivo em <strong>bpm</strong> (com o acessório de FC conectado; sem ele aparece <strong>--</strong>) e, embaixo, o <strong>alvo da fase</strong> (ex.: “F.C. alvo 130–140 bpm” caminhando, “F.C. alvo 150–165 bpm” correndo). O coração e o número mudam de cor conforme a zona (veja a tabela). Tocar nesse bloco também inicia a conexão com o acessório de FC, onde ela é suportada.</li>
 </ul>
 <p>No <strong>tela cheia</strong>, o botão de <strong>olho</strong> no canto inferior direito fica <strong>fixo</strong> mesmo quando o resto da interface some. Ele fixa ou esconde a barra inteira — calorias, tempo e F.C. — o tempo todo, do jeito que você preferir. A escolha fica salva pro próximo treino.</p>
 
@@ -127,7 +128,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <tr><td><span class="dot z-laranja"></span>Laranja — limiar anaeróbico</td><td>80–90%</td><td>148–167 bpm</td></tr>
 <tr><td><span class="dot z-vermelha"></span>Vermelha — esforço máximo</td><td>90% ou mais</td><td>167 bpm ou mais</td></tr>
 </table>
-<p>Com a cinta conectada, o <strong>coração e o número</strong> na barra de métricas mudam de cor conforme a zona em que você está. Acima do <strong>teto de segurança</strong> (cerca de 95% da FCmáx), o vermelho <strong>pulsa</strong> e o app avisa na tela e por voz pra diminuir a velocidade (no máximo uma vez a cada 30 segundos).</p>
+<p>Com o acessório de FC conectado, o <strong>coração e o número</strong> na barra de métricas mudam de cor conforme a zona em que você está. Acima do <strong>teto de segurança</strong> (cerca de 95% da FCmáx), o vermelho <strong>pulsa</strong> e o app avisa na tela e por voz pra diminuir a velocidade (no máximo uma vez a cada 30 segundos).</p>
 <h3>Alvos por fase</h3>
 <p>Os alvos do HIIT são calculados da sua idade: <strong>recuperação</strong> (aquecimento e caminhando) em torno de 70–76% da FCmáx, <strong>corrida</strong> em torno de 81–89% e <strong>teto</strong> em torno de 95%. Aos <strong>33 anos</strong>: recuperação <strong>130–140 bpm</strong>, corrida <strong>150–165 bpm</strong>, teto <strong>175 bpm</strong>.</p>
 <ul>
@@ -135,16 +136,16 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>Se correndo ela ficar abaixo da faixa, suba 0,5 km/h.</li>
 <li>Encostando no teto, baixe a velocidade na hora.</li>
 </ul>
-<p>É uma estimativa pra orientar o treino, não uma medição clínica. O app <strong>não mede pressão arterial</strong> — cinta e relógio não fazem isso de forma confiável.</p>
+<p>É uma estimativa pra orientar o treino, não uma medição clínica. O app <strong>não mede pressão arterial</strong> — acessório de FC e relógio não fazem isso de forma confiável.</p>
 
-<h2>Cinta de frequência cardíaca ❤️</h2>
+<h2>Acessório de Frequência Cardíaca ❤️</h2>
 <ul>
 <li><strong>Onde conecta:</strong> no <strong>Android</strong> (Chrome/app instalado) e no iPhone pelo navegador <strong>Bluefy</strong>, que suporta Bluetooth web. No app instalado do iPhone e no Safari, não conecta e o botão nem aparece.</li>
-<li><strong>Antes de conectar:</strong> cinta no peito (ela só liga em contato com a pele; umedeça os eletrodos se precisar) e <strong>feche o app da iGPSPORT</strong> — a cinta aceita <strong>uma conexão por vez</strong>, e o app dela segura a conexão e esconde a cinta dos outros.</li>
-<li>Toque em <strong>“♥ Conectar cinta”</strong> (ou no bloco F.C. da barra), permita o Bluetooth se o navegador pedir e escolha a cinta na lista. Conectada, o botão some e o <strong>bpm ao vivo</strong> aparece na barra, com a cor da zona.</li>
-<li>Se a cinta desconectar no meio, o treino continua normalmente e o botão de reconectar volta a aparecer.</li>
+<li><strong>Antes de conectar:</strong> acessório no peito (ele só liga em contato com a pele; umedeça os eletrodos se precisar) e <strong>feche o app da iGPSPORT</strong> — o acessório aceita <strong>uma conexão por vez</strong>, e o app dele segura a conexão e o esconde dos outros.</li>
+<li>Toque em <strong>“♥ Conectar acessório de FC”</strong> (ou no bloco F.C. da barra), permita o Bluetooth se o navegador pedir e escolha o acessório na lista. Conectado, o botão some e o <strong>bpm ao vivo</strong> aparece na barra, com a cor da zona.</li>
+<li>Se o acessório desconectar no meio, o treino continua normalmente e o botão de reconectar volta a aparecer.</li>
 <li>Ao concluir, a <strong>FC máxima e a média</strong> do treino ficam registradas no histórico.</li>
-<li><strong>Limitação no Bluefy:</strong> lá não há notificação do sino com a tela bloqueada. Com o celular no painel e a tela acesa, voz, borda e F.C. funcionam normalmente. No Android, tudo funciona junto: app instalado, cinta e notificações.</li>
+<li><strong>Limitação no Bluefy:</strong> lá não há notificação do sino com a tela bloqueada. Com o celular no painel e a tela acesa, voz, borda e F.C. funcionam normalmente. No Android, tudo funciona junto: app instalado, acessório de FC e notificações.</li>
 </ul>
 <p>O app <strong>não controla a velocidade da esteira</strong> por Bluetooth — a troca continua sendo você digitando a velocidade no painel e confirmando.</p>
 
@@ -159,7 +160,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 
 <h2>Histórico e compartilhar 📊</h2>
 <ul>
-<li>Todo treino concluído entra automaticamente no <strong>Histórico</strong>: data, rodadas, velocidade, tempo total, distância estimada e, com a cinta, <strong>FC máxima e média</strong>.</li>
+<li>Todo treino concluído entra automaticamente no <strong>Histórico</strong>: data, rodadas, velocidade, tempo total, distância estimada e, com o acessório de FC, <strong>FC máxima e média</strong>.</li>
 <li>O cartão mostra o total de treinos, a <strong>sequência de dias</strong> e os km acumulados, com os últimos 7 treinos.</li>
 <li><strong>Compartilhar resumo</strong> gera um cartão com os dados do último treino e abre o compartilhamento do celular (WhatsApp, Instagram etc.).</li>
 <li>Na tela de <strong>Treino concluído</strong>, o tempo total fica em destaque — dá pra printar e compartilhar direto dali.</li>
@@ -176,7 +177,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>A sincronização é automática e em segundo plano. Na engrenagem aparece o estado: <strong>✓ Sincronizado</strong> ou <strong>pendente</strong> (sem internet, ela tenta de novo quando a conexão voltar ou ao reabrir o app).</li>
 <li>Se você mudar algo em dois aparelhos, vale a <strong>alteração mais recente</strong>. Treino removido num aparelho some dos outros também.</li>
 <li><strong>Sair da conta</strong> (na engrenagem) não apaga nada do aparelho — só para de sincronizar. Esqueceu a senha? Use <strong>Esqueci a senha</strong> na tela de entrar.</li>
-<li>Cada conta só enxerga os próprios dados. Notificações e a cinta continuam por aparelho, como antes.</li>
+<li>Cada conta só enxerga os próprios dados. Notificações e o acessório de FC continuam por aparelho, como antes.</li>
 </ul>
 
 <h2>Notificações 🔔</h2>
@@ -191,7 +192,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <ul>
 <li><strong>Atualizou e não mudou nada / comportamento estranho:</strong> feche o app por completo e abra de novo pelo ícone. A versão nova pode levar alguns minutos pra chegar (cache).</li>
 <li><strong>Vídeo não carregou:</strong> confira a internet — os cenários são vídeos longos e carregam pela rede. Tente trocar de cenário e voltar, ou fechar e reabrir o app. O treino funciona sem vídeo também.</li>
-<li><strong>Cinta não aparece na lista:</strong> confirme que ela está no peito (umedecida), que o app da iGPSPORT está fechado e que você está no Android ou no Bluefy — no Safari/app do iPhone ela não conecta. Se a bateria estiver fraca, troque a CR2032.</li>
+<li><strong>Acessório de FC não aparece na lista:</strong> confirme que ele está no peito (umedecido), que o app da iGPSPORT está fechado e que você está no Android ou no Bluefy — no Safari/app do iPhone ele não conecta. Se a bateria estiver fraca, troque a CR2032.</li>
 <li><strong>Idade errada ou zonas estranhas:</strong> corrija a idade no cartão Série de retorno; os alvos e a FCmáx se recalculam na hora.</li>
 <li><strong>Configurações diferentes em cada aparelho:</strong> sem conta, rodinhas, histórico e idade são por aparelho/navegador. Entre na mesma conta nos dois e confira o ✓ Sincronizado na engrenagem.</li>
 <li><strong>Não consigo entrar / e-mail não confirmado:</strong> confira a caixa de entrada e o spam pelo link de confirmação; se ele expirou, tente entrar de novo ou use <strong>Esqueci a senha</strong>.</li>
