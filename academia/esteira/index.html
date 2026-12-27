@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("esteira:theme:v1")==="light"?"light":"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6ff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1626">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2023,7 +2024,7 @@
     var KEY = "esteira:theme:v1";
     var btn = document.getElementById("themeBtn");
     function isDark(t) {
-      return t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      return t !== "light"; // padrao dark (pedido de Carlos)
     }
     function apply(t) {
       if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
