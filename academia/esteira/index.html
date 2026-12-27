@@ -1351,6 +1351,10 @@
 
   var lastRenderKey = "";
   function render(force) {
+    var _hb = document.getElementById("hrBtn");
+    if (_hb && navigator.bluetooth && !(hrDevice && hrDevice.gatt && hrDevice.gatt.connected)) {
+      _hb.style.display = state === "running" ? "none" : ""; // some apos iniciar (pedido de Carlos)
+    }
     var phase = phases[phaseIdx];
     var ring = document.getElementById("ringFg");
     if (ring) {
