@@ -406,10 +406,14 @@
         <span><span class="m-val" id="metricTimeVal">0:00</span><span class="m-lab" id="metricTimeLab">decorrido</span></span>
         <span class="m-chev" aria-hidden="true">▾</span>
       </button>
+      <button type="button" class="metric" id="metricHr" aria-label="Frequência cardíaca e alvo">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.2 5 5.6 5c2 0 3.4 1.1 4.4 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.2 3.6 3.6 6.7C19.5 16.3 12 21 12 21z" transform="scale(.92) translate(1 0)"/></svg>
+        <span><span class="m-val" id="metricHrVal">--</span><span class="m-lab" id="metricHrLab">alvo 130–140</span></span>
+      </button>
     </div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
-    <div class="hr-fixed"><span class="fc-pill" id="fcLabel"></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar cinta de frequência cardíaca">♥ Conectar cinta</button></div>
+    <div class="hr-fixed"><span class="fc-pill" id="fcLabel" hidden></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar cinta de frequência cardíaca">♥ Conectar cinta</button></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
     <div class="ringbox">
@@ -1010,6 +1014,14 @@
         bpmHtml = '<span class="fc-bpm ' + zona + '">♥ ' + hrBpm + "</span> · ";
       }
       fcEl.innerHTML = bpmHtml + fcTxt;
+      var hrVal = document.getElementById("metricHrVal");
+      var hrLab = document.getElementById("metricHrLab");
+      if (hrVal && hrLab) {
+        hrVal.textContent = (typeof hrBpm !== "undefined" && hrBpm) ? hrBpm : "--";
+        hrVal.className = "m-val" + ((typeof hrBpm !== "undefined" && hrBpm)
+          ? " fc-bpm " + (hrBpm > 175 ? "zona-alta" : hrBpm >= 145 ? "zona-run" : "zona-rec") : "");
+        hrLab.textContent = phase && phase.kind === "fast" ? "alvo 150–165" : "alvo 130–140";
+      }
     }
     updateMetrics();
     var pct = totalSeconds() ? Math.round(elapsedSeconds() / totalSeconds() * 100) : 0;
@@ -1423,7 +1435,11 @@
   // Cinta de FC via Web Bluetooth (Bluefy no iPhone; Safari nao suporta)
   function hrSetBtn(txt) {
     var b = document.getElementById("hrBtn");
-    if (b) b.textContent = txt;
+    if (b) { b.textContent = txt; b.style.display = ""; }
+  }
+  function hrHideBtn() {
+    var b = document.getElementById("hrBtn");
+    if (b) b.style.display = "none";
   }
   function onHrValue(e) {
     var v = e.target.value;
@@ -1439,6 +1455,10 @@
     }
     render(true);
   }
+  document.getElementById("metricHr").addEventListener("click", function (e) {
+    e.stopPropagation();
+    document.getElementById("hrBtn").click();
+  });
   document.getElementById("hrBtn").addEventListener("click", function (e) {
     e.stopPropagation();
     flashUI();
@@ -1470,8 +1490,7 @@
         return ch.startNotifications();
       })
       .then(function () {
-        hrSetBtn("♥ Cinta conectada");
-        showToast("♥ Cinta conectada");
+        hrHideBtn();
       })
       .catch(function (err) {
         hrSetBtn("♥ Conectar cinta");
