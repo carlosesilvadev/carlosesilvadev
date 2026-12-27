@@ -509,6 +509,18 @@
   .hist-row span{flex:1; min-width:0}
   .hist-del{flex:0 0 auto; width:36px; height:36px; min-height:36px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--dim); display:inline-flex; align-items:center; justify-content:center; padding:0}
   .hist-del:active{color:#dc2626; border-color:#dc2626}
+  .settings-item{min-height:44px}
+  .settings-item .acc-label{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .sync-status{margin:2px 12px 8px; font-size:12px; color:var(--dim); line-height:1.4}
+  .auth-card{text-align:left}
+  .auth-card label{display:block; margin-top:12px}
+  .auth-card input[type="email"],.auth-card input[type="password"]{width:100%; font:inherit; font-size:16px;
+    font-weight:600; text-align:left; padding:12px; margin-top:6px; border-radius:14px;
+    border:1px solid var(--border); background:var(--glass-soft); color:var(--text)}
+  .auth-msg{margin:12px 0 0; font-size:14px; line-height:1.45; min-height:0}
+  .auth-msg.erro{color:#dc2626} .auth-msg.ok{color:var(--accent)}
+  .auth-links{display:flex; justify-content:space-between; gap:10px; margin-top:14px; flex-wrap:wrap}
+  .auth-link{border:0; background:transparent; color:var(--accent); font-weight:700; padding:8px 2px; min-height:44px}
 </style>
 </head>
 <body>
@@ -520,6 +532,9 @@
       <button type="button" class="settings-btn" id="settingsBtn" aria-label="Ajustes" aria-haspopup="true" aria-expanded="false" title="Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <div class="settings-menu" id="settingsMenu" hidden>
         <button type="button" class="settings-item" id="themeBtn"><svg id="themeIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg> Tema claro/escuro</button>
+        <button type="button" class="settings-item" id="accountBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg> <span class="acc-label" id="accountLabel">Entrar / Criar conta</span></button>
+        <p class="sync-status" id="syncStatus">Sem conta: dados só neste aparelho</p>
+        <button type="button" class="settings-item" id="logoutBtn" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Sair da conta</button>
         <button type="button" class="settings-item" id="pushBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> <span id="pushLabel">Notificações</span></button>
       </div>
     </div>
@@ -651,11 +666,32 @@
 <div class="age-modal" id="ageModal" hidden role="dialog" aria-modal="true" aria-labelledby="ageTitle">
   <div class="age-card">
     <h2 id="ageTitle">Qual a sua idade?</h2>
-    <p>É pra calcular suas zonas de frequência cardíaca e os alvos do treino. Fica salvo só neste aparelho.</p>
+    <p>É pra calcular suas zonas de frequência cardíaca e os alvos do treino. Fica salvo neste aparelho e, se você entrar na conta, sincroniza com os outros.</p>
     <input type="number" id="ageModalInput" min="10" max="120" inputmode="numeric" placeholder="33" aria-label="Sua idade">
     <div class="age-row">
       <button type="button" class="btn btn-ghost" id="ageSkip">Pular</button>
       <button type="button" class="btn btn-primary" id="ageSave">Salvar</button>
+    </div>
+  </div>
+</div>
+<div class="age-modal" id="authModal" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="age-card auth-card">
+    <h2 id="authTitle">Entrar</h2>
+    <p>Com a conta, idade, ajustes, série e histórico sincronizam entre seus aparelhos. Sem conta, tudo continua funcionando só neste aparelho.</p>
+    <form id="authForm" novalidate>
+      <label for="authEmail">E-mail</label>
+      <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="voce@email.com">
+      <label for="authPassword">Senha</label>
+      <input type="password" id="authPassword" autocomplete="current-password" placeholder="Sua senha">
+      <p class="auth-msg" id="authMsg" aria-live="polite"></p>
+      <div class="age-row">
+        <button type="button" class="btn btn-ghost" id="authCancel">Agora não</button>
+        <button type="submit" class="btn btn-primary" id="authSubmit">Entrar</button>
+      </div>
+    </form>
+    <div class="auth-links">
+      <button type="button" class="auth-link" id="authToggle">Ainda não tenho conta</button>
+      <button type="button" class="auth-link" id="authForgot">Esqueci a senha</button>
     </div>
   </div>
 </div>
@@ -696,6 +732,7 @@
   }
   function savePlan() {
     try { window.localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch (e) {}
+    queueSync("plan");
   }
 
   var HISTORY_KEY = "esteira:history:v1";
@@ -714,7 +751,7 @@
   var userAge = 33;
   try {
     var savedAge = parseInt(window.localStorage.getItem(AGE_KEY), 10);
-    if (savedAge >= 10 && savedAge <= 100) userAge = savedAge;
+    if (savedAge >= 10 && savedAge <= 120) userAge = savedAge;
   } catch (e) {}
   function fcMax() { return Math.round(208 - 0.7 * userAge); }
   function fcPct(p) { return Math.round(fcMax() * p); }
@@ -735,7 +772,7 @@
     var entry = {
       date: new Date().toISOString(),
       rounds: settings.rounds, fast: settings.fast, slow: settings.slow,
-      warmup: settings.warmup, fastKmh: settings.fastKmh || null,
+      warmup: settings.warmup, fastKmh: settings.fastKmh || null, walkKmh: settings.walkKmh || null,
       totalMin: Math.round((settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow)) / 60),
       runMin: Math.round(settings.rounds * settings.fast / 60 * 10) / 10,
       km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh),
@@ -745,6 +782,7 @@
     history.unshift(entry);
     history = history.slice(0, 200);
     try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+    queueSync("workouts");
     renderHistory();
     if (typeof updatePlanCard === "function") updatePlanCard();
     document.getElementById("rpeCard").style.display = "";
@@ -754,6 +792,7 @@
     if (history[0]) {
       history[0].rpe = level;
       try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+      queueSync("workouts");
     }
     var msg = "";
     if (level === "facil" && history[1] && history[1].rpe === "facil") {
@@ -960,6 +999,7 @@
         if (!window.confirm("Remover o treino de " + label + " do histórico? Não dá pra desfazer.")) return;
         history.splice(i, 1);
         try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+        queueWorkoutDelete(h);
         renderHistory(); updatePlanCard();
         showToast("Treino removido do histórico");
       });
@@ -1076,6 +1116,7 @@
   } catch (e) {}
   function saveMetricPrefs() {
     try { window.localStorage.setItem(METRICS_KEY, JSON.stringify(metricPrefs)); } catch (e) {}
+    queueSync("settings");
   }
   function metFor(kind) {
     // caminhando ~3,5 MET a 6 km/h; correndo ~1 MET por km/h (9 km/h = 9 MET)
@@ -1204,6 +1245,7 @@
           if (settings[w[1]] !== vals[idx]) {
             settings[w[1]] = vals[idx];
             try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+            queueSync("settings");
             syncSettingsInputs();
             if (state === "idle" || state === "done") reset();
           }
@@ -1265,6 +1307,7 @@
   document.getElementById("clearHistoryBtn").addEventListener("click", function () {
     if (!history.length) { showToast("Histórico já está vazio"); return; }
     if (!window.confirm("Apagar todo o histórico de treinos? Não dá pra desfazer.")) return;
+    queueWorkoutsClear(history.slice());
     history = [];
     try { window.localStorage.removeItem(HISTORY_KEY); } catch (e) {}
     renderHistory();
@@ -1282,6 +1325,7 @@
     settings.walkKmh = 6;
     savePlan();
     try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+    queueSync("settings");
     syncSettingsInputs();
     if (state === "idle" || state === "done") reset();
   });
@@ -1638,6 +1682,7 @@
       if (!isNaN(v) && v >= 0) {
         settings[pair[1]] = v;
         try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+        queueSync("settings");
       }
       syncSettingsInputs();
       if (state === "idle" || state === "done") reset();
@@ -1766,6 +1811,7 @@
     if (!btn) return;
     scene = btn.getAttribute("data-scene");
     try { window.localStorage.setItem(SCENE_KEY, scene); } catch (err) {}
+    queueSync("profile");
     applyScene();
   });
   var soundBtn = document.getElementById("soundBtn");
@@ -1778,6 +1824,7 @@
     if (voiceOn) speak("Voz ativada");
     else { if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
     try { window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+    queueSync("settings");
     syncSoundBtn();
     syncScene();
   });
@@ -1801,6 +1848,7 @@
     flashUI();
     metricsVisible = !metricsVisible;
     try { window.localStorage.setItem(METRICS_VIS_KEY, metricsVisible ? "on" : "off"); } catch (err) {}
+    queueSync("settings");
     syncMetricsToggle();
   });
   syncMetricsToggle();
@@ -1893,6 +1941,7 @@
       window.localStorage.setItem(AGE_KEY, String(v));
       window.localStorage.removeItem(AGE_SKIP_KEY);
     } catch (e) {}
+    queueSync("profile");
     syncAgeUi(); updatePlanCard(); render(true);
     return true;
   }
@@ -1963,6 +2012,7 @@
   })();
 
   // Tema claro/escuro manual (pedido de Carlos), salvo no aparelho
+  var applyThemeFn = null;
   (function initTheme() {
     var KEY = "esteira:theme:v1";
     var btn = document.getElementById("themeBtn");
@@ -1977,6 +2027,7 @@
         ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
         : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
     }
+    applyThemeFn = apply;
     var saved = null;
     try { saved = window.localStorage.getItem(KEY); } catch (e) {}
     apply(saved);
@@ -1985,6 +2036,7 @@
       var next = isDark(cur) ? "light" : "dark";
       try { window.localStorage.setItem(KEY, next); } catch (e) {}
       apply(next);
+      queueSync("profile");
     });
   })();
 
@@ -2063,6 +2115,561 @@
   window.addEventListener("orientationchange", function () {
     setTimeout(updateImmersive, 150);
   });
+
+
+  // --- Conta e sincronizacao (Supabase, REST direto) supabase-sync-v1 ---
+  // Chave publishable e publica por desenho; a seguranca vem do RLS por usuario.
+  var SB_URL = "https://opuioeoqrfmcrusuajyv.supabase.co";
+  var SB_KEY = "sb_publishable_dpImRuFkpOt4rs2v6dKIeQ_WRTW8yWg";
+  var AUTH_KEY = "esteira:auth:v1";
+  var SYNC_QUEUE_KEY = "esteira:sync-queue:v1";
+  var SYNC_STAMPS_KEY = "esteira:sync-stamps:v1";
+  var SYNC_TOMB_KEY = "esteira:sync-tombstones:v1";
+  var authSession = null;
+  try { authSession = JSON.parse(window.localStorage.getItem(AUTH_KEY) || "null"); } catch (e) {}
+  var syncQueue = [];
+  try { syncQueue = JSON.parse(window.localStorage.getItem(SYNC_QUEUE_KEY) || "[]"); } catch (e) {}
+  if (!Array.isArray(syncQueue)) syncQueue = [];
+  var syncStamps = {};
+  try { syncStamps = JSON.parse(window.localStorage.getItem(SYNC_STAMPS_KEY) || "{}"); } catch (e) {}
+  var syncTomb = { keys: [], clearAllAt: 0 };
+  try {
+    var savedTomb = JSON.parse(window.localStorage.getItem(SYNC_TOMB_KEY) || "null");
+    if (savedTomb && Array.isArray(savedTomb.keys)) syncTomb = savedTomb;
+  } catch (e) {}
+  var syncBusy = false, syncAgain = false, syncApplying = false;
+  var syncState = authSession ? "pendente" : "local"; // local | sincronizado | pendente | sincronizando | erro
+
+  function syncSaveLocal() {
+    try {
+      window.localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue));
+      window.localStorage.setItem(SYNC_STAMPS_KEY, JSON.stringify(syncStamps));
+      window.localStorage.setItem(SYNC_TOMB_KEY, JSON.stringify(syncTomb));
+    } catch (e) {}
+  }
+  function syncUi() {
+    var label = document.getElementById("accountLabel");
+    var status = document.getElementById("syncStatus");
+    var out = document.getElementById("logoutBtn");
+    if (label) label.textContent = authSession && authSession.user
+      ? (authSession.user.email || "Minha conta") : "Entrar / Criar conta";
+    if (out) out.hidden = !authSession;
+    if (status) {
+      var txt = "";
+      if (!authSession) txt = "Sem conta: dados só neste aparelho";
+      else if (syncState === "sincronizando") txt = "Sincronizando…";
+      else if (syncState === "sincronizado") txt = "✓ Sincronizado";
+      else if (syncState === "erro") txt = "Sincronização pendente — tento de novo ao reconectar";
+      else txt = "Sincronização pendente";
+      status.textContent = txt;
+    }
+  }
+  function queueSync(kind) {
+    if (syncApplying) return;
+    if (typeof syncQueue === "undefined") return; // modulo ainda nao inicializou
+    if (kind === "profile" || kind === "settings" || kind === "plan") {
+      syncStamps[kind] = Date.now();
+    }
+    if (syncQueue.indexOf(kind) < 0) syncQueue.push(kind);
+    syncSaveLocal();
+    if (authSession && syncState === "sincronizado") syncState = "pendente";
+    syncUi();
+    scheduleSync();
+  }
+  function workoutKey(h) {
+    return [h.date, h.rounds, h.km == null ? "" : h.km].join("|");
+  }
+  function queueWorkoutDelete(h) {
+    if (!h) return;
+    var k = workoutKey(h);
+    if (syncTomb.keys.indexOf(k) < 0) syncTomb.keys.push(k);
+    syncSaveLocal();
+    queueSync("workouts");
+  }
+  function queueWorkoutsClear(entries) {
+    (entries || []).forEach(function (h) {
+      var k = workoutKey(h);
+      if (syncTomb.keys.indexOf(k) < 0) syncTomb.keys.push(k);
+    });
+    syncTomb.clearAllAt = Date.now();
+    syncSaveLocal();
+    queueSync("workouts");
+  }
+  var syncTimer = null;
+  function scheduleSync() {
+    if (!authSession) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { fullSync(); }, 800);
+  }
+
+  function sbFetch(path, opts) {
+    opts = opts || {};
+    var headers = { "apikey": SB_KEY, "Content-Type": "application/json" };
+    if (opts.auth && authSession) headers["Authorization"] = "Bearer " + authSession.access_token;
+    if (opts.prefer) headers["Prefer"] = opts.prefer;
+    return fetch(SB_URL + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+        if (!r.ok) {
+          var msg = (data && (data.msg || data.message || data.error_description || data.error)) || ("HTTP " + r.status);
+          var err = new Error(msg); err.status = r.status; err.data = data;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+  function saveSession(data) {
+    if (!data || !data.access_token) return;
+    authSession = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: data.expires_at || (Math.floor(Date.now() / 1000) + (data.expires_in || 3600)),
+      user: data.user ? { id: data.user.id, email: data.user.email } : (authSession && authSession.user)
+    };
+    try { window.localStorage.setItem(AUTH_KEY, JSON.stringify(authSession)); } catch (e) {}
+    syncUi();
+  }
+  function clearSession() {
+    authSession = null;
+    try { window.localStorage.removeItem(AUTH_KEY); } catch (e) {}
+    syncState = "local";
+    syncUi();
+  }
+  function ensureFreshSession() {
+    if (!authSession) return Promise.reject(new Error("sem sessão"));
+    var now = Math.floor(Date.now() / 1000);
+    if (authSession.expires_at && authSession.expires_at - now > 60) return Promise.resolve();
+    if (!authSession.refresh_token) return Promise.reject(new Error("sessão expirada"));
+    return sbFetch("/auth/v1/token?grant_type=refresh_token", {
+      method: "POST", body: { refresh_token: authSession.refresh_token }
+    }).then(saveSession);
+  }
+  function sbRest(path, opts) {
+    opts = opts || {}; opts.auth = true;
+    return ensureFreshSession().then(function () { return sbFetch(path, opts); })
+      .catch(function (err) {
+        if (err && err.status === 401 && authSession && authSession.refresh_token) {
+          var rt = authSession.refresh_token;
+          return sbFetch("/auth/v1/token?grant_type=refresh_token", {
+            method: "POST", body: { refresh_token: rt }
+          }).then(function (data) { saveSession(data); return sbFetch(path, opts); });
+        }
+        throw err;
+      });
+  }
+
+  function localProfile() {
+    var tema = null, hasAge = false;
+    try {
+      tema = window.localStorage.getItem("esteira:theme:v1");
+      hasAge = !!window.localStorage.getItem(AGE_KEY);
+    } catch (e) {}
+    return { idade: hasAge ? userAge : null, tema: tema, cenario: scene || "" };
+  }
+  function localSettingsData() {
+    var d = {};
+    Object.keys(settings).forEach(function (k) { d[k] = settings[k]; });
+    d._sound = soundOn; d._metricsVisible = metricsVisible; d._metricPrefs = metricPrefs;
+    return d;
+  }
+  function applyRemoteProfile(p) {
+    if (!p) return;
+    syncApplying = true;
+    try {
+      if (p.idade >= 10 && p.idade <= 120) {
+        userAge = p.idade;
+        try {
+          window.localStorage.setItem(AGE_KEY, String(p.idade));
+          window.localStorage.removeItem(AGE_SKIP_KEY);
+        } catch (e) {}
+        var modal = document.getElementById("ageModal");
+        if (modal) modal.hidden = true;
+        syncAgeUi();
+      }
+      if (p.tema === "dark" || p.tema === "light") {
+        try { window.localStorage.setItem("esteira:theme:v1", p.tema); } catch (e) {}
+        if (typeof applyThemeFn === "function") applyThemeFn(p.tema);
+      }
+      if (typeof p.cenario === "string" && (p.cenario === "" || SCENE_RATES[p.cenario])) {
+        scene = p.cenario;
+        try { window.localStorage.setItem(SCENE_KEY, scene); } catch (e) {}
+        applyScene();
+      }
+      updatePlanCard(); render(true);
+    } finally { syncApplying = false; }
+  }
+  function applyRemoteSettings(d) {
+    if (!d) return;
+    syncApplying = true;
+    try {
+      ["warmup", "rounds", "fast", "slow", "fastKmh", "walkKmh"].forEach(function (k) {
+        if (typeof d[k] === "number" && isFinite(d[k])) settings[k] = d[k];
+      });
+      try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+      if (typeof d._sound === "boolean") {
+        soundOn = d._sound; voiceOn = soundOn;
+        try {
+          window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off");
+          window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off");
+        } catch (e) {}
+        syncSoundBtn(); syncScene();
+      }
+      if (typeof d._metricsVisible === "boolean") {
+        metricsVisible = d._metricsVisible;
+        try { window.localStorage.setItem(METRICS_VIS_KEY, metricsVisible ? "on" : "off"); } catch (e) {}
+        syncMetricsToggle();
+      }
+      if (d._metricPrefs && typeof d._metricPrefs === "object") {
+        metricPrefs = Object.assign(metricPrefs, d._metricPrefs);
+        try { window.localStorage.setItem(METRICS_KEY, JSON.stringify(metricPrefs)); } catch (e) {}
+      }
+      syncSettingsInputs();
+      if (state === "idle" || state === "done") reset();
+      render(true);
+    } finally { syncApplying = false; }
+  }
+  function applyRemotePlan(row) {
+    if (!row) return;
+    syncApplying = true;
+    try {
+      var d = row.dados && typeof row.dados === "object" ? row.dados : null;
+      if (d && d.start) plan = d;
+      else if (row.inicio) plan = { start: new Date(row.inicio + "T12:00:00").toISOString(), appliedKmh: null };
+      else return;
+      try { window.localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch (e) {}
+      syncSettingsInputs();
+    } finally { syncApplying = false; }
+  }
+  function workoutRow(h) {
+    return {
+      user_id: authSession.user.id,
+      data: h.date,
+      rodadas: h.rounds == null ? null : h.rounds,
+      fast_kmh: h.fastKmh == null ? null : h.fastKmh,
+      walk_kmh: h.walkKmh == null ? null : h.walkKmh,
+      total_min: h.totalMin == null ? null : h.totalMin,
+      run_min: h.runMin == null ? null : h.runMin,
+      km: h.km == null ? null : h.km,
+      fc_max: h.fcMax == null ? null : h.fcMax,
+      fc_media: h.fcMedia == null ? null : h.fcMedia,
+      rpe: h.rpe || null,
+      dados: h
+    };
+  }
+  function rowToWorkout(r) {
+    var d = r.dados && typeof r.dados === "object" ? r.dados : {};
+    return {
+      date: new Date(r.data).toISOString(),
+      rounds: r.rodadas != null ? r.rodadas : d.rounds,
+      fast: d.fast, slow: d.slow, warmup: d.warmup,
+      fastKmh: r.fast_kmh != null ? Number(r.fast_kmh) : (d.fastKmh || null),
+      walkKmh: r.walk_kmh != null ? Number(r.walk_kmh) : (d.walkKmh || null),
+      totalMin: r.total_min != null ? Number(r.total_min) : d.totalMin,
+      runMin: r.run_min != null ? Number(r.run_min) : d.runMin,
+      km: r.km != null ? Number(r.km) : (d.km == null ? null : d.km),
+      fcMax: r.fc_max != null ? r.fc_max : (d.fcMax || null),
+      fcMedia: r.fc_media != null ? r.fc_media : (d.fcMedia || null),
+      rpe: r.rpe || d.rpe || undefined
+    };
+  }
+
+  function syncOne(kind, cloudRow, uploadFn, applyFn) {
+    var cloudTs = cloudRow && cloudRow.atualizado_em ? Date.parse(cloudRow.atualizado_em) : 0;
+    var localTs = syncStamps[kind] || 0;
+    if (!cloudRow || localTs > cloudTs) {
+      var ts = Math.max(localTs, Date.now());
+      return uploadFn(new Date(ts).toISOString()).then(function () {
+        syncStamps[kind] = ts; syncSaveLocal();
+      });
+    }
+    applyFn(cloudRow);
+    syncStamps[kind] = cloudTs; syncSaveLocal();
+    return Promise.resolve();
+  }
+
+  function fullSync() {
+    if (!authSession || !authSession.user) return Promise.resolve();
+    if (syncBusy) { syncAgain = true; return Promise.resolve(); }
+    syncBusy = true; syncState = "sincronizando"; syncUi();
+    var uid = authSession.user.id;
+    var jobs = [
+      sbRest("/rest/v1/profiles?select=*&id=eq." + uid),
+      sbRest("/rest/v1/settings?select=*&user_id=eq." + uid),
+      sbRest("/rest/v1/plan?select=*&user_id=eq." + uid),
+      sbRest("/rest/v1/workouts?select=*&user_id=eq." + uid + "&order=data.desc&limit=500")
+    ];
+    return Promise.all(jobs).then(function (res) {
+      var cloudProfile = res[0] && res[0][0];
+      var cloudSettings = res[1] && res[1][0];
+      var cloudPlan = res[2] && res[2][0];
+      var cloudWorkouts = res[3] || [];
+      var chain = Promise.resolve();
+      chain = chain.then(function () {
+        return syncOne("profile", cloudProfile, function (iso) {
+          var p = localProfile();
+          return sbRest("/rest/v1/profiles?on_conflict=id", {
+            method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+            body: { id: uid, idade: p.idade, tema: p.tema, cenario: p.cenario, atualizado_em: iso }
+          });
+        }, applyRemoteProfile);
+      });
+      chain = chain.then(function () {
+        return syncOne("settings", cloudSettings, function (iso) {
+          return sbRest("/rest/v1/settings?on_conflict=user_id", {
+            method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+            body: { user_id: uid, dados: localSettingsData(), atualizado_em: iso }
+          });
+        }, function (row) { applyRemoteSettings(row.dados); });
+      });
+      chain = chain.then(function () {
+        return syncOne("plan", cloudPlan, function (iso) {
+          return sbRest("/rest/v1/plan?on_conflict=user_id", {
+            method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+            body: { user_id: uid, inicio: String(plan.start).slice(0, 10), dados: plan, atualizado_em: iso }
+          });
+        }, applyRemotePlan);
+      });
+      chain = chain.then(function () {
+        // Treinos: uniao sem duplicar; lapides (removidos) vencem e apagam da nuvem
+        var cloudByKey = {};
+        cloudWorkouts.forEach(function (r) { cloudByKey[workoutKey(rowToWorkout(r))] = r; });
+        var deletes = [];
+        var keptCloud = [];
+        cloudWorkouts.forEach(function (r) {
+          var k = workoutKey(rowToWorkout(r));
+          var cleared = syncTomb.clearAllAt && r.criado_em &&
+            Date.parse(r.criado_em) <= syncTomb.clearAllAt;
+          if (syncTomb.keys.indexOf(k) >= 0 || cleared) deletes.push(r.id);
+          else keptCloud.push(r);
+        });
+        var merged = {};
+        keptCloud.forEach(function (r) {
+          var h = rowToWorkout(r);
+          merged[workoutKey(h)] = h;
+        });
+        var uploads = [], patches = [];
+        history.forEach(function (h) {
+          if (!h || !h.date) return;
+          var k = workoutKey(h);
+          if (syncTomb.keys.indexOf(k) >= 0) return;
+          if (!merged[k]) { merged[k] = h; uploads.push(h); }
+          else if (h.rpe && merged[k].rpe !== h.rpe) {
+            merged[k].rpe = h.rpe;
+            if (cloudByKey[k]) patches.push({ id: cloudByKey[k].id, h: merged[k] });
+          }
+        });
+        var all = Object.keys(merged).map(function (k) { return merged[k]; });
+        all.sort(function (a, b) { return Date.parse(b.date) - Date.parse(a.date); });
+        history = all.slice(0, 200);
+        try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+        renderHistory(); updatePlanCard();
+        var ops = Promise.resolve();
+        deletes.forEach(function (id) {
+          ops = ops.then(function () {
+            return sbRest("/rest/v1/workouts?id=eq." + id, { method: "DELETE", prefer: "return=minimal" });
+          });
+        });
+        if (uploads.length) {
+          ops = ops.then(function () {
+            return sbRest("/rest/v1/workouts", {
+              method: "POST", prefer: "return=minimal",
+              body: uploads.map(workoutRow)
+            });
+          });
+        }
+        patches.forEach(function (p) {
+          ops = ops.then(function () {
+            return sbRest("/rest/v1/workouts?id=eq." + p.id, {
+              method: "PATCH", prefer: "return=minimal",
+              body: { rpe: p.h.rpe || null, dados: p.h }
+            });
+          });
+        });
+        return ops.then(function () {
+          syncTomb = { keys: [], clearAllAt: 0 };
+          syncSaveLocal();
+        });
+      });
+      return chain;
+    }).then(function () {
+      syncQueue = [];
+      syncState = "sincronizado";
+      syncSaveLocal(); syncUi();
+    }).catch(function (err) {
+      syncState = "erro";
+      syncUi();
+      if (err && err.status === 401) {
+        // sessao invalida de verdade: volta ao modo local sem apagar dados
+        clearSession();
+        showToast("Sessão expirada. Entre de novo pra sincronizar.");
+      }
+    }).then(function () {
+      syncBusy = false;
+      if (syncAgain) { syncAgain = false; scheduleSync(); }
+    });
+  }
+
+  // --- UI da conta ---
+  var authMode = "entrar"; // entrar | criar
+  function authMsg(txt, ok) {
+    var el = document.getElementById("authMsg");
+    if (!el) return;
+    el.textContent = txt || "";
+    el.className = "auth-msg" + (txt ? (ok ? " ok" : " erro") : "");
+  }
+  function authErrorPt(err) {
+    var m = String(err && err.message || err || "");
+    if (/invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
+    if (/email not confirmed/i.test(m)) return "Confirme seu e-mail pelo link que enviamos e tente entrar de novo.";
+    if (/already registered|already exists/i.test(m)) return "Este e-mail já tem conta. Toque em “Já tenho conta” e entre.";
+    if (/password.*(at least|6)/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+    if (/invalid email|unable to validate email/i.test(m)) return "Confira o e-mail digitado.";
+    if (/rate limit|too many/i.test(m)) return "Muitas tentativas seguidas. Espere um pouco e tente de novo.";
+    if (/failed to fetch|network/i.test(m)) return "Sem conexão agora. Confira a internet e tente de novo.";
+    return "Não deu certo (" + m + "). Tente de novo.";
+  }
+  function setAuthMode(mode) {
+    authMode = mode;
+    document.getElementById("authTitle").textContent = mode === "criar" ? "Criar conta" : "Entrar";
+    document.getElementById("authSubmit").textContent = mode === "criar" ? "Criar conta" : "Entrar";
+    document.getElementById("authToggle").textContent = mode === "criar"
+      ? "Já tenho conta" : "Ainda não tenho conta";
+    document.getElementById("authForgot").hidden = mode === "criar";
+    document.getElementById("authPassword").setAttribute("autocomplete",
+      mode === "criar" ? "new-password" : "current-password");
+    authMsg("");
+  }
+  function openAuth() {
+    var m = document.getElementById("authModal");
+    var menu = document.getElementById("settingsMenu");
+    if (menu) menu.hidden = true;
+    if (m) { m.hidden = false; setAuthMode(authMode); }
+    var email = document.getElementById("authEmail");
+    if (email) setTimeout(function () { email.focus(); }, 60);
+  }
+  function closeAuth() {
+    var m = document.getElementById("authModal");
+    if (m) m.hidden = true;
+  }
+  function afterLogin(welcome) {
+    closeAuth();
+    syncState = "pendente"; syncUi();
+    showToast(welcome || "Conta conectada ✓ Sincronizando seus dados…");
+    fullSync();
+  }
+  (function initAuth() {
+    var accountBtn = document.getElementById("accountBtn");
+    var logoutBtn = document.getElementById("logoutBtn");
+    var modal = document.getElementById("authModal");
+    if (!accountBtn || !modal) return;
+    accountBtn.addEventListener("click", function () {
+      if (authSession) {
+        var menu = document.getElementById("settingsMenu");
+        if (menu) menu.hidden = true;
+        showToast("Conectado como " + (authSession.user && authSession.user.email || "sua conta"));
+        fullSync();
+      } else openAuth();
+    });
+    if (logoutBtn) logoutBtn.addEventListener("click", function () {
+      var menu = document.getElementById("settingsMenu");
+      if (menu) menu.hidden = true;
+      var done = function () {
+        clearSession();
+        showToast("Você saiu. Seus dados continuam neste aparelho.");
+      };
+      if (authSession) {
+        sbFetch("/auth/v1/logout", { method: "POST", auth: true }).then(done, done);
+      } else done();
+    });
+    document.getElementById("authToggle").addEventListener("click", function () {
+      setAuthMode(authMode === "criar" ? "entrar" : "criar");
+    });
+    document.getElementById("authCancel").addEventListener("click", closeAuth);
+    modal.addEventListener("click", function (e) { if (e.target === modal) closeAuth(); });
+    document.getElementById("authForgot").addEventListener("click", function () {
+      var email = document.getElementById("authEmail").value.trim();
+      if (!email) { authMsg("Digite seu e-mail acima pra receber o link de nova senha."); return; }
+      authMsg("Enviando link…", true);
+      sbFetch("/auth/v1/recover", { method: "POST", body: { email: email } })
+        .then(function () { authMsg("Se este e-mail tiver conta, o link de nova senha chegou nele.", true); })
+        .catch(function (err) { authMsg(authErrorPt(err)); });
+    });
+    document.getElementById("authForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var email = document.getElementById("authEmail").value.trim();
+      var password = document.getElementById("authPassword").value;
+      var submit = document.getElementById("authSubmit");
+      if (!email || !password) { authMsg("Preencha e-mail e senha."); return; }
+      if (authMode === "criar" && password.length < 6) {
+        authMsg("A senha precisa ter pelo menos 6 caracteres."); return;
+      }
+      submit.disabled = true;
+      authMsg(authMode === "criar" ? "Criando sua conta…" : "Entrando…", true);
+      var req = authMode === "criar"
+        ? sbFetch("/auth/v1/signup", { method: "POST", body: { email: email, password: password } })
+        : sbFetch("/auth/v1/token?grant_type=password", {
+            method: "POST", body: { email: email, password: password } });
+      req.then(function (data) {
+        submit.disabled = false;
+        if (data && data.access_token) {
+          saveSession(data);
+          afterLogin(authMode === "criar" ? "Conta criada ✓ Sincronizando…" : "Bem-vindo de volta ✓ Sincronizando…");
+        } else if (authMode === "criar") {
+          setAuthMode("entrar");
+          authMsg("Conta criada! Confirme pelo link enviado ao seu e-mail e depois entre aqui.", true);
+        } else {
+          authMsg("Não deu certo. Tente de novo.");
+        }
+      }).catch(function (err) {
+        submit.disabled = false;
+        authMsg(authErrorPt(err));
+      });
+    });
+    // retorno do link de confirmacao/recuperacao no hash da URL
+    if (window.location.hash && window.location.hash.indexOf("access_token=") >= 0) {
+      var params = {};
+      window.location.hash.slice(1).split("&").forEach(function (kv) {
+        var p = kv.split("=");
+        params[decodeURIComponent(p[0])] = decodeURIComponent(p.slice(1).join("=") || "");
+      });
+      if (params.access_token) {
+        saveSession({
+          access_token: params.access_token,
+          refresh_token: params.refresh_token,
+          expires_at: params.expires_at ? parseInt(params.expires_at, 10) : undefined,
+          expires_in: params.expires_in ? parseInt(params.expires_in, 10) : undefined
+        });
+        try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
+        sbRest("/auth/v1/user").then(function (user) {
+          if (user && authSession) {
+            authSession.user = { id: user.id, email: user.email };
+            try { window.localStorage.setItem(AUTH_KEY, JSON.stringify(authSession)); } catch (e) {}
+          }
+          afterLogin("E-mail confirmado ✓ Sincronizando seus dados…");
+        }).catch(function () { syncUi(); });
+      }
+    } else if (window.location.hash && window.location.hash.indexOf("error") >= 0) {
+      var hp = {};
+      window.location.hash.slice(1).split("&").forEach(function (kv) {
+        var p = kv.split("=");
+        hp[decodeURIComponent(p[0])] = decodeURIComponent(p.slice(1).join("=") || "");
+      });
+      try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
+      showToast("O link expirou ou já foi usado. Entre com e-mail e senha.");
+    }
+    window.addEventListener("online", function () { if (authSession) fullSync(); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && authSession && syncQueue.length) fullSync();
+    });
+    syncUi();
+    if (authSession && authSession.user) fullSync();
+  })();
 
   syncSettingsInputs();
   applyScene();
