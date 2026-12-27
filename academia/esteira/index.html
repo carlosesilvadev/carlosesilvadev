@@ -22,8 +22,15 @@
     --amber:#b45309; --amber-bg:#fef3c7; --terra:#c2410c; --blue:#1d4ed8;
     --shadow:0 1px 3px rgba(22,33,26,.12); --radius:18px;
   }
+  :root[data-theme="dark"]{
+      --bg:#0e130f; --surface:#18201a; --surface-alt:#212c23;
+      --text:#edf3ec; --dim:#9db3a2; --border:#2a382d;
+      --accent:#4ade80; --on-accent:#052e12;
+      --amber:#fbbf24; --amber-bg:#2e2410; --terra:#fb923c; --blue:#60a5fa;
+      --shadow:0 1px 3px rgba(0,0,0,.35);
+  }
   @media (prefers-color-scheme: dark){
-    :root{
+    :root:not([data-theme="light"]){
       --bg:#0e130f; --surface:#18201a; --surface-alt:#212c23;
       --text:#edf3ec; --dim:#9db3a2; --border:#2a382d;
       --accent:#4ade80; --on-accent:#052e12;
@@ -42,7 +49,8 @@
   button:disabled{cursor:default; opacity:.45}
   button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
   .wrap{width:100%; max-width:640px; margin:0 auto; padding:24px 16px 40px}
-  header{position:relative; padding-right:56px}
+  header{position:relative; padding-right:108px}
+  .theme-btn{position:absolute; top:0; right:52px; width:44px; height:44px; min-height:44px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--dim); display:inline-flex; align-items:center; justify-content:center; padding:0; box-shadow:var(--shadow); font-size:20px}
   .date{margin:0; font-size:14px; font-weight:600; color:var(--dim)}
   h1{margin:4px 0 0; font-size:32px; line-height:1.12; font-weight:800; letter-spacing:-.02em}
   .subtitle{margin:6px 0 0; font-size:16px; color:var(--dim)}
@@ -409,6 +417,7 @@
   <header>
     <p class="date" id="dateLabel"></p>
     <h1>Esteira 🏃</h1>
+    <button type="button" class="theme-btn" id="themeBtn" aria-label="Alternar tema claro e escuro" title="Tema claro/escuro">🌙</button>
     <button type="button" class="bell-btn" id="pushBtn" aria-label="Ativar notificações" title="Ativar notificações">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg>
       <span class="dot"></span>
@@ -1640,6 +1649,29 @@
         modal.hidden = true;
       });
     }
+  })();
+
+  // Tema claro/escuro manual (pedido de Carlos), salvo no aparelho
+  (function initTheme() {
+    var KEY = "esteira:theme:v1";
+    var btn = document.getElementById("themeBtn");
+    function isDark(t) {
+      return t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    }
+    function apply(t) {
+      if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      else document.documentElement.removeAttribute("data-theme");
+      if (btn) btn.textContent = isDark(t) ? "☀️" : "🌙";
+    }
+    var saved = null;
+    try { saved = window.localStorage.getItem(KEY); } catch (e) {}
+    apply(saved);
+    if (btn) btn.addEventListener("click", function () {
+      var cur = document.documentElement.getAttribute("data-theme");
+      var next = isDark(cur) ? "light" : "dark";
+      try { window.localStorage.setItem(KEY, next); } catch (e) {}
+      apply(next);
+    });
   })();
 
   syncSoundBtn();
