@@ -957,63 +957,31 @@ function atualizarTom(qual) {
 }
 function atualizarTomHomem() { atualizarTom('homem'); }
 function atualizarTomMulher() { atualizarTom('mulher'); }
-// A animação run original é de tiro: 192 passos/min com o pé em apoio
-// a ~4,7 m/s (homem) / 4,55 m/s (mulher). Só baixar o timeScale pra
-// caber em 9 km/h deixava a cadência lenta. Encurtamos a passada nas
-// pernas (coxa/joelho) e mantemos a cadência viva:
-//   homem:  apoio 2,930 m/s x 0,853 = 2,499 m/s, ~164 passos/min
-//   mulher: apoio 2,817 m/s x 0,888 = 2,501 m/s, ~170 passos/min
-// Na caminhada, passada um fio mais longa e cadência natural:
-//   homem:  apoio 1,606 m/s x 1,038 = 1,667 m/s, ~125 passos/min
-//   mulher: apoio 1,556 m/s x 1,071 = 1,667 m/s, ~129 passos/min
-// Assim o chão anda exatamente kmh/3,6 e o pé em apoio não desliza.
-const AJUSTE_PASSADA = {
-  walk: { coxa: 1.08, joelho: 0.98, braco: 1.00 },
-  run: { coxa: 0.55, joelho: 0.65, braco: 0.84 }
-};
+// Animação ORIGINAL intacta nos dois personagens. A rodada anterior
+// encurtava a passada mexendo nos quaternions de coxa/joelho
+// (0,55/0,65) e o Carlos viu o personagem mancando — revertido.
+// A animação run de origem é de tiro: ciclo de 0,625 s = 192
+// passos/min, pé em apoio a ~4,66 m/s (homem) / ~4,49 m/s (mulher),
+// passada longa de velocista. Casar o chão a 2,5 m/s (9 km/h) sem
+// deformar a passada exigiria timeScale ~0,54 = câmera lenta
+// (~104 passos/min), que foi a queixa original. Priorizamos
+// naturalidade: relógio levemente desacelerado pra cadência viva de
+// corrida leve e chão casado com a velocidade do pé em apoio, sem
+// deslize e sem mancar:
+//   homem run:  timeScale 0,86 -> ~165 passos/min, apoio/chão ~4,0 m/s
+//   mulher run: timeScale 0,88 -> ~169 passos/min, apoio/chão ~3,95 m/s
+//   homem walk: timeScale 1,14 -> ~137 passos/min, apoio/chão 1,667 m/s (6 km/h)
+//   mulher walk: timeScale 1,18 -> ~142 passos/min, apoio/chão 1,667 m/s (6 km/h)
+// O HUD continua marcando a fase do treino (6/9 km/h); o cenário
+// rola na velocidade que a passada original pede pra não deslizar.
 const CADENCIA = {
-  homem: { walk: 1.038, run: 0.853 },
-  mulher: { walk: 1.071, run: 0.888 }
+  homem: { walk: 1.14, run: 0.86 },
+  mulher: { walk: 1.18, run: 0.88 }
 };
-function slerpQuatManual(a, b, t, destino) {
-  let bx = b.x, by = b.y, bz = b.z, bw = b.w;
-  let dot = a.x * bx + a.y * by + a.z * bz + a.w * bw;
-  if (dot < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; dot = -dot; }
-  dot = Math.min(1, Math.max(-1, dot));
-  const theta = Math.acos(dot);
-  if (theta < 1e-6) return destino.copy(b);
-  const seno = Math.sin(theta);
-  const ca = Math.sin((1 - t) * theta) / seno;
-  const cb = Math.sin(t * theta) / seno;
-  return destino.set(
-    a.x * ca + bx * cb, a.y * ca + by * cb,
-    a.z * ca + bz * cb, a.w * ca + bw * cb).normalize();
-}
-function ajustarPassada(clips, ossosPersonagem) {
-  const atual = new THREE.Quaternion();
-  const resultado = new THREE.Quaternion();
-  for (const clip of clips) {
-    const ajuste = AJUSTE_PASSADA[clip.name];
-    if (!ajuste) continue;
-    for (const track of clip.tracks) {
-      const corte = track.name.lastIndexOf('.');
-      if (track.name.slice(corte + 1) !== 'quaternion') continue;
-      const nomeOsso = track.name.slice(0, corte);
-      let fator = 1;
-      if (/UpLeg$/.test(nomeOsso)) fator = ajuste.coxa;
-      else if (/Leg$/.test(nomeOsso)) fator = ajuste.joelho;
-      else if (/(Arm|ForeArm|Shoulder)$/.test(nomeOsso)) fator = ajuste.braco;
-      const osso = ossosPersonagem[nomeOsso];
-      if (fator === 1 || !osso) continue;
-      const repouso = osso.quaternion.clone();
-      for (let i = 0; i < track.values.length; i += 4) {
-        atual.fromArray(track.values, i);
-        slerpQuatManual(repouso, atual, fator, resultado);
-        resultado.toArray(track.values, i);
-      }
-    }
-  }
-}
+const VELOCIDADE_CHAO = {
+  homem: { walk: 6 / 3.6, run: 4.0 },
+  mulher: { walk: 6 / 3.6, run: 3.95 }
+};
 function carregarMulher() {
   if (personagens.mulher || carregandoMulher) return;
   carregandoMulher = true;
@@ -1037,7 +1005,6 @@ function carregarMulher() {
     scene.add(modeloMulher);
     const ossosMulher = {};
     modeloMulher.traverse((o) => { if (o.isBone) ossosMulher[o.name] = o; });
-    ajustarPassada(gltf.animations, ossosMulher);
     const mixerMulher = new THREE.AnimationMixer(modeloMulher);
     const acoesMulher = {};
     for (const clip of gltf.animations)
@@ -1076,7 +1043,6 @@ loader.load('assets/man-base-web.glb', (gltf) => {
   scene.add(modeloHomem);
   const ossosHomem = {};
   modeloHomem.traverse((o) => { if (o.isBone) ossosHomem[o.name] = o; });
-  ajustarPassada(gltf.animations, ossosHomem);
   const mixerHomem = new THREE.AnimationMixer(modeloHomem);
   const acoesHomem = {};
   for (const clip of gltf.animations)
@@ -1455,10 +1421,9 @@ function animar() {
         if (modo === 'walk') definirRitmo('run', 9); else definirRitmo('walk', 6);
       }
     }
-    // Chão exatamente na velocidade do HUD: 6 km/h = 1,667 m/s e
-    // 9 km/h = 2,500 m/s. A passada encurtada (AJUSTE_PASSADA) faz o
-    // pé em apoio acompanhar esse chão sem deslizar, com cadência viva.
-    const alvoVelocidade = kmh / 3.6;
+    // Chão casado com o pé em apoio da animação original (ver
+    // CADENCIA/VELOCIDADE_CHAO): sem deslize e sem deformar a passada.
+    const alvoVelocidade = VELOCIDADE_CHAO[personagemAtivo][modo];
     velocidadeAtual += (alvoVelocidade - velocidadeAtual) * Math.min(1, dt * 2.0);
     const velocidade = velocidadeAtual;
     atualizarTransito(dt, velocidade);
