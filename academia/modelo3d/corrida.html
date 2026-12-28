@@ -535,18 +535,36 @@ for (let i = 0; i < 8; i++) {
   scene.add(g); nuvens.push(g);
 }
 
-// pássaros ao longe: Vzinhos batendo asa, atravessando o céu
+// pássaros ao longe atravessando o céu (voam no +x). Corpo central
+// fixo e asas presas por pivô NA RAIZ, girando em torno do eixo
+// longitudinal (x, roll): a raiz nunca sai do corpo, sem gap no meio
+// em nenhum ângulo do bater. (Antes cada asa girava em torno do
+// próprio centro e as raízes se afastavam — "se abrindo no meio".)
 const passaros = [];
 for (let i = 0; i < 7; i++) {
   const g = new THREE.Group();
   const asaMat = new THREE.MeshBasicMaterial({ color: 0x2b3a4a, side: THREE.DoubleSide });
+  const corpo = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), asaMat);
+  corpo.scale.set(2.4, 0.62, 0.62); g.add(corpo);
+  const cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), asaMat);
+  cabeca.position.set(0.34, 0.03, 0); g.add(cabeca);
+  const cauda = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 4), asaMat);
+  cauda.rotation.z = Math.PI / 2; cauda.scale.z = 0.25;
+  cauda.position.set(-0.42, 0, 0); g.add(cauda);
+  const asas = [];
   for (const lado of [-1, 1]) {
-    const asa = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.22), asaMat);
-    asa.position.x = lado * 0.42; asa.rotation.z = lado * 0.5;
-    asa.userData.lado = lado; g.add(asa);
+    const pivo = new THREE.Group(); // pivô na raiz da asa, junto ao corpo
+    const geoAsa = new THREE.PlaneGeometry(0.30, 0.88);
+    geoAsa.rotateX(-Math.PI / 2);            // deita no plano XZ
+    geoAsa.translate(0, 0, lado * 0.44);     // raiz na origem do pivô
+    const asa = new THREE.Mesh(geoAsa, asaMat);
+    pivo.add(asa);
+    pivo.userData.lado = lado;
+    g.add(pivo); asas.push(pivo);
   }
   g.position.set(-34 + i * 7, 15 + (i % 3) * 2.2, 34 + i * 9);
   g.userData.fase = i * 1.37;
+  g.userData.asas = asas;
   scene.add(g); passaros.push(g);
 }
 // folhas/poeira leve flutuando perto da câmera
@@ -666,7 +684,11 @@ function pintarRoupa(malha) {
   const cores = new Float32Array(pos.count * 3);
   const mascaraCabeloArr = new Float32Array(pos.count);
   const mascaraPeleArr = new Float32Array(pos.count);
+  const mascaraPeleForteArr = new Float32Array(pos.count);
   const mascaraRoupaArr = new Float32Array(pos.count);
+  const mascaraCamisetaArr = new Float32Array(pos.count);
+  const mascaraShortsArr = new Float32Array(pos.count);
+  const aberturaBarraArr = new Float32Array(pos.count);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   // Transição CURTÍSSIMA (milímetros na escala do corpo): só o bastante
   // pra não serrilhar. O degradê largo anterior era o que borrava a roupa;
@@ -704,9 +726,9 @@ function pintarRoupa(malha) {
     // variação de tom ESPACIAL e suave (o ruído por índice de vértice
     // anterior criava granulado que lia como fibras/veias nos braços)
     const variacao = Math.sin(pos.getX(i) * 14 + pos.getY(i) * 9) *
-      Math.sin(pos.getZ(i) * 17 - pos.getY(i) * 6) * 0.012;
-    cor.offsetHSL(0, variacao * 0.3, variacao);
-    cor.lerp(CORES.peleSombra, clamp01((0.25 - frenteNorm) * 0.18));
+      Math.sin(pos.getZ(i) * 17 - pos.getY(i) * 6) * 0.0035;
+    cor.offsetHSL(0, variacao * 0.2, variacao);
+    cor.lerp(CORES.peleSombra, clamp01((0.25 - frenteNorm) * 0.07));
     const aplicar = (mascara, corPeca) => {
       const m = clamp01(mascara);
       if (m > 0) cor.lerp(corPeca, m);
@@ -735,8 +757,8 @@ function pintarRoupa(malha) {
     // coxa (|frenteNorm| pequeno): sem isso a faixa vazava pra trás e
     // virava mancha branca grande no bumbum/coxa traseira
     aplicar(mascaraCalca * faixaSuave(t, 0.375, 0.391, 0.0012), CORES.barraCalca);
-    aplicar(mascaraCalca * faixaSuave(lateral, 0.0945, 0.1005, 0.0012) *
-      faixaSuave(t, 0.385, 0.545, 0.002) *
+    aplicar(mascaraCalca * faixaSuave(lateral, 0.0968, 0.0996, 0.0007) *
+      faixaSuave(t, 0.385, 0.545, 0.0012) *
       (1 - suave(0.18, 0.38, Math.abs(frenteNorm))), CORES.faixaCamiseta);
     // cinto
     aplicar(suave(0.3, 0.5, tronco) * faixaSuave(t, 0.548, 0.572, 0.003), CORES.cinto);
@@ -756,9 +778,28 @@ function pintarRoupa(malha) {
       suave(0.22, 0.42, ombro + bracoSuperior * 0.6) * faixaSuave(t, 0.70, 0.875, 0.0035));
     const mascaraCamiseta = Math.max(mascaraTronco, mascaraManga);
     aplicar(mascaraCamiseta, CORES.camiseta);
-    // faixa branca no peito e na barra das mangas
-    aplicar(mascaraTronco * faixaSuave(t, 0.724, 0.746, 0.003), CORES.faixaCamiseta);
-    aplicar(mascaraManga * faixaSuave(t, 0.688, 0.706, 0.003), CORES.faixaCamiseta);
+    // Dobras de tecido pintadas: faixas verticais suaves nas costas/peito
+    // e diagonais nas laterais — sombreamento que vende "roupa solta"
+    // mesmo com a geometria achatada pela suavização forte.
+    const dobraVertical = Math.pow(0.5 + 0.5 * Math.sin(
+      lateralComSinal * 300 + Math.sin(t * 22) * 0.9), 3);
+    const dobraDiagonal = Math.pow(0.5 + 0.5 * Math.sin(
+      (lateralComSinal * 190 + t * 260) * Math.sign(lateralComSinal || 1)), 3);
+    aplicar(mascaraTronco * (dobraVertical * 0.20 +
+      dobraDiagonal * suave(0.05, 0.10, lateral) * 0.16), CORES.gola);
+    aplicar(mascaraManga * dobraDiagonal * 0.14, CORES.gola);
+    // dobras verticais do shorts (frente e costas da coxa)
+    const dobraShorts = Math.pow(0.5 + 0.5 * Math.sin(
+      lateralComSinal * 340 + Math.sin(t * 18) * 0.7), 3);
+    aplicar(mascaraCalca * dobraShorts * 0.22, CORES.bolso);
+    // faixa lateral do shorts reaplicada sobre as dobras: reta e limpa
+    aplicar(mascaraCalca * faixaSuave(lateral, 0.0968, 0.0996, 0.0007) *
+      faixaSuave(t, 0.385, 0.545, 0.0012) *
+      (1 - suave(0.18, 0.38, Math.abs(frenteNorm))), CORES.faixaCamiseta);
+    // faixa branca no peito e na barra das mangas — DEPOIS das dobras e
+    // com margem curtíssima, pra ficar reta e limpa
+    aplicar(mascaraTronco * faixaSuave(t, 0.726, 0.744, 0.0011), CORES.faixaCamiseta);
+    aplicar(mascaraManga * faixaSuave(t, 0.690, 0.704, 0.0011), CORES.faixaCamiseta);
 
     // meia curta branca
     aplicar(suave(0.35, 0.55, canela) * faixaSuave(t, 0.070, 0.104, 0.003), CORES.meia);
@@ -827,7 +868,18 @@ function pintarRoupa(malha) {
       CORES.peleSombra);
 
     mascaraPeleArr[i] = 1 - Math.max(mascaraCamiseta, mascaraCalca, mascaraTenis, mascaraCabelo);
+    // pele de membros/pescoço/mãos: suavização FORTE (apaga veias e a
+    // separação entre músculos); rosto fica com a suavização leve
+    mascaraPeleForteArr[i] = mascaraPeleArr[i] * Math.max(
+      suave(0.25, 0.5, braco), suave(0.25, 0.5, canela),
+      suave(0.25, 0.5, coxa) * (1 - suave(0.36, 0.40, t)),
+      faixaSuave(t, 0.815, 0.865, 0.01) * (1 - suave(0.05, 0.08, lateral)));
     mascaraRoupaArr[i] = Math.max(mascaraCamiseta, mascaraCalca);
+    mascaraCamisetaArr[i] = mascaraCamiseta;
+    mascaraShortsArr[i] = mascaraCalca;
+    // barra do shorts levemente aberta (caimento): deslocamento extra
+    // perto da barra, somado no volume do tecido
+    aberturaBarraArr[i] = mascaraCalca * faixaSuave(t, 0.375, 0.415, 0.012);
     cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
@@ -905,23 +957,30 @@ function pintarRoupa(malha) {
     normais.needsUpdate = true;
   };
 
-  // Suavização laplaciana soldada: pele (some o relevo de fibras/veias)
-  // e roupa um pouco mais forte (tecido não segue cada músculo das
-  // costas). O resultado de cada passada é soldado antes de aplicar,
-  // então duplicados nunca divergem.
-  for (let passada = 0; passada < 3; passada++) {
-    const { soma, conta } = acumularVizinhos(pos);
-    const novos = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const k = conta[i] === 0 ? 0 :
-        Math.max(0.10 * mascaraPeleArr[i], 0.17 * mascaraRoupaArr[i]);
-      novos[i * 3] = pos.getX(i) + (soma[i * 3] / (conta[i] || 1) - pos.getX(i)) * k;
-      novos[i * 3 + 1] = pos.getY(i) + (soma[i * 3 + 1] / (conta[i] || 1) - pos.getY(i)) * k;
-      novos[i * 3 + 2] = pos.getZ(i) + (soma[i * 3 + 2] / (conta[i] || 1) - pos.getZ(i)) * k;
+  // Suavização de Taubin soldada (lambda positivo + mu negativo):
+  // achata o relevo de alta frequência — veias/separação de músculos na
+  // pele, relevo muscular sob camiseta/shorts — sem encolher a silhueta
+  // como o laplaciano puro. Roupa e pele de membros bem mais fortes que
+  // o rosto. Cada subpassada é soldada antes de aplicar, então os
+  // duplicados das emendas nunca divergem (sem rachaduras).
+  const forcaSuavizacao = (i) => Math.max(
+    0.16 * mascaraPeleArr[i],
+    0.38 * mascaraPeleForteArr[i],
+    0.46 * mascaraRoupaArr[i]);
+  for (let iteracao = 0; iteracao < 7; iteracao++) {
+    for (const fator of [1, -1.06]) { // lambda, depois mu (anti-encolhimento)
+      const { soma, conta } = acumularVizinhos(pos);
+      const novos = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const k = conta[i] === 0 ? 0 : forcaSuavizacao(i) * fator;
+        novos[i * 3] = pos.getX(i) + (soma[i * 3] / (conta[i] || 1) - pos.getX(i)) * k;
+        novos[i * 3 + 1] = pos.getY(i) + (soma[i * 3 + 1] / (conta[i] || 1) - pos.getY(i)) * k;
+        novos[i * 3 + 2] = pos.getZ(i) + (soma[i * 3 + 2] / (conta[i] || 1) - pos.getZ(i)) * k;
+      }
+      soldar(novos);
+      for (let i = 0; i < pos.count; i++)
+        pos.setXYZ(i, novos[i * 3], novos[i * 3 + 1], novos[i * 3 + 2]);
     }
-    soldar(novos);
-    for (let i = 0; i < pos.count; i++)
-      pos.setXYZ(i, novos[i * 3], novos[i * 3 + 1], novos[i * 3 + 2]);
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
@@ -935,8 +994,12 @@ function pintarRoupa(malha) {
     const normais = geo.attributes.normal;
     const desloc = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
+      // roupa solta de corrida, não segunda pele: camiseta ~1 cm pra
+      // fora, shorts um pouco menos + barra aberta; máscaras fazem a
+      // transição suave em gola/mangas/barra
       const d = altura * Math.max(0.0042 * mascaraCabeloArr[i],
-        0.0034 * mascaraRoupaArr[i]);
+        0.0058 * mascaraCamisetaArr[i],
+        0.0050 * mascaraShortsArr[i] + 0.0032 * aberturaBarraArr[i]);
       desloc[i * 3] = normais.getX(i) * d;
       desloc[i * 3 + 1] = normais.getY(i) * d;
       desloc[i * 3 + 2] = normais.getZ(i) * d;
@@ -952,14 +1015,18 @@ function pintarRoupa(malha) {
   geo.computeVertexNormals();
   soldarNormais();
 
-  // Normais da pele misturadas com as dos vizinhos (sombreamento difuso,
-  // sem sulcos entre músculos), soldadas a cada passada.
+  // Normais misturadas com as dos vizinhos (sombreamento difuso, sem
+  // sulcos entre músculos nem relevo sob o tecido), soldadas a cada
+  // passada. Pele de membros e roupa bem mais fortes que o rosto.
   const normais = geo.attributes.normal;
-  for (let passada = 0; passada < 2; passada++) {
+  for (let passada = 0; passada < 3; passada++) {
     const { soma, conta } = acumularVizinhos(normais);
     const novos = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
-      const k = conta[i] === 0 ? 0 : 0.55 * mascaraPeleArr[i];
+      const k = conta[i] === 0 ? 0 : Math.max(
+        0.45 * mascaraPeleArr[i],
+        0.72 * mascaraPeleForteArr[i],
+        0.62 * mascaraRoupaArr[i]);
       novos[i * 3] = normais.getX(i) * (1 - k) + soma[i * 3] / (conta[i] || 1) * k;
       novos[i * 3 + 1] = normais.getY(i) * (1 - k) + soma[i * 3 + 1] / (conta[i] || 1) * k;
       novos[i * 3 + 2] = normais.getZ(i) * (1 - k) + soma[i * 3 + 2] / (conta[i] || 1) * k;
@@ -1079,7 +1146,10 @@ function animar() {
       passaro.position.z -= velocidade * dt * 0.35;
       if (passaro.position.x > 46) { passaro.position.x = -46; passaro.position.z = 30 + Math.random() * 60; }
       const batida = Math.sin(tempoTotal * 9 + passaro.userData.fase) * 0.75;
-      passaro.children.forEach((asa) => { asa.rotation.z = asa.userData.lado * (0.15 + batida); });
+      // roll em torno do eixo longitudinal (x): sinais opostos por lado
+      // fazem as duas pontas subirem/descerem juntas, raiz fixa no corpo
+      for (const pivo of passaro.userData.asas)
+        pivo.rotation.x = -pivo.userData.lado * (0.15 + batida);
     }
     // folhas flutuando com o vento do deslocamento
     const fp = folhaGeo.attributes.position;
