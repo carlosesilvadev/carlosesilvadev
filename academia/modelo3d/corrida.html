@@ -26,6 +26,12 @@
   button{appearance:none;border:1px solid rgba(110,168,255,.45);background:rgba(110,168,255,.14);color:var(--texto);
     border-radius:999px;padding:7px 8px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px;white-space:nowrap}
   button:active{transform:scale(.97)} button.ativo{background:var(--azul);border-color:var(--azul);color:#fff}
+  #vinheta{position:fixed;inset:0;pointer-events:none;z-index:3;
+    background:radial-gradient(ellipse at center,transparent 58%,rgba(8,18,36,.28) 100%)}
+  #velocidade{position:fixed;inset:-6%;pointer-events:none;z-index:3;opacity:0;transition:opacity .6s;
+    background:repeating-conic-gradient(from 0deg at 50% 46%,transparent 0deg 7deg,rgba(255,255,255,.16) 7.4deg 7.9deg,transparent 8.3deg 15deg);
+    -webkit-mask-image:radial-gradient(ellipse at center,transparent 52%,#000 88%);
+    mask-image:radial-gradient(ellipse at center,transparent 52%,#000 88%)}
   #carregando{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;
     font-weight:700;color:#1d4e89;background:linear-gradient(#bfe3ff,#e8f6ff);text-align:center;padding:24px;line-height:1.6}
 </style>
@@ -35,6 +41,8 @@
 </head>
 <body>
 <div id="cena"></div>
+<div id="vinheta"></div>
+<div id="velocidade"></div>
 <div id="borda"></div>
 <div class="hud"><span id="hudFase">Caminhada · 6 km/h</span><small id="hudExtra">arraste pra girar a câmera</small></div>
 <div id="carregando">Carregando personagem…</div>
@@ -72,11 +80,11 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // sombras duras de sol forte
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.14;
 document.getElementById('cena').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe6f7, 58, 138);
+scene.fog = new THREE.Fog(0xd7ecf9, 66, 152);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 260);
 function ajustarFov() { camera.fov = innerWidth < innerHeight ? 62 : 50; camera.updateProjectionMatrix(); }
 ajustarFov();
@@ -84,9 +92,14 @@ ajustarFov();
 // céu com gradiente
 const ceu = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { topo: { value: new THREE.Color(0x2f83e8) }, base: { value: new THREE.Color(0xdff2ff) } },
+  uniforms: { topo: { value: new THREE.Color(0x2474dd) }, base: { value: new THREE.Color(0xe6f4ff) },
+    solDir: { value: new THREE.Vector3(0.55, 0.48, 0.68).normalize() } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 topo; uniform vec3 base; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y * 1.6 + 0.25, 0.0, 1.0); gl_FragColor = vec4(mix(base, topo, h), 1.0); }'
+  fragmentShader: 'uniform vec3 topo; uniform vec3 base; uniform vec3 solDir; varying vec3 vP;' +
+    'void main(){ vec3 d = normalize(vP); float h = clamp(d.y * 1.55 + 0.22, 0.0, 1.0);' +
+    ' vec3 cor = mix(base, topo, pow(h, 0.82)); float s = max(dot(d, solDir), 0.0);' +
+    ' cor += vec3(1.0, 0.88, 0.62) * (pow(s, 350.0) * 1.6 + pow(s, 18.0) * 0.22);' +
+    ' gl_FragColor = vec4(cor, 1.0); }'
 }));
 scene.add(ceu);
 
@@ -94,11 +107,12 @@ scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x7d9a63, 1.15));
 const preenchimento = new THREE.DirectionalLight(0xbfe0ff, 0.32);
 preenchimento.position.set(-12, 9, 14); scene.add(preenchimento);
 const sol = new THREE.DirectionalLight(0xfff0cf, 3.15);
-sol.position.set(16, 24, -10); sol.castShadow = true;
+sol.position.set(21, 17.5, -13); // sol mais baixo: sombras longas sol.castShadow = true;
 sol.shadow.mapSize.set(2048, 2048);
 sol.shadow.camera.left = -19; sol.shadow.camera.right = 19;
 sol.shadow.camera.top = 20; sol.shadow.camera.bottom = -12;
 sol.shadow.camera.near = 2; sol.shadow.camera.far = 70;
+sol.shadow.radius = 1.2;
 sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.025;
 scene.add(sol);
 
@@ -132,7 +146,7 @@ function ruido(g, w, h, quantidade, cores, tamanho = 2) {
 }
 const texAsfalto = texturaCanvas(512, 512, (g, w, h) => {
   g.fillStyle = '#34383d'; g.fillRect(0, 0, w, h);
-  ruido(g, w, h, 9000, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.20)', 'rgba(150,160,170,.13)'], 2.4);
+  ruido(g, w, h, 17000, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.20)', 'rgba(150,160,170,.13)'], 2.4);
   // remendos e rachaduras discretos
   g.fillStyle = 'rgba(18,20,23,.24)';
   g.fillRect(42, 318, 150, 72); g.fillRect(350, 92, 96, 54);
@@ -141,6 +155,12 @@ const texAsfalto = texturaCanvas(512, 512, (g, w, h) => {
     g.beginPath(); g.moveTo(x, y);
     g.lineTo(x + 24, y + 38); g.lineTo(x + 12, y + 76); g.lineTo(x + 42, y + 118); g.stroke();
   }
+  // pedrinhas claras, desgaste nas trilhas dos pneus e remendo de piche
+  ruido(g, w, h, 2600, ['rgba(210,215,220,.28)', 'rgba(120,128,136,.30)'], 1.4);
+  g.fillStyle = 'rgba(255,255,255,.045)';
+  g.fillRect(96, 0, 74, h); g.fillRect(w - 170, 0, 74, h);
+  g.strokeStyle = 'rgba(10,11,13,.55)'; g.lineWidth = 9;
+  g.beginPath(); g.moveTo(30, 470); g.bezierCurveTo(180, 420, 320, 500, 500, 440); g.stroke();
   // linhas de bordo e faixa central amarela tracejada
   g.fillStyle = 'rgba(238,240,235,.88)';
   g.fillRect(18, 0, 7, h); g.fillRect(w - 25, 0, 7, h);
@@ -149,18 +169,24 @@ const texAsfalto = texturaCanvas(512, 512, (g, w, h) => {
   g.fillRect(w / 2 - 13, 330, 7, 150); g.fillRect(w / 2 + 6, 330, 7, 150);
 }, 1, 30);
 const rua = mesh(new THREE.PlaneGeometry(7.6, 180),
-  new THREE.MeshStandardMaterial({ map: texAsfalto, roughness: 0.96 }), 0, 0, 58);
+  new THREE.MeshStandardMaterial({ map: texAsfalto, roughness: 0.72, metalness: 0.06 }), 0, 0, 58);
 rua.rotation.x = -Math.PI / 2; rua.castShadow = false; scene.add(rua);
 
 const texConcreto = texturaCanvas(256, 256, (g, w, h) => {
   g.fillStyle = '#b8b4aa'; g.fillRect(0, 0, w, h);
   ruido(g, w, h, 4200, ['rgba(255,255,255,.13)', 'rgba(70,68,60,.16)', 'rgba(130,128,118,.18)'], 2);
+  for (let i = 0; i < 9; i++) { // manchas de umidade e sujeira
+    const x = Math.random() * w, y = Math.random() * h, r = 18 + Math.random() * 46;
+    const grad = g.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, 'rgba(88,86,76,.20)'); grad.addColorStop(1, 'rgba(88,86,76,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
   g.strokeStyle = 'rgba(72,70,64,.72)'; g.lineWidth = 4;
   g.strokeRect(1, 1, w - 2, h - 2);
   g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
 }, 1, 60);
 const texTijolo = texturaCanvas(256, 256, (g, w, h) => {
-  g.fillStyle = '#8d7a68'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#c9bda9'; g.fillRect(0, 0, w, h); // argamassa clara
   const cores = ['#9c4f38', '#a85a3e', '#8f4632', '#b06444'];
   for (let y = 0, linha = 0; y < h; y += 32, linha++) {
     for (let x = linha % 2 ? -32 : 0; x < w; x += 64) {
@@ -173,7 +199,49 @@ const texTijolo = texturaCanvas(256, 256, (g, w, h) => {
 const texGrama = texturaCanvas(256, 256, (g, w, h) => {
   g.fillStyle = '#5d9b45'; g.fillRect(0, 0, w, h);
   ruido(g, w, h, 7000, ['rgba(35,95,35,.30)', 'rgba(145,205,90,.24)', 'rgba(80,140,55,.28)'], 2.5);
+  g.lineWidth = 1.4; // lâminas de grama
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    g.strokeStyle = ['rgba(30,90,32,.5)', 'rgba(150,215,95,.45)', 'rgba(95,160,60,.5)'][i % 3];
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() * 4 - 2), y - 3 - Math.random() * 5); g.stroke();
+  }
 }, 12, 60);
+
+const texTelha = texturaCanvas(256, 256, (g, w, h) => {
+  g.fillStyle = '#7e4232'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 32) for (let x = -16; x < w; x += 32) {
+    const grad = g.createLinearGradient(x, y, x + 32, y);
+    grad.addColorStop(0, '#5f2f22'); grad.addColorStop(0.5, '#a35a40'); grad.addColorStop(1, '#63352a');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x + 16, y + 34, 17, Math.PI, 0); g.fill();
+  }
+  g.fillStyle = 'rgba(40,18,12,.35)';
+  for (let y = 30; y < h; y += 32) g.fillRect(0, y, w, 3);
+  ruido(g, w, h, 1500, ['rgba(255,210,180,.10)', 'rgba(30,14,10,.16)'], 2);
+}, 5, 5);
+const texCasca = texturaCanvas(128, 256, (g, w, h) => {
+  g.fillStyle = '#6a4a33'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * w;
+    g.strokeStyle = ['rgba(40,24,14,.55)', 'rgba(150,110,76,.5)', 'rgba(90,60,38,.6)'][i % 3];
+    g.lineWidth = 1 + Math.random() * 3;
+    g.beginPath(); g.moveTo(x, -6);
+    g.bezierCurveTo(x + 6, h * 0.33, x - 6, h * 0.66, x + 3, h + 6); g.stroke();
+  }
+}, 2, 2);
+function texturaTexto(texto, fundo, cor, w = 256, h = 64, fonte = 34) {
+  const t = texturaCanvas(w, h, (g) => {
+    g.fillStyle = fundo; g.fillRect(0, 0, w, h);
+    g.strokeStyle = cor; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = cor; g.font = '800 ' + fonte + 'px Arial';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(texto, w / 2, h / 2 + 2);
+  }, 1, 1);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+const texPlaca = texturaTexto('RUA DAS PALMEIRAS', '#14663c', '#ffffff', 512, 72, 40);
+const texNumero = texturaTexto('128', '#f4f1e8', '#26334d', 128, 80, 46);
 
 function planoLongo(material, largura, x, y) {
   const p = mesh(new THREE.PlaneGeometry(largura, 180), material, x, y, 58);
@@ -199,9 +267,17 @@ for (const [x, z, sx, sy] of [[-38, 118, 58, 17], [34, 126, 66, 21], [0, 145, 82
 const passantes = [];
 const BLOCO = 14, BLOCOS = 9, CICLO = BLOCO * BLOCOS;
 const MATS = {
-  tronco: mat(0x6f4b32), folha: mat(0x2f7d3c), folha2: mat(0x3f9a48), folha3: mat(0x276b35),
-  poste: mat(0x4a423a), metal: mat(0x39424e, 0.45), vidro: mat(0x24485f, 0.22),
-  branco: mat(0xf4f1e8), porta: mat(0x5a3826), telha: mat(0x8c4a38), telha2: mat(0x6d4a3d),
+  tronco: new THREE.MeshStandardMaterial({ map: texCasca, roughness: 1 }), folha: mat(0x2f7d3c), folha2: mat(0x3f9a48), folha3: mat(0x276b35),
+  poste: mat(0x4a423a), metal: mat(0x39424e, 0.45),
+  vidro: new THREE.MeshStandardMaterial({ color: 0x2c5a78, roughness: 0.08, metalness: 0.35 }),
+  vidroCortina: new THREE.MeshStandardMaterial({ color: 0xd9e4e8, roughness: 0.35, metalness: 0.1 }),
+  vidroQuente: new THREE.MeshStandardMaterial({ color: 0xf2cf96, roughness: 0.25, metalness: 0.1 }),
+  cromo: new THREE.MeshStandardMaterial({ color: 0xd7dee6, roughness: 0.18, metalness: 0.85 }),
+  branco: mat(0xf4f1e8), porta: mat(0x5a3826),
+  telha: new THREE.MeshStandardMaterial({ map: texTelha, roughness: 0.95 }),
+  telha2: new THREE.MeshStandardMaterial({ map: texTelha, color: 0xb9a08e, roughness: 0.95 }),
+  placa: new THREE.MeshStandardMaterial({ map: texPlaca, roughness: 0.6 }),
+  numero: new THREE.MeshStandardMaterial({ map: texNumero, roughness: 0.6 }),
   tijolo: new THREE.MeshStandardMaterial({ map: texTijolo, roughness: 1 }),
   concreto: new THREE.MeshStandardMaterial({ map: texConcreto, roughness: 1 }),
   cercaViva: mat(0x2e6b34), pneu: mat(0x17191c, 0.95), farol: mat(0xfff0b8, 0.3)
@@ -259,7 +335,9 @@ function geoTelhado(largura, altura, profundidade) {
   const idx = [0,2,1, 3,4,5, 0,3,5, 0,5,2, 1,2,5, 1,5,4, 0,1,4, 0,4,3];
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(12).fill(0), 2));
+  const uv = [];
+  for (let i = 0; i < 6; i++) uv.push(v[i * 3] / largura + 0.5, v[i * 3 + 2] / profundidade + 0.5);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
@@ -279,11 +357,26 @@ function casa(coleta, lado, z, i) {
   // porta, janelas com moldura e venezianas
   caixa(coleta, MATS.porta, 0.1, 2.05, 0.95, frente, 1.05, z - 1.7);
   caixa(coleta, MATS.branco, 0.07, 2.18, 1.1, frente + lado * 0.015, 1.08, z - 1.7);
-  for (const dz of [-3.35, 0.15, 2.55]) {
+  [-3.35, 0.15, 2.55].forEach((dz, j) => {
     caixa(coleta, MATS.branco, 0.08, 1.28, 1.42, frente, 1.72, z + dz);
-    caixa(coleta, MATS.vidro, 0.1, 1.08, 1.2, frente - lado * 0.015, 1.72, z + dz);
+    // variação: vidro refletindo céu, cortina clara ou luz quente de dentro
+    const vidro = [MATS.vidro, MATS.vidroCortina, MATS.vidroQuente][(i + j) % 3];
+    caixa(coleta, vidro, 0.1, 1.08, 1.2, frente - lado * 0.015, 1.72, z + dz);
     caixa(coleta, MATS.branco, 0.11, 1.08, 0.07, frente - lado * 0.025, 1.72, z + dz);
-  }
+    caixa(coleta, MATS.branco, 0.11, 0.07, 1.2, frente - lado * 0.025, 1.72, z + dz);
+    // floreira sob a janela
+    caixa(coleta, MATS.tijolo, 0.3, 0.22, 1.3, frente - lado * 0.12, 1.0, z + dz);
+    for (let f = 0; f < 4; f++)
+      esfera(coleta, mat([0xd94f6a, 0xf2b544, 0xe86a92, 0xf5f0e6][(i + f) % 4]),
+        0.09, frente - lado * 0.14, 1.16, z + dz - 0.45 + f * 0.3);
+  });
+  // número da casa ao lado da porta + luminária de varanda acesa
+  por(coleta, MATS.numero, new THREE.PlaneGeometry(0.42, 0.27),
+    frente - lado * 0.06, 1.95, z - 0.95, 0, lado > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+  esfera(coleta, MATS.farol, 0.09, frente - lado * 0.16, 2.32, z - 1.7);
+  // chaminé de tijolo
+  caixa(coleta, MATS.tijolo, 0.55, 1.5, 0.55, x + lado * 1.8, altura + 1.15, z - 2.4);
+  caixa(coleta, MATS.concreto, 0.72, 0.14, 0.72, x + lado * 1.8, altura + 1.95, z - 2.4);
   // muro baixo de tijolo com abertura pra entrada + cerca viva
   caixa(coleta, MATS.tijolo, 0.32, 0.78, 7.2, lado * 6.65, 0.39, z - 2.2);
   caixa(coleta, MATS.concreto, 0.42, 0.1, 7.3, lado * 6.65, 0.83, z - 2.2);
@@ -298,8 +391,14 @@ function carro(coleta, lado, z, i) {
   caixa(coleta, cor, 1.78, 0.52, 4.35, x, 0.55, z);
   caixa(coleta, MATS.vidro, 1.58, 0.52, 2.05, x, 1.03, z - 0.18);
   caixa(coleta, cor, 1.66, 0.1, 2.18, x, 1.32, z - 0.18);
-  for (const dx of [-0.82, 0.82]) for (const dz of [-1.45, 1.45])
-    cilindro(coleta, MATS.pneu, 0.34, 0.34, 0.24, x + dx, 0.34, z + dz, 0, Math.PI / 2, 16);
+  for (const dx of [-0.82, 0.82]) for (const dz of [-1.45, 1.45]) {
+    cilindro(coleta, MATS.pneu, 0.34, 0.34, 0.24, x + dx, 0.34, z + dz, 0, Math.PI / 2, 18);
+    cilindro(coleta, MATS.cromo, 0.17, 0.17, 0.26, x + dx, 0.34, z + dz, 0, Math.PI / 2, 14);
+  }
+  caixa(coleta, MATS.cromo, 1.84, 0.05, 4.38, x, 0.78, z); // friso lateral
+  caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x - 0.55, 0.66, z - 2.2);
+  caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x + 0.55, 0.66, z - 2.2);
+  caixa(coleta, MATS.branco, 0.52, 0.15, 0.04, x, 0.45, z - 2.24); // placa
   caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x - 0.55, 0.62, z + 2.2);
   caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x + 0.55, 0.62, z + 2.2);
   caixa(coleta, MATS.metal, 1.82, 0.16, 0.12, x, 0.34, z + 2.22);
@@ -343,6 +442,18 @@ for (let i = 0; i < BLOCOS; i++) {
   if (i % 3 === 2) carro(coleta, i % 2 ? -1 : 1, -3.4, i + 1);
   // lixeira e hidrante ocasionais, detalhe de rua
   if (i % 2 === 0) cilindro(coleta, mat(0x38604a), 0.3, 0.26, 0.78, 5.85, 0.39, 6.1);
+  if (i % 3 === 1) { // placa de rua original na esquina
+    cilindro(coleta, MATS.metal, 0.045, 0.045, 2.9, -5.7, 1.45, -6.6);
+    por(coleta, MATS.placa, new THREE.BoxGeometry(1.9, 0.3, 0.04), -5.7, 2.72, -6.6, 0, 0.5, 0);
+  }
+  if (i % 4 === 2) { // cone de trânsito + banco na calçada
+    por(coleta, mat(0xe8641e), new THREE.ConeGeometry(0.24, 0.62, 14), 4.6, 0.31, 4.2);
+    cilindro(coleta, MATS.branco, 0.17, 0.2, 0.14, 4.6, 0.34, 4.2);
+    caixa(coleta, MATS.tronco, 0.5, 0.08, 1.9, -5.6, 0.48, 3.4);
+    caixa(coleta, MATS.tronco, 0.08, 0.5, 1.9, -5.88, 0.78, 3.4);
+    caixa(coleta, MATS.metal, 0.42, 0.45, 0.08, -5.6, 0.22, 2.65);
+    caixa(coleta, MATS.metal, 0.42, 0.45, 0.08, -5.6, 0.22, 4.15);
+  }
   if (i % 4 === 1) {
     cilindro(coleta, mat(0xc23b2e), 0.14, 0.17, 0.58, -5.8, 0.29, 5.8);
     esfera(coleta, mat(0xc23b2e), 0.15, -5.8, 0.62, 5.8);
@@ -361,13 +472,54 @@ const nuvens = [];
 for (let i = 0; i < 8; i++) {
   const g = new THREE.Group();
   const nuvemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
-  for (let j = 0; j < 4; j++) {
-    const s = mesh(new THREE.SphereGeometry(1.6 - j * 0.25, 12, 10), nuvemMat, j * 1.5 - 2.2, Math.sin(j) * 0.3, 0);
-    s.scale.y = 0.55; s.castShadow = false; g.add(s);
+  for (let j = 0; j < 7; j++) {
+    const s = mesh(new THREE.SphereGeometry(1.15 + Math.sin(j * 2.1) * 0.55, 14, 11), nuvemMat,
+      j * 1.25 - 3.6, Math.sin(j * 1.7) * 0.42 + (j === 3 ? 0.55 : 0), Math.cos(j * 2.3) * 0.7);
+    s.scale.y = 0.58; s.castShadow = false; s.receiveShadow = false; g.add(s);
   }
   g.position.set(-30 + (i * 13 % 60), 19 + (i * 7 % 8), 18 + i * 12);
   scene.add(g); nuvens.push(g);
 }
+
+// pássaros ao longe: Vzinhos batendo asa, atravessando o céu
+const passaros = [];
+for (let i = 0; i < 7; i++) {
+  const g = new THREE.Group();
+  const asaMat = new THREE.MeshBasicMaterial({ color: 0x2b3a4a, side: THREE.DoubleSide });
+  for (const lado of [-1, 1]) {
+    const asa = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.22), asaMat);
+    asa.position.x = lado * 0.42; asa.rotation.z = lado * 0.5;
+    asa.userData.lado = lado; g.add(asa);
+  }
+  g.position.set(-34 + i * 7, 15 + (i % 3) * 2.2, 34 + i * 9);
+  g.userData.fase = i * 1.37;
+  scene.add(g); passaros.push(g);
+}
+// folhas/poeira leve flutuando perto da câmera
+const FOLHAS = 130;
+const folhaPos = new Float32Array(FOLHAS * 3);
+for (let i = 0; i < FOLHAS; i++) {
+  folhaPos[i * 3] = (Math.random() - 0.5) * 15;
+  folhaPos[i * 3 + 1] = Math.random() * 4.5 + 0.2;
+  folhaPos[i * 3 + 2] = Math.random() * 34 - 6;
+}
+const folhaGeo = new THREE.BufferGeometry();
+folhaGeo.setAttribute('position', new THREE.BufferAttribute(folhaPos, 3));
+const folhas = new THREE.Points(folhaGeo, new THREE.PointsMaterial({
+  color: 0xf3e2a8, size: 0.055, transparent: true, opacity: 0.75, depthWrite: false
+}));
+scene.add(folhas);
+// sombra de contato (AO falso) sob os pés: ancora o personagem no chão
+const texSombra = texturaCanvas(128, 128, (g, w, h) => {
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(10,14,20,.5)'); grad.addColorStop(1, 'rgba(10,14,20,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+}, 1, 1);
+texSombra.wrapS = texSombra.wrapT = THREE.ClampToEdgeWrapping;
+const sombraContato = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.5),
+  new THREE.MeshBasicMaterial({ map: texSombra, transparent: true, depthWrite: false }));
+sombraContato.rotation.x = -Math.PI / 2; sombraContato.position.y = 0.012;
+scene.add(sombraContato);
 
 // ---------- personagem vestido ----------
 let modelo = null, mixer = null, acoes = {};
@@ -431,9 +583,20 @@ function pintarRoupa(malha) {
     detalheTenis: new THREE.Color(0xff6a00),
     sola: new THREE.Color(0xffffff),
     meia: new THREE.Color(0xffffff),
-    cabelo: new THREE.Color(0x241812)
+    cabelo: new THREE.Color(0x241812),
+    cabeloClaro: new THREE.Color(0x4a3220),
+    olho: new THREE.Color(0x1c1410),
+    brancoOlho: new THREE.Color(0xf7f4ee),
+    sobrancelha: new THREE.Color(0x2a1c12),
+    boca: new THREE.Color(0x9c5a4a),
+    peleSombra: new THREE.Color(0xc98552),
+    gola: new THREE.Color(0x18549f),
+    costura: new THREE.Color(0xdfe9f5),
+    bolso: new THREE.Color(0x1d2a40),
+    cadarco: new THREE.Color(0xff6a00)
   };
   const cores = new Float32Array(pos.count * 3);
+  const mascaraCabeloArr = new Float32Array(pos.count);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   // Transição CURTÍSSIMA (milímetros na escala do corpo): só o bastante
   // pra não serrilhar. O degradê largo anterior era o que borrava a roupa;
@@ -447,7 +610,8 @@ function pintarRoupa(malha) {
 
   for (let i = 0; i < pos.count; i++) {
     const t = (pos.getY(i) - bb.min.y) / altura;          // 0 pés → 1 cabeça
-    const lateral = Math.abs(pos.getX(i) - centroX) / altura;
+    const lateralComSinal = (pos.getX(i) - centroX) / altura;
+    const lateral = Math.abs(lateralComSinal);
     const frenteNorm = (pos.getZ(i) - centroZ) / (profundidade / 2);
 
     let tronco = 0, coxa = 0, canela = 0, pe = 0, cabeca = 0, braco = 0, bracoSuperior = 0;
@@ -466,16 +630,26 @@ function pintarRoupa(malha) {
     }
 
     const cor = CORES.pele.clone();
+    // variação sutil de tom (ruído determinístico) + sombra suave nas
+    // laterais/trás: pele deixa de ser chapada
+    const ruidoPele = Math.sin(i * 12.9898) * 43758.5453;
+    const variacao = (ruidoPele - Math.floor(ruidoPele) - 0.5) * 0.055;
+    cor.offsetHSL(0, variacao * 0.35, variacao);
+    cor.lerp(CORES.peleSombra, clamp01((0.25 - frenteNorm) * 0.32));
     const aplicar = (mascara, corPeca) => {
       const m = clamp01(mascara);
       if (m > 0) cor.lerp(corPeca, m);
     };
 
-    // cabelo: topo + trás da cabeça, linha nítida
-    aplicar(suave(0.35, 0.55, cabeca) * Math.max(
+    // cabelo: topo + trás da cabeça, linha nítida, mechas por ruído
+    const mascaraCabelo = suave(0.35, 0.55, cabeca) * Math.max(
       suave(0.922, 0.930, t),
       suave(0.892, 0.900, t) * suave(0.05, -0.15, frenteNorm)
-    ), CORES.cabelo);
+    );
+    mascaraCabeloArr[i] = mascaraCabelo;
+    aplicar(mascaraCabelo, CORES.cabelo);
+    const mecha = Math.sin(pos.getX(i) * 260 + pos.getY(i) * 90) * 0.5 + 0.5;
+    aplicar(mascaraCabelo * mecha * 0.45, CORES.cabeloClaro);
 
     // calça jeans até o tornozelo, com barra dobrada mais clara
     const mascaraCalca = suave(0.3, 0.5, tronco + coxa + canela) *
@@ -510,9 +684,71 @@ function pintarRoupa(malha) {
     aplicar(mascaraTenis * faixaSuave(t, 0.026, 0.052, 0.003), CORES.detalheTenis);
     aplicar(mascaraTenis * (1 - suave(0.008, 0.016, t)), CORES.sola);
 
+    // ---- detalhes da roupa ----
+    const angulo = Math.atan2(pos.getZ(i) - centroZ, pos.getX(i) - centroX);
+    const tracejado = (Math.sin(angulo * 46) > 0.25 ? 1 : 0.25); // ponto de costura
+    // gola careca mais escura + costura da barra e das mangas
+    aplicar(mascaraTronco * faixaSuave(t, gola - 0.016, gola, 0.003), CORES.gola);
+    aplicar(mascaraCamiseta * faixaSuave(t, 0.562, 0.570, 0.0025) * tracejado, CORES.costura);
+    aplicar(mascaraManga * faixaSuave(t, 0.712, 0.720, 0.0025) * tracejado, CORES.costura);
+    // sombreamento sutil da camiseta nas laterais (dobra do tecido)
+    aplicar(mascaraCamiseta * suave(0.055, 0.105, lateral) * 0.35, CORES.gola);
+    // bolsos frontais da calça (arco) + costura lateral + braguilha
+    const bolso = mascaraCalca * suave(0.25, 0.6, frenteNorm) *
+      faixaSuave(t, 0.508, 0.548, 0.004) * faixaSuave(lateral, 0.028, 0.082, 0.006);
+    aplicar(bolso * 0.85, CORES.bolso);
+    aplicar(bolso * faixaSuave(t, 0.540, 0.548, 0.003) * tracejado, CORES.costura);
+    aplicar(mascaraCalca * faixaSuave(lateral, 0.078, 0.086, 0.003) *
+      faixaSuave(t, 0.12, 0.545, 0.004) * tracejado * 0.8, CORES.costura);
+    aplicar(mascaraCalca * suave(0.7, 0.95, frenteNorm) *
+      (1 - suave(0.004, 0.009, lateral)) * faixaSuave(t, 0.47, 0.548, 0.004), CORES.bolso);
+    // cadarços: três faixas sobre o peito do pé
+    for (const tc of [0.036, 0.046, 0.056])
+      aplicar(mascaraTenis * faixaSuave(t, tc, tc + 0.005, 0.002) *
+        suave(0.05, 0.45, frenteNorm) * (1 - suave(0.030, 0.042, lateral)), CORES.cadarco);
+
+    // ---- rosto pintado com precisão (frente da cabeça) ----
+    const rosto = suave(0.4, 0.6, cabeca) * suave(0.42, 0.72, frenteNorm);
+    if (rosto > 0.01) {
+      const gauss = (cx, cy, rx, ry) => {
+        const dx = (lateralComSinal - cx) / rx, dy = (t - cy) / ry;
+        return Math.exp(-(dx * dx + dy * dy));
+      };
+      for (const ladoOlho of [-1, 1]) {
+        // branco do olho + íris escura + sobrancelha
+        aplicar(rosto * gauss(ladoOlho * 0.0215, 0.9065, 0.0085, 0.0042), CORES.brancoOlho);
+        aplicar(rosto * gauss(ladoOlho * 0.0215, 0.9065, 0.0042, 0.0034), CORES.olho);
+        aplicar(rosto * gauss(ladoOlho * 0.0225, 0.9165, 0.0115, 0.0028), CORES.sobrancelha);
+      }
+      // nariz: sombra suave nas laterais + ponta levemente mais clara
+      aplicar(rosto * gauss(0, 0.889, 0.0075, 0.009) * 0.5, CORES.peleSombra);
+      aplicar(rosto * gauss(0, 0.886, 0.0038, 0.004) * 0.55, CORES.brancoOlho);
+      // boca
+      aplicar(rosto * gauss(0, 0.8715, 0.0115, 0.0028), CORES.boca);
+      aplicar(rosto * gauss(0, 0.8732, 0.0125, 0.0016) * 0.7, CORES.olho);
+    }
+    // orelhas: tom levemente mais escuro nas laterais da cabeça
+    aplicar(suave(0.4, 0.6, cabeca) * faixaSuave(lateral, 0.040, 0.058, 0.006) *
+      faixaSuave(t, 0.888, 0.914, 0.005) * (1 - suave(0.35, 0.6, Math.abs(frenteNorm))) * 0.6,
+      CORES.peleSombra);
+
     cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+  // volume do cabelo: empurra os vértices do cabelo pra fora ao longo da
+  // normal — casquete com espessura, sem peça separada pra furar
+  const normais = geo.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const m = mascaraCabeloArr[i];
+    if (m <= 0) continue;
+    const d = altura * 0.0042 * m;
+    pos.setXYZ(i,
+      pos.getX(i) + normais.getX(i) * d,
+      pos.getY(i) + normais.getY(i) * d,
+      pos.getZ(i) + normais.getZ(i) * d);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
 }
 // ---------- ritmo / HIIT demo ----------
 let modo = 'walk', kmh = 6, pausado = false, hiit = false, hiitTempo = 0;
@@ -525,11 +761,12 @@ function definirRitmo(novoModo, novoKmh) {
   const anterior = acoes[modo];
   modo = novoModo; kmh = novoKmh;
   if (mixer && acoes[modo]) {
-    acoes[modo].reset().fadeIn(0.35).play();
-    if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.35);
+    acoes[modo].reset().fadeIn(0.55).play();
+    if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.55);
   }
   const correndo = modo === 'run';
   borda.classList.toggle('correndo', correndo);
+  document.getElementById('velocidade').style.opacity = correndo ? 1 : 0;
   hudFase.textContent = (correndo ? 'Corrida' : 'Caminhada') + ' · ' + kmh + ' km/h';
   document.getElementById('btnAndar').classList.toggle('ativo', !hiit && !correndo);
   document.getElementById('btnCorrer').classList.toggle('ativo', !hiit && correndo);
@@ -584,7 +821,7 @@ addEventListener('resize', () => {
 
 // ---------- loop ----------
 const relogio = new THREE.Clock();
-let tempoTotal = 0;
+let tempoTotal = 0, inclinacao = 0, escalaTempo = 1, fovAtual = 62;
 function animar() {
   requestAnimationFrame(animar);
   const dt = Math.min(relogio.getDelta(), 0.05);
@@ -610,19 +847,56 @@ function animar() {
     }
     for (const nuvem of nuvens) {
       nuvem.position.z -= velocidade * dt * 0.25;
+      nuvem.position.x += dt * 0.35; // deriva lateral lenta
       if (nuvem.position.z < -25) nuvem.position.z += 120;
+      if (nuvem.position.x > 42) nuvem.position.x = -42;
     }
+    // pássaros atravessando e batendo asa
+    for (const passaro of passaros) {
+      passaro.position.x += dt * 2.6;
+      passaro.position.z -= velocidade * dt * 0.35;
+      if (passaro.position.x > 46) { passaro.position.x = -46; passaro.position.z = 30 + Math.random() * 60; }
+      const batida = Math.sin(tempoTotal * 9 + passaro.userData.fase) * 0.75;
+      passaro.children.forEach((asa) => { asa.rotation.z = asa.userData.lado * (0.15 + batida); });
+    }
+    // folhas flutuando com o vento do deslocamento
+    const fp = folhaGeo.attributes.position;
+    for (let i = 0; i < FOLHAS; i++) {
+      let y = fp.getY(i) - dt * (0.22 + (i % 5) * 0.05);
+      let z = fp.getZ(i) - velocidade * dt * 0.92;
+      if (y < 0.05) y = 4.4;
+      if (z < -7) z += 36;
+      fp.setY(i, y); fp.setZ(i, z);
+      fp.setX(i, fp.getX(i) + Math.sin(tempoTotal * 1.7 + i) * dt * 0.35);
+    }
+    fp.needsUpdate = true;
     if (mixer) {
-      mixer.timeScale = modo === 'run' ? 1.12 : 1.0;
+      // timeScale e inclinação do corpo suaves na troca de ritmo
+      escalaTempo += ((modo === 'run' ? 1.12 : 1.0) - escalaTempo) * Math.min(1, dt * 2.2);
+      mixer.timeScale = escalaTempo;
       mixer.update(dt);
     }
+    inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
+    if (modelo) modelo.rotation.x = inclinacao;
+    // sombra de contato pulsa com a passada
+    const passo = Math.sin(tempoTotal * (modo === 'run' ? 12.8 : 8.4));
+    sombraContato.scale.setScalar(1 + passo * 0.07);
+    sombraContato.material.opacity = 0.9 - Math.abs(passo) * 0.18;
   }
   azimute += (alvoAzimute - azimute) * Math.min(1, dt * 5);
-  const balanco = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 6.4 : 4.2)) * 0.035;
+  const correndoAgora = modo === 'run' && !pausado;
+  // FOV abre na corrida: sensação de velocidade estilo jogo
+  const fovBase = innerWidth < innerHeight ? 62 : 50;
+  fovAtual += ((fovBase + (correndoAgora ? 7 : 0)) - fovAtual) * Math.min(1, dt * 1.8);
+  if (Math.abs(camera.fov - fovAtual) > 0.01) { camera.fov = fovAtual; camera.updateProjectionMatrix(); }
+  const balanco = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 6.4 : 4.2)) *
+    (modo === 'run' ? 0.055 : 0.03);
+  const balancoLateral = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 3.2 : 2.1)) * 0.05;
+  const distEfetiva = distancia + (correndoAgora ? 0.45 : 0);
   camera.position.set(
-    alvo.x + distancia * Math.sin(polar) * Math.sin(azimute),
-    alvo.y + distancia * Math.cos(polar) + balanco,
-    alvo.z + distancia * Math.sin(polar) * Math.cos(azimute)
+    alvo.x + distEfetiva * Math.sin(polar) * Math.sin(azimute) + balancoLateral,
+    alvo.y + distEfetiva * Math.cos(polar) + balanco,
+    alvo.z + distEfetiva * Math.sin(polar) * Math.cos(azimute)
   );
   camera.lookAt(alvo.x, alvo.y + balanco * 0.6, alvo.z);
   renderer.render(scene, camera);
