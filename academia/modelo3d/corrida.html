@@ -176,9 +176,11 @@ const texAsfalto = texturaCanvas(512, 512, (g, w, h) => {
   g.fillRect(96, 0, 74, h); g.fillRect(w - 170, 0, 74, h);
   g.strokeStyle = 'rgba(10,11,13,.55)'; g.lineWidth = 9;
   g.beginPath(); g.moveTo(30, 470); g.bezierCurveTo(180, 420, 320, 500, 500, 440); g.stroke();
-  // linhas de bordo e faixa central amarela tracejada
+  // linhas de bordo junto ao meio-fio, limite branco das faixas de
+  // estacionamento (x = +-2,0 m -> px 121/391) e faixa central amarela
   g.fillStyle = 'rgba(238,240,235,.88)';
-  g.fillRect(18, 0, 7, h); g.fillRect(w - 25, 0, 7, h);
+  g.fillRect(8, 0, 6, h); g.fillRect(w - 14, 0, 6, h);
+  g.fillRect(118, 0, 6, h); g.fillRect(388, 0, 6, h);
   g.fillStyle = '#e8b93e';
   g.fillRect(w / 2 - 13, 22, 7, 178); g.fillRect(w / 2 + 6, 22, 7, 178);
   g.fillRect(w / 2 - 13, 330, 7, 150); g.fillRect(w / 2 + 6, 330, 7, 150);
@@ -427,40 +429,49 @@ function casa(coleta, lado, z, i) {
   caixa(coleta, MATS.metal, 0.34, 0.3, 0.55, lado * 6.35, 0.92, z + 3.45);
   caixa(coleta, MATS.tronco, 0.09, 0.8, 0.09, lado * 6.35, 0.4, z + 3.45);
 }
+// Faixas da rua (largura 7,6 m, meio-fio interno em |x| = 3,78):
+// estacionamento |x| 2,0..3,8 (carro centro +-2,88, corpo 1,74 ->
+// 2,01..3,75, encostado no meio-fio); rolamento -2,0..0 e 0..2,0.
+// Personagem corre em x = -1,0 (faixa dele, sentido +z); o carro em
+// movimento vem na contramão em x = +1,0 (corpo 0,13..1,87), sem
+// sobrepor estacionado (folga 0,14) nem o personagem (folga 0,82).
+const X_ESTACIONADO = 2.88, X_PERSONAGEM = -1.0, X_CONTRAMAO = 1.0;
 function carro(coleta, lado, z, i) {
-  const x = lado * 2.72, cor = mat(CORES_CARRO[i % CORES_CARRO.length], 0.38);
-  caixa(coleta, cor, 1.78, 0.52, 4.35, x, 0.55, z);
-  caixa(coleta, MATS.vidro, 1.58, 0.52, 2.05, x, 1.03, z - 0.18);
-  caixa(coleta, cor, 1.66, 0.1, 2.18, x, 1.32, z - 0.18);
-  for (const dx of [-0.82, 0.82]) for (const dz of [-1.45, 1.45]) {
+  // frente no sentido da via daquele lado: lado -1 anda pra +z, +1 pra -z
+  const x = lado * X_ESTACIONADO, dir = -lado;
+  const cor = mat(CORES_CARRO[i % CORES_CARRO.length], 0.38);
+  caixa(coleta, cor, 1.74, 0.52, 4.35, x, 0.55, z);
+  caixa(coleta, MATS.vidro, 1.54, 0.52, 2.05, x, 1.03, z - dir * 0.18);
+  caixa(coleta, cor, 1.62, 0.1, 2.18, x, 1.32, z - dir * 0.18);
+  for (const dx of [-0.8, 0.8]) for (const dz of [-1.45, 1.45]) {
     cilindro(coleta, MATS.pneu, 0.34, 0.34, 0.24, x + dx, 0.34, z + dz, 0, Math.PI / 2, 18);
     cilindro(coleta, MATS.cromo, 0.17, 0.17, 0.26, x + dx, 0.34, z + dz, 0, Math.PI / 2, 14);
   }
-  caixa(coleta, MATS.cromo, 1.84, 0.05, 4.38, x, 0.78, z); // friso lateral
-  caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x - 0.55, 0.66, z - 2.2);
-  caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x + 0.55, 0.66, z - 2.2);
-  caixa(coleta, MATS.branco, 0.52, 0.15, 0.04, x, 0.45, z - 2.24); // placa
-  caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x - 0.55, 0.62, z + 2.2);
-  caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x + 0.55, 0.62, z + 2.2);
-  caixa(coleta, MATS.metal, 1.82, 0.16, 0.12, x, 0.34, z + 2.22);
-  caixa(coleta, MATS.metal, 1.82, 0.16, 0.12, x, 0.34, z - 2.22);
+  caixa(coleta, MATS.cromo, 1.78, 0.05, 4.38, x, 0.78, z); // friso lateral
+  caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x - 0.55, 0.66, z - dir * 2.2); // lanternas
+  caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x + 0.55, 0.66, z - dir * 2.2);
+  caixa(coleta, MATS.branco, 0.52, 0.15, 0.04, x, 0.45, z - dir * 2.24); // placa
+  caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x - 0.55, 0.62, z + dir * 2.2); // faróis
+  caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x + 0.55, 0.62, z + dir * 2.2);
+  caixa(coleta, MATS.metal, 1.78, 0.16, 0.12, x, 0.34, z + dir * 2.22);
+  caixa(coleta, MATS.metal, 1.78, 0.16, 0.12, x, 0.34, z - dir * 2.22);
   // sombra de contato sob o carro, retrovisores, maçanetas e linhas de porta
   por(coleta, new THREE.MeshBasicMaterial({ color: 0x0a0d10, transparent: true, opacity: 0.34 }),
-    new THREE.PlaneGeometry(2.15, 4.75), x, 0.012, z, -Math.PI / 2, 0, 0);
-  for (const dx of [-0.95, 0.95]) {
-    caixa(coleta, cor, 0.16, 0.11, 0.24, x + dx, 1.08, z + 0.78);
-    caixa(coleta, MATS.metal, 0.03, 0.045, 0.3, x + dx * 0.945, 0.86, z - 0.15);
-    caixa(coleta, MATS.metal, 0.03, 0.045, 0.3, x + dx * 0.945, 0.86, z + 0.72);
-    caixa(coleta, mat(0x14171a), 0.02, 0.5, 0.035, x + dx * 0.945, 0.62, z + 0.32);
+    new THREE.PlaneGeometry(1.95, 4.75), x, 0.012, z, -Math.PI / 2, 0, 0);
+  for (const dx of [-0.86, 0.86]) {
+    caixa(coleta, cor, 0.12, 0.11, 0.24, x + dx, 1.08, z + dir * 0.78);
+    caixa(coleta, MATS.metal, 0.03, 0.045, 0.3, x + dx * 0.99, 0.86, z - dir * 0.15);
+    caixa(coleta, MATS.metal, 0.03, 0.045, 0.3, x + dx * 0.99, 0.86, z + dir * 0.72);
+    caixa(coleta, mat(0x14171a), 0.02, 0.5, 0.035, x + dx * 0.99, 0.62, z + dir * 0.32);
     // arco da caixa de roda
     por(coleta, mat(0x14171a), new THREE.TorusGeometry(0.4, 0.045, 6, 14, Math.PI),
-      x + dx * 0.94, 0.36, z - 1.45, 0, Math.PI / 2, 0);
+      x + dx * 0.93, 0.36, z - 1.45, 0, Math.PI / 2, 0);
     por(coleta, mat(0x14171a), new THREE.TorusGeometry(0.4, 0.045, 6, 14, Math.PI),
-      x + dx * 0.94, 0.36, z + 1.45, 0, Math.PI / 2, 0);
+      x + dx * 0.93, 0.36, z + 1.45, 0, Math.PI / 2, 0);
   }
   // grade frontal e escapamento
-  caixa(coleta, mat(0x1c2126, 0.5), 0.9, 0.18, 0.05, x, 0.52, z + 2.2);
-  cilindro(coleta, MATS.cromo, 0.045, 0.045, 0.22, x + 0.62, 0.22, z - 2.28, Math.PI / 2, 0, 10);
+  caixa(coleta, mat(0x1c2126, 0.5), 0.9, 0.18, 0.05, x, 0.52, z + dir * 2.2);
+  cilindro(coleta, MATS.cromo, 0.045, 0.045, 0.22, x + 0.62, 0.22, z - dir * 2.28, Math.PI / 2, 0, 10);
 }
 function posteComFios(coleta, grupo, z) {
   const x = -6.15;
@@ -499,8 +510,8 @@ for (let i = 0; i < BLOCOS; i++) {
   if (i % 3 === 0) carro(coleta, i % 2 ? 1 : -1, 2.4, i);
   if (i % 3 === 2) carro(coleta, i % 2 ? -1 : 1, -3.4, i + 1);
   // bueiro redondo + remendo de asfalto no leito da rua
-  cilindro(coleta, mat(0x23272c, 0.6), 0.42, 0.42, 0.025, (i % 2 ? 1.9 : -2.1), 0.013, -4.5, 0, 0, 20);
-  cilindro(coleta, mat(0x394048, 0.6), 0.34, 0.34, 0.03, (i % 2 ? 1.9 : -2.1), 0.016, -4.5, 0, 0, 20);
+  cilindro(coleta, mat(0x23272c, 0.6), 0.42, 0.42, 0.025, (i % 2 ? 2.45 : -2.45), 0.013, -4.5, 0, 0, 20);
+  cilindro(coleta, mat(0x394048, 0.6), 0.34, 0.34, 0.03, (i % 2 ? 2.45 : -2.45), 0.016, -4.5, 0, 0, 20);
   caixa(coleta, mat(0x2b2f34), 1.7, 0.018, 2.6, (i % 2 ? -1.6 : 1.7), 0.009, 4.6, 0.04);
   // meio-fio pintado de amarelo num trecho e branco em outro
   caixa(coleta, mat(0xe8b93e), 0.3, 0.21, 3.4, -3.92, 0.105, 2.8);
@@ -541,10 +552,10 @@ for (let i = 0; i < BLOCOS; i++) {
 const carroPassante = new THREE.Group();
 {
   const pintura = mat(0x315f9e, 0.32);
-  const corpo = mesh(new THREE.BoxGeometry(1.78, 0.62, 4.3), pintura, 0, 0.62, 0);
-  const cabine = mesh(new THREE.BoxGeometry(1.62, 0.58, 2.15), MATS.vidro, 0, 1.18, -0.12);
+  const corpo = mesh(new THREE.BoxGeometry(1.74, 0.62, 4.3), pintura, 0, 0.62, 0);
+  const cabine = mesh(new THREE.BoxGeometry(1.58, 0.58, 2.15), MATS.vidro, 0, 1.18, 0.12); // cabine atrás do meio: frente é -z
   carroPassante.add(corpo, cabine);
-  for (const dx of [-0.82, 0.82]) for (const dz of [-1.42, 1.42]) {
+  for (const dx of [-0.8, 0.8]) for (const dz of [-1.42, 1.42]) {
     const roda = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 18), MATS.pneu, dx, 0.34, dz);
     roda.rotation.z = Math.PI / 2; carroPassante.add(roda);
     const calota = mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 14), MATS.cromo, dx, 0.34, dz);
@@ -555,7 +566,7 @@ const carroPassante = new THREE.Group();
     carroPassante.add(mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), farolMat, dx, 0.72, -2.16));
     carroPassante.add(mesh(new THREE.BoxGeometry(0.42, 0.14, 0.06), mat(0xb83a32, 0.35), dx, 0.74, 2.16));
   }
-  carroPassante.position.set(-1.95, 0, 95);
+  carroPassante.position.set(X_CONTRAMAO, 0, 95); // faixa contrária, longe dos estacionados
   scene.add(carroPassante);
 }
 
@@ -764,7 +775,7 @@ function carregarMulher() {
     btn.disabled = false;
     const modeloMulher = gltf.scene;
     // na animação dela os pés ficam ~2-4 cm acima do chão; desce um fio
-    modeloMulher.position.y = -0.025;
+    modeloMulher.position.set(X_PERSONAGEM, -0.025, 0); // faixa livre dele, longe da contramão
     modeloMulher.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'mulher');
@@ -801,7 +812,7 @@ const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 loader.load('assets/man-base-web.glb', (gltf) => {
   const modeloHomem = gltf.scene;
-  modeloHomem.position.x = 0; // centro da rua, câmera atrás estilo GTA
+  modeloHomem.position.x = X_PERSONAGEM; // faixa livre dele, câmera atrás estilo GTA
   modeloHomem.traverse((o) => {
     if (o.isMesh || o.isSkinnedMesh) {
       prepararMaterialPele(o.material, 'homem');
@@ -1129,7 +1140,7 @@ document.addEventListener('visibilitychange', sincronizarAudio);
 
 // ---------- câmera orbitável simples, com balanço leve ----------
 let azimute = Math.PI - 0.06, polar = 1.18, distancia = 6.3, alvoAzimute = Math.PI - 0.06;
-const alvo = new THREE.Vector3(0, 1.02, 1.25); // personagem centro-baixo, rua aberta à frente
+const alvo = new THREE.Vector3(X_PERSONAGEM, 1.02, 1.25); // personagem na faixa dele, rua aberta à frente
 document.querySelectorAll('[data-vista]').forEach((b) => {
   b.onclick = () => {
     alvoAzimute = { atras: Math.PI - 0.06, lado: Math.PI / 2, frente: 0 }[b.dataset.vista];
