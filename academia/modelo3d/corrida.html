@@ -66,6 +66,7 @@
     <button data-vista="atras" type="button">Atrás</button>
     <button data-vista="lado" type="button">Lado</button>
     <button data-vista="frente" type="button">Frente</button>
+    <button id="btnSom" type="button" aria-pressed="false">🔇 Som</button>
   </div>
 </div>
 <script type="module">
@@ -1177,6 +1178,7 @@ const borda = document.getElementById('borda');
 function definirRitmo(novoModo, novoKmh) {
   const anterior = acoes[modo];
   modo = novoModo; kmh = novoKmh;
+  reiniciarPassosSom();
   if (mixer && acoes[modo]) {
     acoes[modo].reset().fadeIn(0.55).play();
     if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.55);
@@ -1196,7 +1198,279 @@ document.getElementById('btnHiit').onclick = () => {
 };
 document.getElementById('btnPausa').onclick = (e) => {
   pausado = !pausado; e.target.textContent = pausado ? 'Retomar' : 'Pausar';
+  sincronizarAudio();
 };
+
+// ---------- som ambiente 100% procedural (WebAudio, sem arquivos) ----------
+// Começa desligado: navegador só libera áudio após gesto do usuário.
+// Pássaros, brisa, passos sincronizados com os pés da animação,
+// respiração leve na corrida e carro passando ao longe de vez em quando.
+let ctxAudio = null, masterAudio = null, bufferRuido = null, ganhoVento = null;
+let somLigado = false, timersSom = [];
+let peAnteriorY = { LeftFoot: null, RightFoot: null };
+let peArmadoSom = { LeftFoot: true, RightFoot: true };
+let ultimoPeSom = '', ultimoPassoSom = -10, tempoRespiracao = 0, inspirando = true;
+
+function criarBufferRuido() {
+  const dur = 2, taxa = ctxAudio.sampleRate;
+  const buffer = ctxAudio.createBuffer(1, taxa * dur, taxa);
+  const dados = buffer.getChannelData(0);
+  let ultimo = 0;
+  for (let i = 0; i < dados.length; i++) {
+    const branco = Math.random() * 2 - 1;
+    // leve coloração rosa/marrom: vento e asfalto sem chiado áspero
+    ultimo = (ultimo + 0.035 * branco) / 1.035;
+    dados[i] = (ultimo * 3.2 + branco * 0.28) * 0.72;
+  }
+  return buffer;
+}
+function fonteRuido() {
+  const fonte = ctxAudio.createBufferSource();
+  fonte.buffer = bufferRuido;
+  fonte.loop = true;
+  return fonte;
+}
+function panAudio(valor) {
+  if (ctxAudio.createStereoPanner) {
+    const pan = ctxAudio.createStereoPanner();
+    pan.pan.value = valor;
+    return pan;
+  }
+  return ctxAudio.createGain();
+}
+function agendarSom(fn, minMs, maxMs) {
+  const id = setTimeout(() => {
+    fn();
+    if (somLigado) agendarSom(fn, minMs, maxMs);
+  }, minMs + Math.random() * (maxMs - minMs));
+  timersSom.push(id);
+}
+function somAtivo() {
+  return somLigado && ctxAudio && ctxAudio.state === 'running' && !pausado && !document.hidden;
+}
+function cantarPassaro() {
+  if (!somAtivo()) return;
+  const agora = ctxAudio.currentTime + 0.03;
+  const pan = panAudio(-0.75 + Math.random() * 1.5);
+  pan.connect(masterAudio);
+  const notas = 2 + Math.floor(Math.random() * 4);
+  const base = 2350 + Math.random() * 1500;
+  let t = agora;
+  for (let i = 0; i < notas; i++) {
+    const osc = ctxAudio.createOscillator();
+    const ganho = ctxAudio.createGain();
+    const f0 = base * (0.92 + Math.random() * 0.22);
+    const dur = 0.07 + Math.random() * 0.11;
+    osc.type = Math.random() < 0.75 ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.12 + Math.random() * 0.28), t + dur * 0.45);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (0.86 + Math.random() * 0.16), t + dur);
+    ganho.gain.setValueAtTime(0.0001, t);
+    ganho.gain.exponentialRampToValueAtTime(0.018 + Math.random() * 0.02, t + 0.018);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(ganho).connect(pan);
+    osc.start(t); osc.stop(t + dur + 0.03);
+    t += dur + 0.045 + Math.random() * 0.09;
+  }
+}
+function passarCarro() {
+  if (!somAtivo()) return;
+  const agora = ctxAudio.currentTime + 0.05;
+  const dur = 3.6 + Math.random() * 1.2;
+  const direcao = Math.random() < 0.5 ? 1 : -1;
+  const pan = panAudio(-0.85 * direcao);
+  pan.pan.linearRampToValueAtTime(0.85 * direcao, agora + dur);
+  pan.connect(masterAudio);
+
+  const ruido = fonteRuido();
+  const filtro = ctxAudio.createBiquadFilter();
+  const ganho = ctxAudio.createGain();
+  filtro.type = 'bandpass'; filtro.Q.value = 0.75;
+  filtro.frequency.setValueAtTime(280, agora);
+  filtro.frequency.exponentialRampToValueAtTime(820, agora + dur * 0.48);
+  filtro.frequency.exponentialRampToValueAtTime(240, agora + dur);
+  ganho.gain.setValueAtTime(0.0001, agora);
+  ganho.gain.exponentialRampToValueAtTime(0.045, agora + dur * 0.46);
+  ganho.gain.exponentialRampToValueAtTime(0.0001, agora + dur);
+  ruido.connect(filtro).connect(ganho).connect(pan);
+  ruido.start(agora); ruido.stop(agora + dur + 0.05);
+
+  const motor = ctxAudio.createOscillator();
+  const ganhoMotor = ctxAudio.createGain();
+  motor.type = 'sawtooth';
+  motor.frequency.setValueAtTime(52, agora);
+  motor.frequency.linearRampToValueAtTime(76, agora + dur * 0.48);
+  motor.frequency.linearRampToValueAtTime(48, agora + dur);
+  ganhoMotor.gain.setValueAtTime(0.0001, agora);
+  ganhoMotor.gain.exponentialRampToValueAtTime(0.006, agora + dur * 0.46);
+  ganhoMotor.gain.exponentialRampToValueAtTime(0.0001, agora + dur);
+  motor.connect(ganhoMotor).connect(pan);
+  motor.start(agora); motor.stop(agora + dur + 0.05);
+}
+function tocarPasso(pe) {
+  if (!somAtivo()) return;
+  const agora = ctxAudio.currentTime;
+  const correndo = modo === 'run';
+  const pan = panAudio(pe === 'LeftFoot' ? -0.18 : 0.18);
+  pan.connect(masterAudio);
+
+  // batida grave curta do tênis no asfalto
+  const batida = ctxAudio.createOscillator();
+  const ganhoBatida = ctxAudio.createGain();
+  batida.type = 'sine';
+  batida.frequency.setValueAtTime(correndo ? 104 : 92, agora);
+  batida.frequency.exponentialRampToValueAtTime(52, agora + 0.1);
+  ganhoBatida.gain.setValueAtTime(correndo ? 0.16 : 0.11, agora);
+  ganhoBatida.gain.exponentialRampToValueAtTime(0.0001, agora + 0.12);
+  batida.connect(ganhoBatida).connect(pan);
+  batida.start(agora); batida.stop(agora + 0.14);
+
+  // atrito curto da sola
+  const ruido = fonteRuido();
+  const filtro = ctxAudio.createBiquadFilter();
+  const ganhoRuido = ctxAudio.createGain();
+  filtro.type = 'bandpass';
+  filtro.frequency.value = 950 + Math.random() * 650;
+  filtro.Q.value = 0.9;
+  ganhoRuido.gain.setValueAtTime(correndo ? 0.075 : 0.05, agora);
+  ganhoRuido.gain.exponentialRampToValueAtTime(0.0001, agora + 0.075);
+  ruido.connect(filtro).connect(ganhoRuido).connect(pan);
+  ruido.start(agora, Math.random() * 1.5); ruido.stop(agora + 0.09);
+}
+function respirar() {
+  if (!somAtivo() || modo !== 'run') return;
+  const agora = ctxAudio.currentTime;
+  const dur = inspirando ? 0.52 : 0.68;
+  const ruido = fonteRuido();
+  const filtro = ctxAudio.createBiquadFilter();
+  const ganho = ctxAudio.createGain();
+  filtro.type = 'bandpass';
+  filtro.frequency.setValueAtTime(inspirando ? 620 : 430, agora);
+  filtro.frequency.linearRampToValueAtTime(inspirando ? 880 : 340, agora + dur);
+  filtro.Q.value = 0.65;
+  ganho.gain.setValueAtTime(0.0001, agora);
+  ganho.gain.exponentialRampToValueAtTime(inspirando ? 0.014 : 0.011, agora + dur * 0.42);
+  ganho.gain.exponentialRampToValueAtTime(0.0001, agora + dur);
+  ruido.connect(filtro).connect(ganho).connect(masterAudio);
+  ruido.start(agora, Math.random() * 1.4); ruido.stop(agora + dur + 0.03);
+  inspirando = !inspirando;
+}
+function reiniciarPassosSom() {
+  peAnteriorY = { LeftFoot: null, RightFoot: null };
+  peArmadoSom = { LeftFoot: true, RightFoot: true };
+  ultimoPeSom = '';
+}
+function detectarPassosSom(dt) {
+  if (!somAtivo() || !modelo || dt <= 0) return;
+  const pos = new THREE.Vector3();
+  for (const pe of ['LeftFoot', 'RightFoot']) {
+    const osso = ossos[pe];
+    if (!osso) continue;
+    osso.getWorldPosition(pos);
+    const y = pos.y;
+    if (peAnteriorY[pe] !== null) {
+      const vel = (y - peAnteriorY[pe]) / dt;
+      // contato = pé descendo e cruzando perto do chão; só rearma
+      // depois que o pé sobe de novo (histerese, sem passo duplicado)
+      if (y > 0.23) peArmadoSom[pe] = true;
+      const limiar = modo === 'run' ? 0.18 : 0.17;
+      const tocou = peArmadoSom[pe] && vel < -0.22 && y < limiar;
+      const intervaloMin = modo === 'run' ? 0.2 : 0.3;
+      if (tocou && pe !== ultimoPeSom && tempoTotal - ultimoPassoSom > intervaloMin) {
+        tocarPasso(pe);
+        ultimoPeSom = pe;
+        ultimoPassoSom = tempoTotal;
+        peArmadoSom[pe] = false;
+      }
+    }
+    peAnteriorY[pe] = y;
+  }
+}
+function atualizarSom(dt) {
+  if (!somAtivo()) return;
+  if (ganhoVento) {
+    const alvoVento = modo === 'run' ? 0.052 : 0.034;
+    ganhoVento.gain.setTargetAtTime(alvoVento, ctxAudio.currentTime, 0.7);
+  }
+  detectarPassosSom(dt);
+  if (modo === 'run') {
+    tempoRespiracao -= dt;
+    if (tempoRespiracao <= 0) {
+      respirar();
+      tempoRespiracao = inspirando ? 0.58 : 0.74;
+    }
+  } else {
+    tempoRespiracao = 0.25;
+    inspirando = true;
+  }
+}
+function iniciarAudio() {
+  if (ctxAudio) return;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  ctxAudio = new AudioCtx();
+  const compressor = ctxAudio.createDynamicsCompressor();
+  compressor.threshold.value = -18;
+  compressor.knee.value = 18;
+  compressor.ratio.value = 5;
+  compressor.attack.value = 0.004;
+  compressor.release.value = 0.18;
+  compressor.connect(ctxAudio.destination);
+  masterAudio = ctxAudio.createGain();
+  masterAudio.gain.value = 0.9;
+  masterAudio.connect(compressor);
+  bufferRuido = criarBufferRuido();
+
+  // brisa contínua: ruído filtrado respirando com LFO lento
+  const vento = fonteRuido();
+  const filtroVento = ctxAudio.createBiquadFilter();
+  ganhoVento = ctxAudio.createGain();
+  filtroVento.type = 'lowpass';
+  filtroVento.frequency.value = 420;
+  filtroVento.Q.value = 0.45;
+  ganhoVento.gain.value = 0.034;
+  vento.connect(filtroVento).connect(ganhoVento).connect(masterAudio);
+  vento.start();
+
+  const lfoGanho = ctxAudio.createOscillator();
+  const escalaLfoGanho = ctxAudio.createGain();
+  lfoGanho.frequency.value = 0.073;
+  escalaLfoGanho.gain.value = 0.011;
+  lfoGanho.connect(escalaLfoGanho).connect(ganhoVento.gain);
+  lfoGanho.start();
+
+  const lfoFiltro = ctxAudio.createOscillator();
+  const escalaLfoFiltro = ctxAudio.createGain();
+  lfoFiltro.frequency.value = 0.051;
+  escalaLfoFiltro.gain.value = 130;
+  lfoFiltro.connect(escalaLfoFiltro).connect(filtroVento.frequency);
+  lfoFiltro.start();
+}
+function sincronizarAudio() {
+  if (!ctxAudio) return;
+  if (somLigado && !pausado && !document.hidden) ctxAudio.resume();
+  else ctxAudio.suspend();
+}
+document.getElementById('btnSom').onclick = async (e) => {
+  somLigado = !somLigado;
+  e.currentTarget.textContent = somLigado ? '🔊 Som' : '🔇 Som';
+  e.currentTarget.classList.toggle('ativo', somLigado);
+  e.currentTarget.setAttribute('aria-pressed', String(somLigado));
+  if (somLigado) {
+    iniciarAudio(); // criado dentro do toque: exigência do Safari/iPhone
+    if (!ctxAudio) { somLigado = false; return; }
+    reiniciarPassosSom();
+    await ctxAudio.resume();
+    sincronizarAudio();
+    agendarSom(cantarPassaro, 2800, 7500);
+    agendarSom(passarCarro, 16000, 34000);
+  } else {
+    timersSom.forEach(clearTimeout);
+    timersSom = [];
+    sincronizarAudio();
+  }
+};
+document.addEventListener('visibilitychange', sincronizarAudio);
 
 // ---------- câmera orbitável simples, com balanço leve ----------
 let azimute = Math.PI - 0.06, polar = 1.18, distancia = 6.3, alvoAzimute = Math.PI - 0.06;
@@ -1325,6 +1599,7 @@ function animar() {
       if (ossos.LeftArm) ossos.LeftArm.rotation.z -= 0.045;
       if (ossos.RightArm) ossos.RightArm.rotation.z += 0.045;
     }
+    atualizarSom(dt);
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
     if (modelo) modelo.rotation.x = inclinacao;
     // (sem sombra de contato falsa; a "vara" era overflow de Int16)
