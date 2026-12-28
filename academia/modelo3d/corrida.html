@@ -839,6 +839,7 @@ function pintarRoupa(malha) {
   const mascaraRoupaArr = new Float32Array(pos.count);
   const mascaraCamisetaArr = new Float32Array(pos.count);
   const mascaraShortsArr = new Float32Array(pos.count);
+  const mascaraCostasArr = new Float32Array(pos.count);
   const pesoMaoEsqArr = new Float32Array(pos.count);
   const pesoMaoDirArr = new Float32Array(pos.count);
   const aberturaBarraArr = new Float32Array(pos.count);
@@ -1067,6 +1068,11 @@ function pintarRoupa(malha) {
     mascaraRoupaArr[i] = Math.max(mascaraCamiseta, mascaraCalca);
     mascaraCamisetaArr[i] = mascaraCamiseta;
     mascaraShortsArr[i] = mascaraCalca;
+    // costas do tecido da camiseta (vale pro homem e pra mulher):
+    // região que recebe suavização forte e uniforme, com transição
+    // suave pras laterais — sem caroço central nem sulco da coluna
+    mascaraCostasArr[i] = mascaraTronco * suave(-0.05, -0.45, frenteNorm) *
+      faixaSuave(t, 0.585, 0.845, 0.035) * (1 - suave(0.075, 0.120, lateral));
     // barra do shorts levemente aberta (caimento): deslocamento extra
     // perto da barra, somado no volume do tecido
     aberturaBarraArr[i] = mascaraCalca * faixaSuave(t, 0.375, 0.435, 0.016);
@@ -1158,15 +1164,16 @@ function pintarRoupa(malha) {
       dz += busto * 0.045 * escalaM;
       dz -= suave(0.2, 0.45, tronco) * suave(0.3, 0.7, frenteNorm) *
         gaussT(0.678, 0.022) * 0.010 * escalaM; // abaixo do busto
-      // costas lisas sob a camiseta, SEM sulco central: achata o
-      // relevo das omoplatas de forma UNIFORME (o empurrão extra só
-      // nas omoplatas da versão anterior cavava o meio e abria o
-      // sulco fundo do print) e preenche levemente a linha da
-      // coluna pra trás. Busto é só na frente.
+      // costas lisas sob a camiseta, SEM caroço nem sulco: nada de
+      // preenchimento na linha da coluna (o empurrão central da
+      // versão anterior criava uma crista/caroço sob o tecido no
+      // print do Carlos). Só achata o EXCESSO de profundidade das
+      // omoplatas além de um plano, e o tecido das costas já vem
+      // achatado por faixa de altura na base (homem e mulher).
+      // Busto é só na frente.
       const costas = suave(0.2, 0.45, tronco) *
         suave(-0.10, -0.45, frenteNorm) * gaussT(0.760, 0.090);
-      dz += costas * Math.max(0, -zRel - 0.045 * escalaM) * 0.45;
-      dz -= costas * Math.exp(-Math.pow(lateral / 0.032, 2)) * 0.010 * escalaM;
+      dz += costas * Math.max(0, -zRel - 0.080 * escalaM) * 0.70;
       // glúteos com curva discreta atrás (projeção menor: o shorts
       // solto não pode marcar)
       const gluteo = suave(0.2, 0.45, tronco + coxa) *
@@ -1309,13 +1316,14 @@ function pintarRoupa(malha) {
   const forcaSuavizacao = (i) => Math.max(
     0.16 * mascaraPeleArr[i],
     0.44 * mascaraPeleForteArr[i],
-    0.50 * mascaraRoupaArr[i]);
-  for (let iteracao = 0; iteracao < 9; iteracao++) {
+    0.50 * mascaraRoupaArr[i],
+    0.66 * mascaraCostasArr[i]); // costas do tecido: forte e uniforme
+  const passadaTaubin = (forcaDe) => {
     for (const fator of [1, -1.06]) { // lambda, depois mu (anti-encolhimento)
       const { soma, conta } = acumularVizinhos(pos);
       const novos = new Float32Array(pos.count * 3);
       for (let i = 0; i < pos.count; i++) {
-        const k = conta[i] === 0 ? 0 : forcaSuavizacao(i) * fator;
+        const k = conta[i] === 0 ? 0 : forcaDe(i) * fator;
         novos[i * 3] = pos.getX(i) + (soma[i * 3] / (conta[i] || 1) - pos.getX(i)) * k;
         novos[i * 3 + 1] = pos.getY(i) + (soma[i * 3 + 1] / (conta[i] || 1) - pos.getY(i)) * k;
         novos[i * 3 + 2] = pos.getZ(i) + (soma[i * 3 + 2] / (conta[i] || 1) - pos.getZ(i)) * k;
@@ -1324,6 +1332,55 @@ function pintarRoupa(malha) {
       for (let i = 0; i < pos.count; i++)
         pos.setXYZ(i, novos[i * 3], novos[i * 3 + 1], novos[i * 3 + 2]);
     }
+  };
+  for (let iteracao = 0; iteracao < 9; iteracao++) passadaTaubin(forcaSuavizacao);
+  // passadas extras só nas costas do tecido (homem e mulher)
+  for (let iteracao = 0; iteracao < 4; iteracao++)
+    passadaTaubin((i) => 0.55 * mascaraCostasArr[i]);
+
+  // Tecido das costas contínuo, sem caroço central nem sulco da
+  // coluna: em cada faixa de altura, a profundidade (z) das costas
+  // mistura 45% em direção a um alvo único da faixa (percentil 35 dos
+  // vértices das costas, suavizado entre faixas). A máscara faz a
+  // transição suave pras laterais e pras bordas da camiseta.
+  // Deslocamento soldado por grupo: emenda não abre.
+  {
+    const faixas = 33, tIni = 0.55, larguraFaixa = 0.01; // t 0,55–0,88
+    const amostras = Array.from({ length: faixas }, () => []);
+    const faixaDe = (i) => Math.min(faixas - 1, Math.max(0,
+      Math.floor((((pos.getY(i) - bb.min.y) / altura) - tIni) / larguraFaixa)));
+    for (let i = 0; i < pos.count; i++)
+      if (mascaraCostasArr[i] > 0.5) amostras[faixaDe(i)].push(pos.getZ(i));
+    const alvos = amostras.map((lista) => {
+      if (lista.length <= 20) return NaN;
+      lista.sort((a, b) => a - b);
+      return lista[Math.floor(0.35 * (lista.length - 1))];
+    });
+    // preenche faixas vazias interpolando as vizinhas
+    for (let f = 0; f < faixas; f++) {
+      if (!Number.isNaN(alvos[f])) continue;
+      let antes = f - 1; while (antes >= 0 && Number.isNaN(alvos[antes])) antes--;
+      let depois = f + 1; while (depois < faixas && Number.isNaN(alvos[depois])) depois++;
+      alvos[f] = antes < 0 ? alvos[depois]
+        : depois >= faixas ? alvos[antes]
+        : alvos[antes] + (alvos[depois] - alvos[antes]) * (f - antes) / (depois - antes);
+    }
+    for (let passada = 0; passada < 3; passada++) {
+      const copia = alvos.slice();
+      for (let f = 0; f < faixas; f++)
+        alvos[f] = 0.25 * copia[Math.max(0, f - 1)] + 0.5 * copia[f] +
+          0.25 * copia[Math.min(faixas - 1, f + 1)];
+    }
+    const desloc = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      if (mascaraCostasArr[i] <= 0) continue;
+      desloc[i * 3 + 2] = (alvos[faixaDe(i)] - pos.getZ(i)) *
+        0.45 * mascaraCostasArr[i];
+    }
+    soldar(desloc);
+    for (let i = 0; i < pos.count; i++)
+      if (desloc[i * 3 + 2] !== 0)
+        pos.setZ(i, pos.getZ(i) + desloc[i * 3 + 2]);
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
@@ -1469,7 +1526,8 @@ function pintarRoupa(malha) {
       const k = conta[i] === 0 ? 0 : Math.max(
         0.45 * mascaraPeleArr[i],
         0.72 * mascaraPeleForteArr[i],
-        0.62 * mascaraRoupaArr[i]);
+        0.62 * mascaraRoupaArr[i],
+        0.85 * mascaraCostasArr[i]); // costas: sombreamento bem liso
       novos[i * 3] = normais.getX(i) * (1 - k) + soma[i * 3] / (conta[i] || 1) * k;
       novos[i * 3 + 1] = normais.getY(i) * (1 - k) + soma[i * 3 + 1] / (conta[i] || 1) * k;
       novos[i * 3 + 2] = normais.getZ(i) * (1 - k) + soma[i * 3 + 2] / (conta[i] || 1) * k;
