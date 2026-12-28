@@ -2680,9 +2680,18 @@
       });
       chain = chain.then(function () {
         return syncOne("settings", cloudSettings, function (iso) {
-          return sbRest("/rest/v1/settings?on_conflict=user_id", {
-            method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
-            body: { user_id: uid, dados: localSettingsData(), atualizado_em: iso }
+          // preserva chaves de outros apps (ex.: _meudia com peso/medidas do Meu Dia)
+          return sbRest("/rest/v1/settings?select=dados&user_id=eq." + uid).then(function (rows) {
+            var dados = rows && rows[0] && rows[0].dados && typeof rows[0].dados === "object"
+              ? rows[0].dados : {};
+            var merged = {};
+            Object.keys(dados).forEach(function (k) { merged[k] = dados[k]; });
+            var local = localSettingsData();
+            Object.keys(local).forEach(function (k) { merged[k] = local[k]; });
+            return sbRest("/rest/v1/settings?on_conflict=user_id", {
+              method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+              body: { user_id: uid, dados: merged, atualizado_em: iso }
+            });
           });
         }, function (row) { applyRemoteSettings(row.dados); });
       });
