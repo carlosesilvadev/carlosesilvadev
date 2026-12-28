@@ -668,7 +668,8 @@ function aplicarPersonalizacao() {
   const d = personalizacaoDados;
   if (!d) return; // modelo ainda carregando: pintarRoupa já usa o estado
   const { pos, cores, corBase, fatorPele, fatorSombra, deltaMulher,
-    mascaraCabeloLongo, mascaraMangaCurta, mascaraSobrancelhaMulher,
+    mascaraCabeloLongo, mascaraMangaCurta, mascaraBarraMangaMulher,
+    mascaraSobrancelhaMulher,
     mascaraLabiosMulher, soldarNormais } = d;
   // forma: soma/subtrai o delta soldado (ombros, cintura, quadril, busto,
   // cabelo longo) — inclusive nas poses guardadas das mãos
@@ -713,6 +714,8 @@ function aplicarPersonalizacao() {
         (sombraNova.b - sombraBase.b) * fatorSombra[i]);
     if (querMulher) {
       if (mascaraMangaCurta[i] > 0) tmp.lerp(peleNova, Math.min(1, mascaraMangaCurta[i]));
+      if (mascaraBarraMangaMulher[i] > 0)
+        tmp.lerp(new THREE.Color(0xf5f7fa), Math.min(1, mascaraBarraMangaMulher[i]));
       if (mascaraCabeloLongo[i] > 0) tmp.lerp(cabelo, Math.min(1, mascaraCabeloLongo[i]));
       if (mascaraSobrancelhaMulher[i] > 0)
         tmp.lerp(sobrancelha, Math.min(1, mascaraSobrancelhaMulher[i]) * 0.85);
@@ -850,6 +853,8 @@ function pintarRoupa(malha) {
   const deltaMulherArr = new Float32Array(pos.count * 3);
   const mascaraCabeloLongoArr = new Float32Array(pos.count);
   const mascaraMangaCurtaArr = new Float32Array(pos.count);
+  const mascaraBarraMangaMulherArr = new Float32Array(pos.count);
+  const mascaraAxilaArr = new Float32Array(pos.count);
   // rosto da mulher: sobrancelha/cílios mais marcados e lábios um
   // pouco mais rosados, pintados por cima só quando ela está ativa
   const mascaraSobrancelhaMulherArr = new Float32Array(pos.count);
@@ -1073,6 +1078,13 @@ function pintarRoupa(malha) {
     // suave pras laterais — sem caroço central nem sulco da coluna
     mascaraCostasArr[i] = mascaraTronco * suave(-0.05, -0.45, frenteNorm) *
       faixaSuave(t, 0.585, 0.845, 0.035) * (1 - suave(0.075, 0.120, lateral));
+    // axila: lateral do tronco (latíssimo/peitoral) que forma a
+    // membrana ligando o braço ao corpo. Marcada pra recolher e subir
+    // (vão natural entre braço e tronco, dobra da axila alta, junto
+    // ao ombro) — sem isso o "suvaco ia até o cotovelo" no print.
+    mascaraAxilaArr[i] = faixaSuave(t, 0.605, 0.815, 0.035) *
+      suave(0.052, 0.082, lateral) * (1 - suave(0.115, 0.142, lateral)) *
+      suave(0.15, 0.40, tronco + ombro) * (1 - suave(0.55, 0.80, braco));
     // barra do shorts levemente aberta (caimento): deslocamento extra
     // perto da barra, somado no volume do tecido
     aberturaBarraArr[i] = mascaraCalca * faixaSuave(t, 0.375, 0.435, 0.016);
@@ -1141,8 +1153,13 @@ function pintarRoupa(malha) {
       if (mascaraBraco > 0) {
         const eixoBraco = (0.112 +
           Math.pow(clamp01((0.80 - t) / 0.32), 1.35) * 0.132) * altura;
-        dx += (xRel - sinal * eixoBraco) * -0.32 * mascaraBraco;
-        dz += (zRel - 0.018 * escalaM) * -0.26 * mascaraBraco;
+        // lado INTERNO do braço (membrana da axila) não é puxado pra
+        // fora: afinar puxando a parte interna em direção ao eixo
+        // esticava a membrana tronco-braço até o cotovelo no print.
+        // O afino vale do centro do braço pra fora.
+        const fatorExterno = suave(-0.040, -0.005, lateral - eixoBraco / altura);
+        dx += (xRel - sinal * eixoBraco) * -0.32 * mascaraBraco * fatorExterno;
+        dz += (zRel - 0.018 * escalaM) * -0.26 * mascaraBraco * fatorExterno;
         dy += mascaraBraco * clamp01((0.75 - t) / 0.30) * 0.008 * escalaM;
       }
       // pernas com volume atlético: coxa ganha um pouco em torno do
@@ -1223,8 +1240,13 @@ function pintarRoupa(malha) {
       // meio das costas, estreito no centro
       mascaraCabeloLongoArr[i] = atras * faixaSuave(t, 0.695, 0.910, 0.025) *
         (1 - suave(0.034, 0.062, lateral)) * suave(0.15, 0.4, cabeca + tronco);
-      // manga mais curta na mulher: parte de baixo da manga vira pele
-      mascaraMangaCurtaArr[i] = mascaraManga * (1 - suave(0.735, 0.765, t));
+      // manga mais curta na mulher com CORTE SECO (a transição larga
+      // anterior desbotava o azul pra pele no meio do braço no print):
+      // abaixo de t≈0,751 é pele, acima é manga, borda de ~1 cm
+      mascaraMangaCurtaArr[i] = mascaraManga * (1 - suave(0.748, 0.754, t));
+      // barra branca nítida logo acima do corte, como a do homem
+      mascaraBarraMangaMulherArr[i] = mascaraManga *
+        faixaSuave(t, 0.754, 0.768, 0.0012);
     }
     cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
@@ -1360,6 +1382,33 @@ function pintarRoupa(malha) {
   // passadas extras só nas costas do tecido (homem e mulher)
   for (let iteracao = 0; iteracao < 4; iteracao++)
     passadaTaubin((i) => 0.55 * mascaraCostasArr[i]);
+  // passadas extras só na pele de membros: apagar de vez veias/fibras
+  // que ainda marcavam nos braços dela no print
+  for (let iteracao = 0; iteracao < 6; iteracao++)
+    passadaTaubin((i) => 0.55 * mascaraPeleForteArr[i]);
+
+  // Axila no lugar: recolhe a lateral do tronco pra dentro e sobe a
+  // dobra em direção ao ombro, abrindo o vão natural entre braço e
+  // corpo (homem e mulher). Deslocamento soldado por grupo.
+  {
+    const desloc = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const m = mascaraAxilaArr[i];
+      if (m <= 0) continue;
+      const t = (pos.getY(i) - bb.min.y) / altura;
+      const xRel = pos.getX(i) - centroX;
+      const zRel = pos.getZ(i) - centroZ;
+      desloc[i * 3] = -Math.sign(xRel || 1) * 0.011 * altura * m;
+      desloc[i * 3 + 1] = Math.max(0, 0.80 - t) * 0.10 * altura * m;
+      desloc[i * 3 + 2] = -zRel * 0.18 * m;
+    }
+    soldar(desloc);
+    for (let i = 0; i < pos.count; i++)
+      pos.setXYZ(i,
+        pos.getX(i) + desloc[i * 3],
+        pos.getY(i) + desloc[i * 3 + 1],
+        pos.getZ(i) + desloc[i * 3 + 2]);
+  }
 
   // Tecido das costas contínuo, sem caroço central nem sulco da
   // coluna: em cada faixa de altura, a profundidade (z) das costas
@@ -1542,13 +1591,13 @@ function pintarRoupa(malha) {
   // sulcos entre músculos nem relevo sob o tecido), soldadas a cada
   // passada. Pele de membros e roupa bem mais fortes que o rosto.
   const normais = geo.attributes.normal;
-  for (let passada = 0; passada < 3; passada++) {
+  for (let passada = 0; passada < 6; passada++) {
     const { soma, conta } = acumularVizinhos(normais);
     const novos = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const k = conta[i] === 0 ? 0 : Math.max(
         0.45 * mascaraPeleArr[i],
-        0.82 * mascaraPeleForteArr[i],
+        0.90 * mascaraPeleForteArr[i],
         0.62 * mascaraRoupaArr[i],
         0.85 * mascaraCostasArr[i]); // costas: sombreamento bem liso
       novos[i * 3] = normais.getX(i) * (1 - k) + soma[i * 3] / (conta[i] || 1) * k;
@@ -1574,6 +1623,7 @@ function pintarRoupa(malha) {
     deltaMulher: deltaMulherArr,
     mascaraCabeloLongo: mascaraCabeloLongoArr,
     mascaraMangaCurta: mascaraMangaCurtaArr,
+    mascaraBarraMangaMulher: mascaraBarraMangaMulherArr,
     mascaraSobrancelhaMulher: mascaraSobrancelhaMulherArr,
     mascaraLabiosMulher: mascaraLabiosMulherArr,
     soldarNormais,
