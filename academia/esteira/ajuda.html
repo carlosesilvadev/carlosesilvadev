@@ -7,39 +7,55 @@
 <meta name="theme-color" content="#0a1626">
 <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("esteira:theme:v1")==="light"?"light":"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <style>
-:root{--bg:#0a1626;--surface:#12233a;--text:#edf3ff;--dim:#a9bcd6;--accent:#6ea8ff;--border:#263d5c}
-:root[data-theme="light"]{--bg:#f4f6ff;--surface:#fff;--text:#141c28;--dim:#4e5d73;--accent:#2b5ce6;--border:#d4deef}
+:root{--bg:#0a1626;--surface:#12233a;--surface-alt:#1a2f4a;--text:#edf3ff;--dim:#a9bcd6;--accent:#6ea8ff;--on-accent:#071426;--brand:#4a7dff;--border:#263d5c;
+--glass:rgba(18,35,58,.58);--glass-soft:rgba(18,35,58,.42);--glass-border:rgba(255,255,255,.16);--glass-shadow:0 12px 32px rgba(0,0,0,.45)}
+:root[data-theme="light"]{--bg:#f4f6ff;--surface:#fff;--surface-alt:#e6ecfa;--text:#141c28;--dim:#4e5d73;--accent:#2b5ce6;--on-accent:#fff;--border:#d4deef;
+--glass:rgba(255,255,255,.62);--glass-soft:rgba(255,255,255,.45);--glass-border:rgba(255,255,255,.75);--glass-shadow:0 10px 30px rgba(32,64,140,.16)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,"Segoe UI",sans-serif;line-height:1.55}
-main{max-width:760px;margin:0 auto;padding:28px 18px 48px}
-h1{font-size:34px;margin:0 0 4px}
-h2{font-size:22px;margin:34px 0 8px}
-h3{font-size:17px;margin:20px 0 6px}
+html,body{overflow-x:hidden}
+body{margin:0;color:var(--text);font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;line-height:1.55;
+background:radial-gradient(circle at 85% 0,rgba(74,125,255,.28),transparent 42%),var(--bg)}
+main{max-width:760px;margin:0 auto;padding:28px 18px calc(48px + env(safe-area-inset-bottom))}
+h1{font-size:34px;margin:0 0 4px;display:flex;align-items:center;gap:12px}
+h1 .h-ico{width:44px;height:44px}
+h2{font-size:21px;margin:0 0 10px;display:flex;align-items:center;gap:10px;line-height:1.25}
+h3{font-size:17px;margin:20px 0 6px;display:flex;align-items:center;gap:9px;line-height:1.3}
+.h-ico{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;
+background:var(--surface-alt);color:var(--accent);box-shadow:inset 0 0 0 1px var(--border)}
+h3 .h-ico{width:28px;height:28px}
 p,li{font-size:16px}
+.card p:first-of-type{margin-top:0}
+.card p:last-child,.card ul:last-child,.card ol:last-child{margin-bottom:0}
 .sub{color:var(--dim);margin:0 0 8px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px;margin-top:16px}
-ol,ul{padding-left:22px}
-a{color:var(--accent);font-weight:700}
-.badge{display:inline-block;background:var(--accent);color:#071426;border-radius:999px;padding:2px 12px;font-weight:800;font-size:14px}
-:root[data-theme="light"] .badge{color:#fff}
-table{width:100%;border-collapse:collapse;font-size:15px}
+.card{background:var(--glass);border:1px solid var(--glass-border);border-radius:22px;padding:20px;margin-top:16px;
+backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+box-shadow:var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.18)}
+.subcard{background:var(--glass-soft);border:1px solid var(--glass-border);border-radius:16px;padding:16px;margin-top:12px}
+.subcard h3{margin-top:0}
+ol,ul{padding-left:22px;margin:10px 0}
+li{margin:6px 0}
+a{color:var(--accent);font-weight:700;overflow-wrap:anywhere;word-break:break-word}
+.badge{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:2px 12px;margin:2px 2px 2px 0;font-weight:800;font-size:14px;white-space:nowrap}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:320px}
 td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+tr:last-child td{border-bottom:0}
 .dot{display:inline-block;width:16px;height:16px;border-radius:5px;border:1px solid rgba(0,0,0,.25);vertical-align:-3px;margin-right:8px}
 .z-branca{background:#ffffff}.z-azul{background:#38bdf8}.z-cinza{background:#6b7280}.z-laranja{background:#f59e0b}.z-vermelha{background:#dc2626}
-.foot{color:var(--dim);font-size:14px;margin-top:36px}
-  a{overflow-wrap:anywhere; word-break:break-word}
-  html,body{overflow-x:hidden}
+.foot{color:var(--dim);font-size:14px}
+@media (max-width:420px){main{padding:22px 14px calc(40px + env(safe-area-inset-bottom))}.card{padding:17px}h1{font-size:30px}h2{font-size:20px}}
 </style>
 </head>
 <body>
 <main>
-<h1>Esteira 🏃</h1>
+<h1><span class="h-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4a2 2 0 1 0 0-.01"/><path d="m13 8-3 3 2 3-1 6"/><path d="m10 11-3 2-2 4"/><path d="m12 14 3 2 3 1"/><path d="m13 8 3 2 3 1"/></svg></span>Esteira</h1>
 <p class="sub">Guia de instalação e uso do app de treino intervalado.</p>
 <p><a href="./">← Voltar pro app</a></p>
 
-<h2>Instalar como app</h2>
-<div class="card">
-<h3>📱 iPhone (Safari)</h3>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg></span>Instalar como app</h2>
+<div class="subcard">
+<h3><span class="h-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg></span>iPhone (Safari)</h3>
 <ol>
 <li>Abra o app no <strong>Safari</strong>: <a href="./">carlosesilvadev.github.io/carlosesilvadev/academia/esteira</a></li>
 <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta pra cima).</li>
@@ -50,8 +66,8 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 </ol>
 <p><strong>Limitação do iPhone:</strong> o Safari não oferece Bluetooth pras páginas web, então o acessório de frequência cardíaca <strong>não conecta</strong> no app instalado nem no Safari — o botão “Conectar acessório de FC” nem aparece nesses casos. Pra usar o acessório no iPhone, abra o app pelo navegador <strong>Bluefy</strong> (veja “Acessório de Frequência Cardíaca” abaixo).</p>
 </div>
-<div class="card">
-<h3>🤖 Android (Chrome)</h3>
+<div class="subcard">
+<h3><span class="h-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg></span>Android (Chrome)</h3>
 <ol>
 <li>Abra o app no <strong>Chrome</strong>: <a href="./">carlosesilvadev.github.io/carlosesilvadev/academia/esteira</a></li>
 <li>Se aparecer o aviso <strong>“Instalar app”</strong>, toque nele.</li>
@@ -61,16 +77,18 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 </ol>
 <p>No Android, o Chrome suporta Bluetooth web: o acessório de frequência cardíaca conecta direto no app instalado, sem navegador especial.</p>
 </div>
-
-<h2>Primeiro acesso: sua idade</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Primeiro acesso: sua idade</h2>
 <p>Na primeira abertura, o app pede <strong>sua idade</strong> num cartão discreto. É só pra calcular suas zonas de frequência cardíaca (veja a tabela abaixo) — fica salva <strong>só no aparelho</strong>.</p>
 <ul>
 <li><strong>Salvar</strong> grava a idade e o cartão não aparece mais.</li>
 <li><strong>Pular</strong> fecha naquela vez, mas enquanto a idade estiver vazia o app pergunta de novo na próxima abertura.</li>
 <li>Pra mudar depois, edite o campo <strong>“Sua idade (pras zonas de FC)”</strong> no cartão <strong>Série de retorno</strong>, no fim da página. Os alvos se recalculam na hora.</li>
 </ul>
-
-<h2>Como funciona</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg></span>Como funciona</h2>
 <p>O Esteira é um cronômetro de <strong>HIIT (High-Intensity Interval Training — Treino Intervalado de Alta Intensidade)</strong>: você alterna períodos correndo e caminhando, e o app avisa cada troca com voz, aviso na tela e notificação — mesmo com a tela bloqueada. Não tem apito nem flash de tela nas trocas.</p>
 <ul>
 <li>A <strong>barra inferior de navegação</strong> pula direto pros cartões: <strong>Treino, Cenário, Histórico, Passaporte e Série</strong> — o item azul é onde você está. Ela some no tela cheia.</li>
@@ -82,8 +100,9 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>O aviso de troca aparece na parte de baixo da tela, com a velocidade a marcar (ex.: “🏃 Correndo! 9 km/h”).</li>
 <li>Ao concluir, o <strong>vídeo pausa</strong> (pra você não continuar correndo sem perceber), o cronômetro mostra o <strong>tempo total</strong> do treino e ele entra no histórico.</li>
 </ul>
-
-<h2>Barra de métricas e botão olho</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></span>Barra de métricas e botão olho</h2>
 <p>No topo do cartão do treino fica uma barra em vidro com três blocos:</p>
 <ul>
 <li><strong>Calorias estimadas</strong> — toque pra alternar entre o total do treino e o ritmo por hora (cals/h). É uma estimativa a partir das velocidades e dos tempos, não uma medição.</li>
@@ -91,46 +110,49 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li><strong>F.C.</strong> — sua frequência cardíaca ao vivo em <strong>bpm</strong> (com o acessório de FC conectado; sem ele aparece <strong>--</strong>) e, embaixo, o <strong>alvo da fase</strong> (ex.: “F.C. alvo 130–140 bpm” caminhando, “F.C. alvo 150–165 bpm” correndo). O coração e o número mudam de cor conforme a zona (veja a tabela). Tocar nesse bloco também inicia a conexão com o acessório de FC, onde ela é suportada.</li>
 </ul>
 <p>No <strong>tela cheia</strong>, o botão de <strong>olho</strong> no canto inferior direito fica <strong>fixo</strong> mesmo quando o resto da interface some. Ele fixa ou esconde a barra inteira — calorias, tempo e F.C. — o tempo todo, do jeito que você preferir. A escolha fica salva pro próximo treino.</p>
-
-<h2>HIIT — o protocolo</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span>HIIT — o protocolo</h2>
 <p>O padrão é <strong>5 min de aquecimento + rodadas de 70s correndo / 70s caminhando</strong>: 1 minuto em cada ritmo + 10 segundos pra apertar os botões e a esteira trocar de velocidade. É a proporção clássica 1:1 da literatura (o famoso 10×1), com transição prática.</p>
 <p>No cartão <strong>HIIT</strong> você ajusta aquecimento (min), número de rodadas, os segundos de cada ritmo e as velocidades <strong>correndo (km/h)</strong> e <strong>caminhando (km/h)</strong>. Os campos são <strong>rodinhas</strong>: deslize o dedo pra girar, com inércia, vendo o número mudar ao vivo — ou toque no número central pra <strong>digitar</strong>. As alterações ficam salvas no aparelho e travam durante o treino. A velocidade alvo aparece no rótulo da rodada e no aviso de cada troca, pra você marcar no painel da esteira.</p>
 <p><strong>Intensidade:</strong> correndo deve ser forte a ponto de só saírem frases curtas; caminhando deve deixar a respiração recuperar. Se sentir dor, tontura ou mal-estar, pare o treino.</p>
 
-<h3>Voz do treinador e som</h3>
+<h3><span class="h-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4H4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg></span>Voz do treinador e som</h3>
 <ul>
 <li>Um <strong>botão de som único</strong> liga/desliga tudo junto: o som ambiente do cenário e a voz do treinador. A escolha fica salva.</li>
 <li>A voz é <strong>natural, gravada</strong>, com frases de treinador presente — incentivo, postura e respiração. São <strong>12 frases</strong> (6 pra corrida, 6 pra recuperação), sorteadas a cada troca <strong>sem repetir</strong> até todas terem sido usadas.</li>
 <li>Não tem apito nas trocas. Com a tela bloqueada, quem avisa é a notificação.</li>
 </ul>
-
-<h2>Série de retorno 📈</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Série de retorno</h2>
 <p>Pra quem está voltando depois de um tempo parado, o cartão <strong>Série de retorno</strong> organiza a progressão como uma jornada de <strong>6 semanas / 18 treinos</strong>, mostrando “Semana X de 6 · treino Y de 18” e uma barra de progresso:</p>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Semanas</th><th>Rodadas</th><th>Caminhando</th><th>Correndo</th></tr>
 <tr><td>1–2</td><td>8</td><td>6 km/h</td><td>9 km/h</td></tr>
 <tr><td>3–4</td><td>10</td><td>6 km/h</td><td>10 km/h</td></tr>
 <tr><td>5+</td><td>12</td><td>6 km/h</td><td>11 km/h</td></tr>
-</table>
+</table></div>
 <ul>
 <li><strong>Aplicar sugestão</strong> ajusta as rodadas e os campos de km/h automaticamente (não mexe no aquecimento nem nos tempos de 70s).</li>
 <li>Só avance de etapa se terminar a última rodada sentindo que aguentaria mais 2 — e com a frequência sob controle (recuperação voltando pra faixa-alvo, pico abaixo do teto).</li>
 <li><strong>Recomeçar plano</strong> zera a contagem (semana 1 de novo), útil após férias ou uma pausa longa.</li>
 <li>Ao concluir, o app pergunta <strong>“Como foi o treino?”</strong> (😌 Fácil / 💪 No ponto / 🥵 Pesado). A resposta ajusta a série: dois “fácil” seguidos adiantam a progressão em uma semana; “pesado” segura uma semana; “no ponto” mantém.</li>
 </ul>
-
-<h2>Frequência cardíaca e zonas</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.2 5 5.6 5c2 0 3.4 1.1 4.4 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.2 3.6 3.6 6.7C19.5 16.3 12 21 12 21z"/></svg></span>Frequência cardíaca e zonas</h2>
 <p>A frequência máxima estimada usa a fórmula de <strong>Tanaka: FCmáx = 208 − 0,7 × idade</strong> — mais precisa que a antiga 220 − idade das tabelas clássicas de esteira. As zonas seguem os percentuais e as cores dessa tabela clássica:</p>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Zona</th><th>% da FCmáx</th><th>Exemplo aos 33 anos (FCmáx 185 bpm)</th></tr>
 <tr><td><span class="dot z-branca"></span>Branca — atividade moderada</td><td>abaixo de 60%</td><td>abaixo de 111 bpm</td></tr>
 <tr><td><span class="dot z-azul"></span>Azul — controle de peso</td><td>60–70%</td><td>111–130 bpm</td></tr>
 <tr><td><span class="dot z-cinza"></span>Cinza — aeróbica</td><td>70–80%</td><td>130–148 bpm</td></tr>
 <tr><td><span class="dot z-laranja"></span>Laranja — limiar anaeróbico</td><td>80–90%</td><td>148–167 bpm</td></tr>
 <tr><td><span class="dot z-vermelha"></span>Vermelha — esforço máximo</td><td>90% ou mais</td><td>167 bpm ou mais</td></tr>
-</table>
+</table></div>
 <p>Com o acessório de FC conectado, o <strong>coração e o número</strong> na barra de métricas mudam de cor conforme a zona em que você está. Acima do <strong>teto de segurança</strong> (cerca de 95% da FCmáx), o vermelho <strong>pulsa</strong> e o app avisa na tela e por voz pra diminuir a velocidade (no máximo uma vez a cada 30 segundos).</p>
-<h3>Alvos por fase</h3>
+<h3><span class="h-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span>Alvos por fase</h3>
 <p>Os alvos do HIIT são calculados da sua idade: <strong>recuperação</strong> (aquecimento e caminhando) em torno de 70–76% da FCmáx, <strong>corrida</strong> em torno de 81–89% e <strong>teto</strong> em torno de 95%. Aos <strong>33 anos</strong>: recuperação <strong>130–140 bpm</strong>, corrida <strong>150–165 bpm</strong>, teto <strong>175 bpm</strong>.</p>
 <ul>
 <li>Se no fim da recuperação a frequência continuar acima da faixa, caminhe mais devagar (ex.: 5–5,5 km/h) ou alongue a recuperação.</li>
@@ -138,8 +160,9 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>Encostando no teto, baixe a velocidade na hora.</li>
 </ul>
 <p>É uma estimativa pra orientar o treino, não uma medição clínica. O app <strong>não mede pressão arterial</strong> — acessório de FC e relógio não fazem isso de forma confiável.</p>
-
-<h2>Acessório de Frequência Cardíaca ❤️</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12L16 12h5"/></svg></span>Acessório de Frequência Cardíaca</h2>
 <ul>
 <li><strong>Onde conecta:</strong> no <strong>Android</strong> (Chrome/app instalado) e no iPhone pelo navegador <strong>Bluefy</strong>, que suporta Bluetooth web. No app instalado do iPhone e no Safari, não conecta e o botão nem aparece.</li>
 <li><strong>Antes de conectar:</strong> acessório no peito (ele só liga em contato com a pele; umedeça os eletrodos se precisar) e <strong>feche o app da iGPSPORT</strong> — o acessório aceita <strong>uma conexão por vez</strong>, e o app dele segura a conexão e o esconde dos outros.</li>
@@ -149,8 +172,9 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li><strong>Limitação no Bluefy:</strong> lá não há notificação do sino com a tela bloqueada. Com o celular no painel e a tela acesa, voz, borda e F.C. funcionam normalmente. No Android, tudo funciona junto: app instalado, acessório de FC e notificações.</li>
 </ul>
 <p>O app <strong>não controla a velocidade da esteira</strong> por Bluetooth — a troca continua sendo você digitando a velocidade no painel e confirmando.</p>
-
-<h2>Cenários 🎬</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m21 15-4.5-4.5L9 18"/></svg></span>Cenários</h2>
 <ul>
 <li>Três cenários em vídeo, cada um um <strong>arquivo único e contínuo de 40 minutos</strong> — sem cortes, sem troca de trecho e sem flash no meio: <strong>Cidade</strong> (Alicante, Espanha), <strong>Praia</strong> (orla do Funchal, Madeira) e <strong>Mata</strong> (floresta na Eslovênia). Também dá pra treinar <strong>Sem vídeo</strong>.</li>
 <li>O seletor mostra uma <strong>prévia grande</strong> com nome, origem e duração, e uma <strong>tira de miniaturas</strong> rolável embaixo — toque pra trocar; o selecionado fica com contorno amarelo.</li>
@@ -158,8 +182,9 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li>Virando o celular na <strong>horizontal</strong> — ou tocando no botão de expandir — entra o <strong>tela cheia</strong>: vídeo preenchendo a tela, métricas no topo, <strong>controles grandes</strong> de pausar/encerrar fáceis de acertar correndo e a barra de progresso embaixo. Os textos somem depois de alguns segundos; toque na tela pra trazê-los de volta, e o <strong>olho</strong> no canto fixa/esconde as métricas. O ✕ sai da tela cheia mesmo na horizontal.</li>
 <li>Ao concluir o treino, o vídeo pausa sozinho.</li>
 </ul>
-
-<h2>Histórico e compartilhar 📊</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Histórico e compartilhar</h2>
 <ul>
 <li>Todo treino concluído entra automaticamente no <strong>Histórico</strong>: data, rodadas, velocidade, tempo total, distância estimada e, com o acessório de FC, <strong>FC máxima e média</strong>.</li>
 <li>O cartão mostra o total de treinos, a <strong>sequência de dias</strong> e os km acumulados, com os últimos 7 treinos.</li>
@@ -169,16 +194,18 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li><strong>Limpar histórico</strong> apaga todos os treinos salvos, com confirmação antes. Não dá pra desfazer.</li>
 <li>Sem conta, histórico, configurações e idade ficam salvos <strong>só no aparelho</strong>. Com a conta (abaixo), eles sincronizam entre seus aparelhos.</li>
 </ul>
-
-<h2>Passaporte e conquistas 🏅</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></span>Passaporte e conquistas</h2>
 <ul>
 <li>O cartão <strong>Passaporte</strong> guarda um <strong>carimbo</strong> de cada cenário — <strong>Cidade</strong> (Alicante), <strong>Praia</strong> (Funchal) e <strong>Mata</strong> (Eslovênia). Conclua um treino com o cenário ligado pra carimbar; o cartão mostra quantos treinos você já fez em cada um e desde quando. Cenário ainda não conquistado aparece esmaecido, com cadeado.</li>
 <li>As <strong>conquistas</strong> são marcos da jornada: primeiro treino, 10 e 25 treinos, 50 e 100 km acumulados, semana completa (3 treinos na mesma semana), série de retorno completa (18 treinos), primeiro treino com o acessório de FC e 5 treinos com FC. Medalha colorida = conquistada, com a data; esmaecida mostra o progresso (ex.: 7/10 treinos).</li>
 <li>Ao concluir um treino que desbloqueia carimbo ou conquista, aparece um aviso de celebração (com voz, se o som estiver ligado).</li>
 <li>Carimbos e conquistas são calculados do seu histórico — com a conta, eles acompanham você em todos os aparelhos. Treinos antigos, de antes do Passaporte, contam pras conquistas, mas não carimbam cenário (o cenário passa a ser registrado nos treinos novos).</li>
 </ul>
-
-<h2>Conta e sincronização 👤</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5 8-5s6.5 1.4 8 5"/></svg></span>Conta e sincronização</h2>
 <ul>
 <li>A conta é <strong>opcional</strong>: sem ela, o app funciona igual, com os dados só neste aparelho.</li>
 <li>Pra criar: toque na <strong>engrenagem</strong> (canto superior direito) → <strong>Entrar / Criar conta</strong> → <strong>Ainda não tenho conta</strong>, informe e-mail e senha (mínimo 6 caracteres). Chega um <strong>link de confirmação no seu e-mail</strong>; confirme e depois entre com e-mail e senha.</li>
@@ -188,16 +215,18 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li><strong>Sair da conta</strong> (na engrenagem) não apaga nada do aparelho — só para de sincronizar. Esqueceu a senha? Use <strong>Esqueci a senha</strong> na tela de entrar.</li>
 <li>Cada conta só enxerga os próprios dados. Notificações e o acessório de FC continuam por aparelho, como antes.</li>
 </ul>
-
-<h2>Notificações 🔔</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></span>Notificações</h2>
 <ul>
 <li>O <strong>sino</strong> no canto superior direito ativa/desativa os avisos. Sino verde com pontinho = ativado.</li>
 <li>Com o app aberto, a troca aparece na tela com voz. Com a tela bloqueada, chega como notificação.</li>
 <li>Cada aparelho recebe só os avisos do <strong>próprio treino</strong> — várias pessoas podem usar ao mesmo tempo sem misturar, e encerrar um treino não cancela o de outra pessoa.</li>
 <li>Se não chegar: confira se o app está instalado na tela de início, se o sino está ativado e se as notificações estão permitidas nos ajustes do celular. No Bluefy, não há notificação com a tela bloqueada.</li>
 </ul>
-
-<h2>Solução de problemas</h2>
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg></span>Solução de problemas</h2>
 <ul>
 <li><strong>Atualizou e não mudou nada / comportamento estranho:</strong> feche o app por completo e abra de novo pelo ícone. A versão nova pode levar alguns minutos pra chegar (cache).</li>
 <li><strong>Vídeo não carregou:</strong> confira a internet — os cenários são vídeos longos e carregam pela rede. Tente trocar de cenário e voltar, ou fechar e reabrir o app. O treino funciona sem vídeo também.</li>
@@ -208,8 +237,12 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vert
 <li><strong>Notificação dessincronizada:</strong> encerre o treino aberto em outro aparelho/navegador — cada um agenda os próprios avisos.</li>
 </ul>
 
+</section>
+<section class="card">
+<h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>Segurança</h2>
+<p><a href="seguranca.html">Segurança na esteira — por que este app existe</a></p>
 <p class="foot">Esteira faz parte da rotina do <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. Vídeos de cenário: tomadas contínuas com licença livre (CC BY) do Wikimedia Commons — créditos no arquivo CREDITOS.md do projeto.</p>
+</section>
 </main>
-<p class="foot"><a href="seguranca.html">Segurança na esteira — por que este app existe</a></p>
 </body>
 </html>
