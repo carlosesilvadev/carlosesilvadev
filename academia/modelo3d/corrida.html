@@ -1266,7 +1266,7 @@ function cantarPassaro() {
     osc.frequency.exponentialRampToValueAtTime(f0 * (1.12 + Math.random() * 0.28), t + dur * 0.45);
     osc.frequency.exponentialRampToValueAtTime(f0 * (0.86 + Math.random() * 0.16), t + dur);
     ganho.gain.setValueAtTime(0.0001, t);
-    ganho.gain.exponentialRampToValueAtTime(0.018 + Math.random() * 0.02, t + 0.018);
+    ganho.gain.exponentialRampToValueAtTime(0.11 + Math.random() * 0.07, t + 0.018);
     ganho.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(ganho).connect(pan);
     osc.start(t); osc.stop(t + dur + 0.03);
@@ -1290,7 +1290,7 @@ function passarCarro() {
   filtro.frequency.exponentialRampToValueAtTime(820, agora + dur * 0.48);
   filtro.frequency.exponentialRampToValueAtTime(240, agora + dur);
   ganho.gain.setValueAtTime(0.0001, agora);
-  ganho.gain.exponentialRampToValueAtTime(0.045, agora + dur * 0.46);
+  ganho.gain.exponentialRampToValueAtTime(0.16, agora + dur * 0.46);
   ganho.gain.exponentialRampToValueAtTime(0.0001, agora + dur);
   ruido.connect(filtro).connect(ganho).connect(pan);
   ruido.start(agora); ruido.stop(agora + dur + 0.05);
@@ -1302,7 +1302,7 @@ function passarCarro() {
   motor.frequency.linearRampToValueAtTime(76, agora + dur * 0.48);
   motor.frequency.linearRampToValueAtTime(48, agora + dur);
   ganhoMotor.gain.setValueAtTime(0.0001, agora);
-  ganhoMotor.gain.exponentialRampToValueAtTime(0.006, agora + dur * 0.46);
+  ganhoMotor.gain.exponentialRampToValueAtTime(0.025, agora + dur * 0.46);
   ganhoMotor.gain.exponentialRampToValueAtTime(0.0001, agora + dur);
   motor.connect(ganhoMotor).connect(pan);
   motor.start(agora); motor.stop(agora + dur + 0.05);
@@ -1320,7 +1320,7 @@ function tocarPasso(pe) {
   batida.type = 'sine';
   batida.frequency.setValueAtTime(correndo ? 104 : 92, agora);
   batida.frequency.exponentialRampToValueAtTime(52, agora + 0.1);
-  ganhoBatida.gain.setValueAtTime(correndo ? 0.16 : 0.11, agora);
+  ganhoBatida.gain.setValueAtTime(correndo ? 0.42 : 0.32, agora);
   ganhoBatida.gain.exponentialRampToValueAtTime(0.0001, agora + 0.12);
   batida.connect(ganhoBatida).connect(pan);
   batida.start(agora); batida.stop(agora + 0.14);
@@ -1332,7 +1332,7 @@ function tocarPasso(pe) {
   filtro.type = 'bandpass';
   filtro.frequency.value = 950 + Math.random() * 650;
   filtro.Q.value = 0.9;
-  ganhoRuido.gain.setValueAtTime(correndo ? 0.075 : 0.05, agora);
+  ganhoRuido.gain.setValueAtTime(correndo ? 0.3 : 0.22, agora);
   ganhoRuido.gain.exponentialRampToValueAtTime(0.0001, agora + 0.075);
   ruido.connect(filtro).connect(ganhoRuido).connect(pan);
   ruido.start(agora, Math.random() * 1.5); ruido.stop(agora + 0.09);
@@ -1349,7 +1349,7 @@ function respirar() {
   filtro.frequency.linearRampToValueAtTime(inspirando ? 880 : 340, agora + dur);
   filtro.Q.value = 0.65;
   ganho.gain.setValueAtTime(0.0001, agora);
-  ganho.gain.exponentialRampToValueAtTime(inspirando ? 0.014 : 0.011, agora + dur * 0.42);
+  ganho.gain.exponentialRampToValueAtTime(inspirando ? 0.055 : 0.045, agora + dur * 0.42);
   ganho.gain.exponentialRampToValueAtTime(0.0001, agora + dur);
   ruido.connect(filtro).connect(ganho).connect(masterAudio);
   ruido.start(agora, Math.random() * 1.4); ruido.stop(agora + dur + 0.03);
@@ -1389,7 +1389,7 @@ function detectarPassosSom(dt) {
 function atualizarSom(dt) {
   if (!somAtivo()) return;
   if (ganhoVento) {
-    const alvoVento = modo === 'run' ? 0.052 : 0.034;
+    const alvoVento = modo === 'run' ? 0.16 : 0.11;
     ganhoVento.gain.setTargetAtTime(alvoVento, ctxAudio.currentTime, 0.7);
   }
   detectarPassosSom(dt);
@@ -1410,14 +1410,14 @@ function iniciarAudio() {
   if (!AudioCtx) return;
   ctxAudio = new AudioCtx();
   const compressor = ctxAudio.createDynamicsCompressor();
-  compressor.threshold.value = -18;
+  compressor.threshold.value = -12;
   compressor.knee.value = 18;
-  compressor.ratio.value = 5;
+  compressor.ratio.value = 3;
   compressor.attack.value = 0.004;
   compressor.release.value = 0.18;
   compressor.connect(ctxAudio.destination);
   masterAudio = ctxAudio.createGain();
-  masterAudio.gain.value = 0.9;
+  masterAudio.gain.value = 1.0;
   masterAudio.connect(compressor);
   bufferRuido = criarBufferRuido();
 
@@ -1428,14 +1428,14 @@ function iniciarAudio() {
   filtroVento.type = 'lowpass';
   filtroVento.frequency.value = 420;
   filtroVento.Q.value = 0.45;
-  ganhoVento.gain.value = 0.034;
+  ganhoVento.gain.value = 0.11;
   vento.connect(filtroVento).connect(ganhoVento).connect(masterAudio);
   vento.start();
 
   const lfoGanho = ctxAudio.createOscillator();
   const escalaLfoGanho = ctxAudio.createGain();
   lfoGanho.frequency.value = 0.073;
-  escalaLfoGanho.gain.value = 0.011;
+  escalaLfoGanho.gain.value = 0.035;
   lfoGanho.connect(escalaLfoGanho).connect(ganhoVento.gain);
   lfoGanho.start();
 
@@ -1451,23 +1451,59 @@ function sincronizarAudio() {
   if (somLigado && !pausado && !document.hidden) ctxAudio.resume();
   else ctxAudio.suspend();
 }
+function somConfirmacao() {
+  // dois toques suaves + um pássaro: ele ouve na hora que ligou
+  if (!ctxAudio || ctxAudio.state !== 'running') return;
+  const agora = ctxAudio.currentTime + 0.02;
+  [880, 1318].forEach((freq, i) => {
+    const osc = ctxAudio.createOscillator();
+    const ganho = ctxAudio.createGain();
+    const t = agora + i * 0.14;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    ganho.gain.setValueAtTime(0.0001, t);
+    ganho.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    osc.connect(ganho).connect(masterAudio);
+    osc.start(t); osc.stop(t + 0.26);
+  });
+}
 document.getElementById('btnSom').onclick = async (e) => {
+  const botao = e.currentTarget;
   somLigado = !somLigado;
-  e.currentTarget.textContent = somLigado ? '🔊 Som' : '🔇 Som';
-  e.currentTarget.classList.toggle('ativo', somLigado);
-  e.currentTarget.setAttribute('aria-pressed', String(somLigado));
-  if (somLigado) {
-    iniciarAudio(); // criado dentro do toque: exigência do Safari/iPhone
-    if (!ctxAudio) { somLigado = false; return; }
-    reiniciarPassosSom();
-    await ctxAudio.resume();
-    sincronizarAudio();
-    agendarSom(cantarPassaro, 2800, 7500);
-    agendarSom(passarCarro, 16000, 34000);
-  } else {
+  botao.textContent = somLigado ? '🔊 Som' : '🔇 Som';
+  botao.classList.toggle('ativo', somLigado);
+  botao.setAttribute('aria-pressed', String(somLigado));
+  if (!somLigado) {
     timersSom.forEach(clearTimeout);
     timersSom = [];
     sincronizarAudio();
+    return;
+  }
+  try {
+    // iOS: pede sessão de reprodução (som mesmo com a chave silenciosa
+    // em alguns aparelhos) e destrava com buffer silencioso no gesto.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    iniciarAudio(); // criado dentro do toque: exigência do Safari/iPhone
+    if (!ctxAudio) throw new Error('sem AudioContext');
+    const destravar = ctxAudio.createBufferSource();
+    destravar.buffer = ctxAudio.createBuffer(1, 1, ctxAudio.sampleRate);
+    destravar.connect(ctxAudio.destination);
+    destravar.start(0);
+    reiniciarPassosSom();
+    await ctxAudio.resume();
+    sincronizarAudio();
+    if (ctxAudio.state !== 'running') throw new Error('contexto ' + ctxAudio.state);
+    somConfirmacao();
+    cantarPassaro(); // pássaro já, sem esperar o primeiro intervalo
+    agendarSom(cantarPassaro, 2800, 7500);
+    agendarSom(passarCarro, 16000, 34000);
+  } catch (erro) {
+    somLigado = false;
+    botao.textContent = '🔇 Som indisponível';
+    botao.classList.remove('ativo');
+    botao.setAttribute('aria-pressed', 'false');
+    console.warn('Som ambiente indisponível:', erro);
   }
 };
 document.addEventListener('visibilitychange', sincronizarAudio);
