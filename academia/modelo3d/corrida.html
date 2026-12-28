@@ -78,13 +78,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap; // sombras duras de sol forte
+renderer.shadowMap.type = THREE.PCFSoftShadowMap; // bordas suaves sem custo alto
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
 document.getElementById('cena').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xd7ecf9, 66, 152);
+scene.fog = new THREE.Fog(0xd7ecf9, 58, 148);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 260);
 function ajustarFov() { camera.fov = innerWidth < innerHeight ? 62 : 50; camera.updateProjectionMatrix(); }
 ajustarFov();
@@ -103,17 +103,17 @@ const ceu = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 16), new THREE.Shad
 }));
 scene.add(ceu);
 
-scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x7d9a63, 1.15));
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x7d9a63, 1.32)); // luz difusa: pele sem fibra marcada
 const preenchimento = new THREE.DirectionalLight(0xbfe0ff, 0.32);
 preenchimento.position.set(-12, 9, 14); scene.add(preenchimento);
-const sol = new THREE.DirectionalLight(0xfff0cf, 3.15);
+const sol = new THREE.DirectionalLight(0xfff0cf, 2.85);
 sol.position.set(21, 17.5, -13); // sol mais baixo: sombras longas
 sol.castShadow = true; // sombra real (antes estava dentro do comentário!)
 sol.shadow.mapSize.set(2048, 2048);
 sol.shadow.camera.left = -19; sol.shadow.camera.right = 19;
 sol.shadow.camera.top = 20; sol.shadow.camera.bottom = -12;
 sol.shadow.camera.near = 2; sol.shadow.camera.far = 70;
-sol.shadow.radius = 1.2;
+sol.shadow.radius = 3.2;
 sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.025;
 scene.add(sol);
 
@@ -268,7 +268,7 @@ for (const [x, z, sx, sy] of [[-38, 118, 58, 17], [34, 126, 66, 21], [0, 145, 82
 const passantes = [];
 const BLOCO = 14, BLOCOS = 9, CICLO = BLOCO * BLOCOS;
 const MATS = {
-  tronco: new THREE.MeshStandardMaterial({ map: texCasca, roughness: 1 }), folha: mat(0x2f7d3c), folha2: mat(0x3f9a48), folha3: mat(0x276b35),
+  tronco: new THREE.MeshStandardMaterial({ map: texCasca, roughness: 1 }), folha: mat(0x357f3e), folha2: mat(0x55a84c), folha3: mat(0x215c2e), folhaClara: mat(0x6fbc5a),
   poste: mat(0x4a423a), metal: mat(0x39424e, 0.45),
   vidro: new THREE.MeshStandardMaterial({ color: 0x2c5a78, roughness: 0.08, metalness: 0.35 }),
   vidroCortina: new THREE.MeshStandardMaterial({ color: 0xd9e4e8, roughness: 0.35, metalness: 0.1 }),
@@ -306,14 +306,23 @@ const cilindro = (coleta, material, r1, r2, h, x, y, z, rx = 0, rz = 0, seg = 10
   por(coleta, material, new THREE.CylinderGeometry(r1, r2, h, seg), x, y, z, rx, 0, rz);
 
 function arvore(coleta, x, z, escala, variante) {
-  cilindro(coleta, MATS.tronco, 0.13 * escala, 0.2 * escala, 2.5 * escala, x, 1.25 * escala, z, 0, variante * 0.035);
+  cilindro(coleta, MATS.tronco, 0.13 * escala, 0.21 * escala, 2.6 * escala, x, 1.3 * escala, z, 0, variante * 0.035);
+  // galhos saindo do tronco em direção às camadas da copa
+  for (const [rz, rx, dx, dz] of [[0.62, 0.15, -0.55, 0.12], [-0.58, -0.2, 0.52, -0.18],
+                                   [0.3, -0.55, 0.1, -0.5], [-0.25, 0.6, -0.08, 0.55]]) {
+    cilindro(coleta, MATS.tronco, 0.045 * escala, 0.085 * escala, 1.55 * escala,
+      x + dx * escala, 2.85 * escala, z + dz * escala, rx, rz * variante, 7);
+  }
+  // copa em camadas: base escura e larga, meio, topo claro — menos "bola verde"
   const copas = [
-    [0, 3.35, 0, 1.45], [-0.95, 2.9, 0.25, 1.0], [0.95, 3.0, -0.2, 1.05],
-    [-0.45, 3.85, -0.45, 0.95], [0.55, 3.8, 0.5, 0.9], [0, 2.75, 0.75, 0.85]
+    [0, 3.0, 0, 1.55, 2], [-1.05, 2.8, 0.3, 1.0, 2], [1.05, 2.85, -0.25, 1.05, 2],
+    [0.15, 2.7, 0.85, 0.9, 2], [-0.2, 2.75, -0.85, 0.9, 0],
+    [-0.7, 3.45, -0.4, 1.0, 0], [0.75, 3.5, 0.45, 0.95, 0], [0, 3.55, -0.1, 1.15, 1],
+    [-0.4, 4.05, 0.25, 0.8, 1], [0.45, 4.0, -0.35, 0.75, 1], [0.02, 4.35, 0.05, 0.62, 1]
   ];
-  copas.forEach(([dx, dy, dz, r], i) => {
-    esfera(coleta, [MATS.folha, MATS.folha2, MATS.folha3][i % 3],
-      r * escala, x + dx * escala, dy * escala, z + dz * escala, 1, 0.86, 1);
+  copas.forEach(([dx, dy, dz, r, tom]) => {
+    esfera(coleta, [MATS.folha, MATS.folha2, MATS.folha3][tom],
+      r * escala, x + dx * escala, dy * escala, z + dz * escala, 1, 0.82, 1);
   });
 }
 function palmeira(coleta, x, z) {
@@ -371,6 +380,23 @@ function casa(coleta, lado, z, i) {
       esfera(coleta, mat([0xd94f6a, 0xf2b544, 0xe86a92, 0xf5f0e6][(i + f) % 4]),
         0.09, frente - lado * 0.14, 1.16, z + dz - 0.45 + f * 0.3);
   });
+  // varanda coberta sobre a porta, com colunas
+  caixa(coleta, i % 2 ? MATS.telha : MATS.telha2, 1.5, 0.09, 2.3,
+    frente - lado * 0.72, 2.52, z - 1.7);
+  for (const dz of [-2.65, -0.75])
+    cilindro(coleta, MATS.branco, 0.055, 0.055, 2.45, frente - lado * 1.38, 1.22, z + dz, 0, 0, 8);
+  caixa(coleta, MATS.concreto, 1.6, 0.12, 2.4, frente - lado * 0.75, 0.06, z - 1.7);
+  // cerca de madeira baixa no jardim da frente (trecho sem garagem)
+  for (let j = 0; j < 9; j++)
+    caixa(coleta, MATS.branco, 0.05, 0.62, 0.11, lado * 6.62, 0.31, z - 5.6 + j * 0.42);
+  caixa(coleta, MATS.branco, 0.04, 0.07, 3.5, lado * 6.62, 0.48, z - 3.92);
+  // canteiro de flores junto à fachada
+  caixa(coleta, mat(0x4a3524), 0.55, 0.16, 6.4, frente - lado * 0.42, 0.08, z - 0.4);
+  for (let j = 0; j < 16; j++)
+    esfera(coleta, mat([0xd94f6a, 0xf2b544, 0xe86a92, 0xf5f0e6, 0xc23b2e][(i + j) % 5]),
+      0.085, frente - lado * (0.3 + (j % 3) * 0.14), 0.24, z - 3.3 + j * 0.4);
+  for (let j = 0; j < 10; j++)
+    esfera(coleta, MATS.folha2, 0.14, frente - lado * 0.45, 0.2, z - 3.1 + j * 0.62, 1, 0.7, 1);
   // número da casa ao lado da porta + luminária de varanda acesa
   por(coleta, MATS.numero, new THREE.PlaneGeometry(0.42, 0.27),
     frente - lado * 0.06, 1.95, z - 0.95, 0, lado > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
@@ -404,6 +430,23 @@ function carro(coleta, lado, z, i) {
   caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x + 0.55, 0.62, z + 2.2);
   caixa(coleta, MATS.metal, 1.82, 0.16, 0.12, x, 0.34, z + 2.22);
   caixa(coleta, MATS.metal, 1.82, 0.16, 0.12, x, 0.34, z - 2.22);
+  // sombra de contato sob o carro, retrovisores, maçanetas e linhas de porta
+  por(coleta, new THREE.MeshBasicMaterial({ color: 0x0a0d10, transparent: true, opacity: 0.34 }),
+    new THREE.PlaneGeometry(2.15, 4.75), x, 0.012, z, -Math.PI / 2, 0, 0);
+  for (const dx of [-0.95, 0.95]) {
+    caixa(coleta, cor, 0.16, 0.11, 0.24, x + dx, 1.08, z + 0.78);
+    caixa(coleta, MATS.metal, 0.03, 0.045, 0.3, x + dx * 0.945, 0.86, z - 0.15);
+    caixa(coleta, MATS.metal, 0.03, 0.045, 0.3, x + dx * 0.945, 0.86, z + 0.72);
+    caixa(coleta, mat(0x14171a), 0.02, 0.5, 0.035, x + dx * 0.945, 0.62, z + 0.32);
+    // arco da caixa de roda
+    por(coleta, mat(0x14171a), new THREE.TorusGeometry(0.4, 0.045, 6, 14, Math.PI),
+      x + dx * 0.94, 0.36, z - 1.45, 0, Math.PI / 2, 0);
+    por(coleta, mat(0x14171a), new THREE.TorusGeometry(0.4, 0.045, 6, 14, Math.PI),
+      x + dx * 0.94, 0.36, z + 1.45, 0, Math.PI / 2, 0);
+  }
+  // grade frontal e escapamento
+  caixa(coleta, mat(0x1c2126, 0.5), 0.9, 0.18, 0.05, x, 0.52, z + 2.2);
+  cilindro(coleta, MATS.cromo, 0.045, 0.045, 0.22, x + 0.62, 0.22, z - 2.28, Math.PI / 2, 0, 10);
 }
 function posteComFios(coleta, grupo, z) {
   const x = -6.15;
@@ -441,6 +484,16 @@ for (let i = 0; i < BLOCOS; i++) {
   luminaria(coleta, 0);
   if (i % 3 === 0) carro(coleta, i % 2 ? 1 : -1, 2.4, i);
   if (i % 3 === 2) carro(coleta, i % 2 ? -1 : 1, -3.4, i + 1);
+  // bueiro redondo + remendo de asfalto no leito da rua
+  cilindro(coleta, mat(0x23272c, 0.6), 0.42, 0.42, 0.025, (i % 2 ? 1.9 : -2.1), 0.013, -4.5, 0, 0, 20);
+  cilindro(coleta, mat(0x394048, 0.6), 0.34, 0.34, 0.03, (i % 2 ? 1.9 : -2.1), 0.016, -4.5, 0, 0, 20);
+  caixa(coleta, mat(0x2b2f34), 1.7, 0.018, 2.6, (i % 2 ? -1.6 : 1.7), 0.009, 4.6, 0.04);
+  // meio-fio pintado de amarelo num trecho e branco em outro
+  caixa(coleta, mat(0xe8b93e), 0.3, 0.21, 3.4, -3.92, 0.105, 2.8);
+  caixa(coleta, MATS.branco, 0.3, 0.21, 3.4, 3.92, 0.105, -1.6);
+  // faixa de grama entre calçada e lotes, com arbustos baixos
+  caixa(coleta, mat(0x5d9b45), 0.85, 0.05, BLOCO, -6.62, 0.025, 0);
+  caixa(coleta, mat(0x5d9b45), 0.85, 0.05, BLOCO, 6.62, 0.025, 0);
   // lixeira e hidrante ocasionais, detalhe de rua
   if (i % 2 === 0) cilindro(coleta, mat(0x38604a), 0.3, 0.26, 0.78, 5.85, 0.39, 6.1);
   if (i % 3 === 1) { // placa de rua original na esquina
@@ -472,11 +525,11 @@ for (let i = 0; i < BLOCOS; i++) {
 const nuvens = [];
 for (let i = 0; i < 8; i++) {
   const g = new THREE.Group();
-  const nuvemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+  const nuvemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.86, emissive: 0xdfeaf5, emissiveIntensity: 0.35 });
   for (let j = 0; j < 7; j++) {
     const s = mesh(new THREE.SphereGeometry(1.15 + Math.sin(j * 2.1) * 0.55, 14, 11), nuvemMat,
       j * 1.25 - 3.6, Math.sin(j * 1.7) * 0.42 + (j === 3 ? 0.55 : 0), Math.cos(j * 2.3) * 0.7);
-    s.scale.y = 0.58; s.castShadow = false; s.receiveShadow = false; g.add(s);
+    s.scale.set(1.35, 0.5, 1); s.castShadow = false; s.receiveShadow = false; g.add(s);
   }
   g.position.set(-30 + (i * 13 % 60), 19 + (i * 7 % 8), 18 + i * 12);
   scene.add(g); nuvens.push(g);
@@ -515,7 +568,7 @@ scene.add(folhas);
 // coisa: overflow de Int16 no deslocamento do cabelo (ver pintarRoupa).
 
 // ---------- personagem vestido ----------
-let modelo = null, mixer = null, acoes = {};
+let modelo = null, mixer = null, acoes = {}, ossos = {};
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 loader.load('assets/human-runner-web.glb', (gltf) => {
@@ -534,6 +587,7 @@ loader.load('assets/human-runner-web.glb', (gltf) => {
     }
   });
   scene.add(modelo);
+  modelo.traverse((o) => { if (o.isBone) ossos[o.name] = o; });
   mixer = new THREE.AnimationMixer(modelo);
   for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
   definirRitmo('walk', 6);
@@ -611,6 +665,7 @@ function pintarRoupa(malha) {
   };
   const cores = new Float32Array(pos.count * 3);
   const mascaraCabeloArr = new Float32Array(pos.count);
+  const mascaraPeleArr = new Float32Array(pos.count);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   // Transição CURTÍSSIMA (milímetros na escala do corpo): só o bastante
   // pra não serrilhar. O degradê largo anterior era o que borrava a roupa;
@@ -657,9 +712,13 @@ function pintarRoupa(malha) {
     };
 
     // cabelo: topo + trás da cabeça, linha nítida, mechas por ruído
+    const linhaFranja = 0.920 + Math.sin(lateralComSinal * 160) * 0.0016;
     const mascaraCabelo = suave(0.35, 0.55, cabeca) * Math.max(
-      suave(0.922, 0.930, t),
-      suave(0.892, 0.900, t) * suave(0.05, -0.15, frenteNorm)
+      suave(linhaFranja, linhaFranja + 0.006, t),
+      suave(0.892, 0.900, t) * suave(0.05, -0.15, frenteNorm),
+      // costeletas junto às orelhas
+      faixaSuave(lateral, 0.042, 0.056, 0.004) * faixaSuave(t, 0.898, 0.922, 0.003) *
+        (1 - suave(0.3, 0.55, Math.abs(frenteNorm)))
     );
     mascaraCabeloArr[i] = mascaraCabelo;
     aplicar(mascaraCabelo, CORES.cabelo);
@@ -674,9 +733,9 @@ function pintarRoupa(malha) {
     // barra do shorts + faixa lateral clara esportiva SÓ na lateral da
     // coxa (|frenteNorm| pequeno): sem isso a faixa vazava pra trás e
     // virava mancha branca grande no bumbum/coxa traseira
-    aplicar(mascaraCalca * faixaSuave(t, 0.375, 0.395, 0.003), CORES.barraCalca);
-    aplicar(mascaraCalca * faixaSuave(lateral, 0.088, 0.102, 0.004) *
-      faixaSuave(t, 0.385, 0.545, 0.004) *
+    aplicar(mascaraCalca * faixaSuave(t, 0.375, 0.391, 0.0012), CORES.barraCalca);
+    aplicar(mascaraCalca * faixaSuave(lateral, 0.0945, 0.1005, 0.0012) *
+      faixaSuave(t, 0.385, 0.545, 0.002) *
       (1 - suave(0.18, 0.38, Math.abs(frenteNorm))), CORES.faixaCamiseta);
     // cinto
     aplicar(suave(0.3, 0.5, tronco) * faixaSuave(t, 0.548, 0.572, 0.003), CORES.cinto);
@@ -707,9 +766,11 @@ function pintarRoupa(malha) {
     // era branco com detalhe laranja e atrás virava bloco branco/dedos)
     const mascaraTenis = suave(0.25, 0.45, pe);
     aplicar(mascaraTenis, CORES.tenis);
-    aplicar(mascaraTenis * faixaSuave(t, 0.030, 0.044, 0.003) *
+    aplicar(mascaraTenis * faixaSuave(t, 0.026, 0.036, 0.0015) *
       (1 - suave(0.35, 0.6, Math.abs(frenteNorm))), CORES.detalheTenis);
-    aplicar(mascaraTenis * (1 - suave(0.006, 0.012, t)), CORES.sola);
+    aplicar(mascaraTenis * suave(0.55, 0.85, frenteNorm) *
+      faixaSuave(t, 0.008, 0.026, 0.002), CORES.detalheTenis); // biqueira branca
+    aplicar(mascaraTenis * (1 - suave(0.0035, 0.0075, t)), CORES.sola);
 
     // ---- detalhes da roupa ----
     const angulo = Math.atan2(pos.getZ(i) - centroZ, pos.getX(i) - centroX);
@@ -746,11 +807,15 @@ function pintarRoupa(malha) {
         // branco do olho + íris escura + sobrancelha
         aplicar(rosto * gauss(ladoOlho * 0.0215, 0.9065, 0.0085, 0.0042), CORES.brancoOlho);
         aplicar(rosto * gauss(ladoOlho * 0.0215, 0.9065, 0.0042, 0.0034), CORES.olho);
+        aplicar(rosto * gauss(ladoOlho * 0.0215, 0.9102, 0.009, 0.0016) * 0.8, CORES.olho); // pálpebra
         aplicar(rosto * gauss(ladoOlho * 0.0225, 0.9165, 0.0115, 0.0028), CORES.sobrancelha);
       }
       // nariz: sombra suave nas laterais + ponta levemente mais clara
       aplicar(rosto * gauss(0, 0.889, 0.0075, 0.009) * 0.5, CORES.peleSombra);
       aplicar(rosto * gauss(0, 0.886, 0.0038, 0.004) * 0.55, CORES.brancoOlho);
+      for (const ladoNariz of [-1, 1]) // narinas
+        aplicar(rosto * gauss(ladoNariz * 0.0042, 0.8835, 0.0022, 0.0018) * 0.85, CORES.olho);
+      aplicar(rosto * gauss(0, 0.862, 0.010, 0.004) * 0.35, CORES.peleSombra); // sombra do queixo
       // boca
       aplicar(rosto * gauss(0, 0.8715, 0.0115, 0.0028), CORES.boca);
       aplicar(rosto * gauss(0, 0.8732, 0.0125, 0.0016) * 0.7, CORES.olho);
@@ -760,9 +825,48 @@ function pintarRoupa(malha) {
       faixaSuave(t, 0.888, 0.914, 0.005) * (1 - suave(0.35, 0.6, Math.abs(frenteNorm))) * 0.6,
       CORES.peleSombra);
 
+    mascaraPeleArr[i] = 1 - Math.max(mascaraCamiseta, mascaraCalca, mascaraTenis, mascaraCabelo);
     cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+  // Pele sem fibras/veias: o relevo muscular da geometria lia como fibra
+  // nos braços e pernas. Suavização laplaciana LEVE só nos vértices de
+  // pele (posições puxadas 10% pro centro dos vizinhos, 2 passadas) +
+  // normais suavizadas entre vizinhos. Roupa/cabelo não são tocados, e a
+  // forma atlética geral se mantém — some só o detalhe anatômico fino.
+  const indice = geo.index.array;
+  const acumularVizinhos = (atributo) => {
+    const soma = new Float32Array(pos.count * 3);
+    const conta = new Float32Array(pos.count);
+    for (let f = 0; f < indice.length; f += 3) {
+      for (let a = 0; a < 3; a++) {
+        const va = indice[f + a];
+        for (let b = 0; b < 3; b++) {
+          if (a === b) continue;
+          const vb = indice[f + b];
+          soma[va * 3] += atributo.getX(vb);
+          soma[va * 3 + 1] += atributo.getY(vb);
+          soma[va * 3 + 2] += atributo.getZ(vb);
+          conta[va]++;
+        }
+      }
+    }
+    return { soma, conta };
+  };
+  for (let passada = 0; passada < 2; passada++) {
+    const { soma, conta } = acumularVizinhos(pos);
+    for (let i = 0; i < pos.count; i++) {
+      const m = mascaraPeleArr[i];
+      if (m <= 0.01 || conta[i] === 0) continue;
+      const k = 0.10 * m;
+      pos.setXYZ(i,
+        pos.getX(i) + (soma[i * 3] / conta[i] - pos.getX(i)) * k,
+        pos.getY(i) + (soma[i * 3 + 1] / conta[i] - pos.getY(i)) * k,
+        pos.getZ(i) + (soma[i * 3 + 2] / conta[i] - pos.getZ(i)) * k);
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
   // volume do cabelo: empurra os vértices do cabelo pra fora ao longo da
   // normal — casquete com espessura, sem peça separada pra furar
   const normais = geo.attributes.normal;
@@ -777,6 +881,22 @@ function pintarRoupa(malha) {
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
+  // normais da pele misturadas com as dos vizinhos: sombreamento difuso,
+  // sem os sulcos entre músculos
+  for (let passada = 0; passada < 2; passada++) {
+    const { soma, conta } = acumularVizinhos(normais);
+    for (let i = 0; i < pos.count; i++) {
+      const m = mascaraPeleArr[i];
+      if (m <= 0.01 || conta[i] === 0) continue;
+      const k = 0.55 * m;
+      let nx = normais.getX(i) * (1 - k) + soma[i * 3] / conta[i] * k;
+      let ny = normais.getY(i) * (1 - k) + soma[i * 3 + 1] / conta[i] * k;
+      let nz = normais.getZ(i) * (1 - k) + soma[i * 3 + 2] / conta[i] * k;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      normais.setXYZ(i, nx / len, ny / len, nz / len);
+    }
+  }
+  normais.needsUpdate = true;
 }
 // ---------- ritmo / HIIT demo ----------
 let modo = 'walk', kmh = 6, pausado = false, hiit = false, hiitTempo = 0;
@@ -903,6 +1023,20 @@ function animar() {
       escalaTempo += ((modo === 'run' ? 1.12 : 1.0) - escalaTempo) * Math.min(1, dt * 2.2);
       mixer.timeScale = escalaTempo;
       mixer.update(dt);
+      // ajustes finos pós-animação: cotovelos um pouco mais fechados na
+      // corrida, mãos menos espalmadas e rotação leve do tronco no ritmo
+      // dos passos (o rig não tem ossos de dedos, então a mão gira inteira)
+      const freqPasso = modo === 'run' ? 6.4 : 4.2;
+      const giroTronco = Math.sin(tempoTotal * freqPasso) * (modo === 'run' ? 0.055 : 0.03);
+      if (ossos.Spine) ossos.Spine.rotation.y += giroTronco;
+      if (ossos.Spine01) ossos.Spine01.rotation.y += giroTronco * 0.6;
+      const fechaCotovelo = modo === 'run' ? 0.16 : 0.06;
+      if (ossos.LeftForeArm) ossos.LeftForeArm.rotation.x -= fechaCotovelo;
+      if (ossos.RightForeArm) ossos.RightForeArm.rotation.x -= fechaCotovelo;
+      if (ossos.LeftHand) { ossos.LeftHand.rotation.z -= 0.22; ossos.LeftHand.rotation.x -= 0.1; }
+      if (ossos.RightHand) { ossos.RightHand.rotation.z += 0.22; ossos.RightHand.rotation.x -= 0.1; }
+      if (ossos.LeftArm) ossos.LeftArm.rotation.z -= 0.045;
+      if (ossos.RightArm) ossos.RightArm.rotation.z += 0.045;
     }
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
     if (modelo) modelo.rotation.x = inclinacao;
