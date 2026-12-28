@@ -1251,26 +1251,40 @@ function somAtivo() {
 function cantarPassaro() {
   if (!somAtivo()) return;
   const agora = ctxAudio.currentTime + 0.03;
-  const pan = panAudio(-0.75 + Math.random() * 1.5);
-  pan.connect(masterAudio);
-  const notas = 2 + Math.floor(Math.random() * 4);
-  const base = 2350 + Math.random() * 1500;
+  // canto curto e distante: bem baixo, abafado e com um eco leve de rua
+  const pan = panAudio((Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.35));
+  const abafar = ctxAudio.createBiquadFilter();
+  abafar.type = 'lowpass';
+  abafar.frequency.value = 2600 + Math.random() * 700;
+  abafar.Q.value = 0.4;
+  abafar.connect(pan).connect(masterAudio);
+  const eco = ctxAudio.createDelay(0.5);
+  const realimentacao = ctxAudio.createGain();
+  const ganhoEco = ctxAudio.createGain();
+  eco.delayTime.value = 0.17;
+  realimentacao.gain.value = 0.22;
+  ganhoEco.gain.value = 0.18;
+  abafar.connect(eco);
+  eco.connect(realimentacao).connect(eco);
+  eco.connect(ganhoEco).connect(pan);
+  const notas = 2 + Math.floor(Math.random() * 2);
+  const base = 2350 + Math.random() * 1200;
   let t = agora;
   for (let i = 0; i < notas; i++) {
     const osc = ctxAudio.createOscillator();
     const ganho = ctxAudio.createGain();
     const f0 = base * (0.92 + Math.random() * 0.22);
-    const dur = 0.07 + Math.random() * 0.11;
-    osc.type = Math.random() < 0.75 ? 'sine' : 'triangle';
+    const dur = 0.06 + Math.random() * 0.08;
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(f0, t);
-    osc.frequency.exponentialRampToValueAtTime(f0 * (1.12 + Math.random() * 0.28), t + dur * 0.45);
-    osc.frequency.exponentialRampToValueAtTime(f0 * (0.86 + Math.random() * 0.16), t + dur);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.1 + Math.random() * 0.22), t + dur * 0.45);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (0.88 + Math.random() * 0.14), t + dur);
     ganho.gain.setValueAtTime(0.0001, t);
-    ganho.gain.exponentialRampToValueAtTime(0.11 + Math.random() * 0.07, t + 0.018);
+    ganho.gain.exponentialRampToValueAtTime(0.032 + Math.random() * 0.02, t + 0.02);
     ganho.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(ganho).connect(pan);
+    osc.connect(ganho).connect(abafar);
     osc.start(t); osc.stop(t + dur + 0.03);
-    t += dur + 0.045 + Math.random() * 0.09;
+    t += dur + 0.05 + Math.random() * 0.08;
   }
 }
 function passarCarro() {
@@ -1311,31 +1325,37 @@ function tocarPasso(pe) {
   if (!somAtivo()) return;
   const agora = ctxAudio.currentTime;
   const correndo = modo === 'run';
-  const pan = panAudio(pe === 'LeftFoot' ? -0.18 : 0.18);
+  const pan = panAudio((pe === 'LeftFoot' ? -0.16 : 0.16) + (Math.random() - 0.5) * 0.06);
   pan.connect(masterAudio);
 
-  // batida grave curta do tênis no asfalto
-  const batida = ctxAudio.createOscillator();
-  const ganhoBatida = ctxAudio.createGain();
-  batida.type = 'sine';
-  batida.frequency.setValueAtTime(correndo ? 104 : 92, agora);
-  batida.frequency.exponentialRampToValueAtTime(52, agora + 0.1);
-  ganhoBatida.gain.setValueAtTime(correndo ? 0.42 : 0.32, agora);
-  ganhoBatida.gain.exponentialRampToValueAtTime(0.0001, agora + 0.12);
-  batida.connect(ganhoBatida).connect(pan);
-  batida.start(agora); batida.stop(agora + 0.14);
-
-  // atrito curto da sola
-  const ruido = fonteRuido();
-  const filtro = ctxAudio.createBiquadFilter();
-  const ganhoRuido = ctxAudio.createGain();
-  filtro.type = 'bandpass';
-  filtro.frequency.value = 950 + Math.random() * 650;
-  filtro.Q.value = 0.9;
-  ganhoRuido.gain.setValueAtTime(correndo ? 0.3 : 0.22, agora);
-  ganhoRuido.gain.exponentialRampToValueAtTime(0.0001, agora + 0.075);
-  ruido.connect(filtro).connect(ganhoRuido).connect(pan);
-  ruido.start(agora, Math.random() * 1.5); ruido.stop(agora + 0.09);
+  // Tênis no asfalto, sem grave de tambor/coração: só o atrito seco e
+  // macio da borracha. Cada passo varia de timbre, duração e volume
+  // pra não virar metrônomo, e fica abaixo da brisa em destaque.
+  const variacao = 0.78 + Math.random() * 0.44;
+  const camadas = [
+    // raspada principal da sola (médio/agudo, curtíssima)
+    { tipo: 'bandpass', freq: 1750 + Math.random() * 1450, q: 0.65,
+      pico: (correndo ? 0.13 : 0.1) * variacao, dur: 0.045 + Math.random() * 0.03 },
+    // corpo macio do contato (médio baixo, sem ressonância grave)
+    { tipo: 'bandpass', freq: 480 + Math.random() * 380, q: 0.55,
+      pico: (correndo ? 0.05 : 0.04) * variacao, dur: 0.06 + Math.random() * 0.035 },
+  ];
+  for (const camada of camadas) {
+    const ruido = fonteRuido();
+    const filtro = ctxAudio.createBiquadFilter();
+    const ganho = ctxAudio.createGain();
+    ruido.playbackRate.value = 0.85 + Math.random() * 0.35;
+    filtro.type = camada.tipo;
+    filtro.frequency.value = camada.freq;
+    filtro.Q.value = camada.q;
+    // ataque rápido mas não instantâneo: toque seco, sem clique de madeira
+    ganho.gain.setValueAtTime(0.0001, agora);
+    ganho.gain.exponentialRampToValueAtTime(camada.pico, agora + 0.006 + Math.random() * 0.004);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, agora + camada.dur);
+    ruido.connect(filtro).connect(ganho).connect(pan);
+    ruido.start(agora, Math.random() * 1.5);
+    ruido.stop(agora + camada.dur + 0.02);
+  }
 }
 function respirar() {
   if (!somAtivo() || modo !== 'run') return;
@@ -1452,7 +1472,7 @@ function sincronizarAudio() {
   else ctxAudio.suspend();
 }
 function somConfirmacao() {
-  // dois toques suaves + um pássaro: ele ouve na hora que ligou
+  // dois toques suaves: ele ouve na hora que ligou
   if (!ctxAudio || ctxAudio.state !== 'running') return;
   const agora = ctxAudio.currentTime + 0.02;
   [880, 1318].forEach((freq, i) => {
@@ -1495,8 +1515,9 @@ document.getElementById('btnSom').onclick = async (e) => {
     sincronizarAudio();
     if (ctxAudio.state !== 'running') throw new Error('contexto ' + ctxAudio.state);
     somConfirmacao();
-    cantarPassaro(); // pássaro já, sem esperar o primeiro intervalo
-    agendarSom(cantarPassaro, 2800, 7500);
+    // pássaro raro e distante: primeiro canto só depois de um tempo,
+    // e os seguintes bem espaçados (pedido do Carlos)
+    agendarSom(cantarPassaro, 20000, 45000);
     agendarSom(passarCarro, 16000, 34000);
   } catch (erro) {
     somLigado = false;
