@@ -1079,15 +1079,16 @@ function pintarRoupa(malha) {
     fatorPeleArr[i] = fatorPele;
     fatorSombraArr[i] = fatorSombra;
     // ---- forma da mulher (delta soldado, somado ao trocar) ----
-    // Mesma malha, delta completo mas REEQUILIBRADO pra proporção
-    // natural de atleta (print de trás do Carlos: cintura de vespa,
-    // sulco fundo nas costas, ombros largos em cima, braços longos e
-    // finos com veias, pernas fininhas e shorts colado marcando os
-    // glúteos). Ombros proporcionais ao quadril, cintura marcada sem
-    // vespa, costas lisas sem sulco, braços/pernas com volume
-    // atlético e pele lisa, shorts com caimento solto, busto discreto
-    // só na frente, pescoço fino, mandíbula suave, rabo de cavalo e
-    // altura levemente menor. Atleta, sem caricatura.
+    // Mesma malha, tronco REFEITO (Carlos circulou as costas inteiras:
+    // o esquisito era o tronco masculino — ombros largos, trapézio
+    // alto e dorsal em V marcando sob a camiseta). Agora: ombros
+    // claramente mais estreitos E inclinados (slope feminino),
+    // trapézio baixo/suave, pescoço fino e mais longo aparente,
+    // costas mais estreitas no geral sem V de dorsal (laterais quase
+    // retas dos ombros à cintura), cintura marcada suave e quadril
+    // mais largo que as costas. Pernas atléticas, shorts solto,
+    // busto discreto só na frente, rabo de cavalo e altura levemente
+    // menor. Atleta, sem caricatura; o homem não muda.
     {
       const gaussT = (centro, largura) =>
         Math.exp(-Math.pow((t - centro) / largura, 2));
@@ -1095,41 +1096,59 @@ function pintarRoupa(malha) {
       const zRel = pos.getZ(i) - centroZ;
       const sinal = lateralComSinal >= 0 ? 1 : -1;
       const escalaM = altura / 1.8; // metros -> unidades da malha
-      // silhueta lateral do tronco: ombros proporcionais ao quadril,
-      // cintura marcada SEM vespa (o aperto anterior de 16% na largura
-      // + 17% na profundidade estrangulava o meio e abria o sulco das
-      // costas), quadril alarga moderado
+      // silhueta do tronco refeita: o aperto é MAIOR em cima (ombros
+      // e costas) e menor na cintura — é isso que mata o V de dorsal
+      // masculino (costas largas afinando pra cintura) e deixa as
+      // laterais quase retas dos ombros à cintura, com o quadril
+      // mais largo que as costas
       let propX = 0, propZ = 0;
-      propX -= 0.13 * gaussT(0.810, 0.055) * suave(0.1, 0.35, tronco + ombro + bracoSuperior);
-      propX -= 0.04 * gaussT(0.745, 0.065) * suave(0.15, 0.4, tronco); // peito
-      propX -= 0.08 * gaussT(0.605, 0.065) * suave(0.2, 0.45, tronco); // cintura marcada, sem vespa
-      propX -= 0.05 * gaussT(0.655, 0.045) * suave(0.2, 0.45, tronco); // abdômen
-      propX += 0.05 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa); // quadril
+      propX -= 0.15 * gaussT(0.805, 0.060) * suave(0.1, 0.35, tronco + ombro + bracoSuperior); // ombros estreitos
+      propX -= 0.05 * gaussT(0.745, 0.060) * suave(0.15, 0.4, tronco); // costas altas/peito sem dorsal
+      propX -= 0.03 * gaussT(0.685, 0.055) * suave(0.15, 0.4, tronco); // meio das costas, lateral reta
+      propX -= 0.09 * gaussT(0.605, 0.065) * suave(0.2, 0.45, tronco); // cintura marcada suave
+      propX -= 0.04 * gaussT(0.655, 0.045) * suave(0.2, 0.45, tronco); // abdômen
+      propX += 0.06 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa); // quadril mais largo que as costas
       propX += 0.02 * gaussT(0.450, 0.050) * suave(0.2, 0.45, coxa + tronco); // coxa alta
-      propX -= 0.16 * faixaSuave(t, 0.815, 0.862, 0.012) *
+      propX -= 0.20 * faixaSuave(t, 0.815, 0.862, 0.012) *
         (1 - suave(0.05, 0.085, lateral)); // pescoço fino
       propX -= 0.11 * gaussT(0.860, 0.022) * suave(0.35, 0.55, cabeca); // mandíbula/queixo
       propX -= 0.035 * gaussT(0.915, 0.050) * suave(0.35, 0.55, cabeca); // cabeça levemente menor
-      // profundidade: tronco levemente mais fino, quadril mantém volume
-      propZ -= 0.07 * gaussT(0.750, 0.070) * suave(0.15, 0.4, tronco);
-      propZ -= 0.08 * gaussT(0.610, 0.060) * suave(0.2, 0.45, tronco);
+      // profundidade: tronco superior bem mais fino (sem trapézio/
+      // dorsal projetando atrás), quadril mantém volume
+      propZ -= 0.13 * gaussT(0.755, 0.065) * suave(0.15, 0.4, tronco);
+      propZ -= 0.09 * gaussT(0.685, 0.055) * suave(0.15, 0.4, tronco);
+      propZ -= 0.07 * gaussT(0.610, 0.060) * suave(0.2, 0.45, tronco);
       propZ += 0.04 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa);
-      propZ -= 0.12 * faixaSuave(t, 0.815, 0.862, 0.012) *
+      propZ -= 0.14 * faixaSuave(t, 0.815, 0.862, 0.012) *
         (1 - suave(0.05, 0.085, lateral));
       let dx = xRel * propX;
       let dz = zRel * propZ;
       // altura levemente menor: pés no chão, topo ~3 cm abaixo
       let dy = -0.032 * escalaM * Math.pow(t, 1.5);
-      // braços proporcionais e lisos: afino leve de 14%/10% em torno
-      // do eixo do braço (22%/16% ainda lia longo e fino no print de
-      // trás) e eixo mais junto do corpo, acompanhando os ombros
-      // mais estreitos; mãos sobem um fio pra não parecer braço longo
+      // slope feminino: a linha dos ombros DESCE do pescoço pra fora
+      // (ombro masculino é reto/alto, com trapézio subindo até a
+      // nuca). A queda cresce com a distância lateral e vale pra
+      // tronco, ombro e topo do braço/manga juntos — o pescoço fino
+      // com os ombros mais baixos lê mais longo. Trapézio baixo: a
+      // faixa junto ao pescoço também desce um pouco, sem degrau.
+      const mascaraOmbro = suave(0.1, 0.4, tronco + ombro + bracoSuperior) *
+        faixaSuave(t, 0.735, 0.875, 0.035);
+      dy -= mascaraOmbro * suave(0.025, 0.115, lateral) *
+        Math.max(0, lateral - 0.025) * 0.16 * altura;
+      dy -= suave(0.15, 0.4, tronco + ombro) *
+        faixaSuave(t, 0.800, 0.875, 0.025) *
+        suave(0.018, 0.060, lateral) * (1 - suave(0.10, 0.14, lateral)) *
+        0.012 * escalaM;
+      // braços proporcionais e lisos acompanhando os ombros novos:
+      // afino leve de 14%/10% em torno do eixo do braço e eixo mais
+      // junto do corpo (ombro estreito com braço afastado lia como
+      // asa); mãos sobem um fio pra não parecer braço longo
       const mascaraBraco = suave(0.15, 0.45, braco);
       if (mascaraBraco > 0) {
-        const eixoBraco = (0.120 +
-          Math.pow(clamp01((0.80 - t) / 0.32), 1.35) * 0.140) * altura;
+        const eixoBraco = (0.112 +
+          Math.pow(clamp01((0.80 - t) / 0.32), 1.35) * 0.132) * altura;
         dx += (xRel - sinal * eixoBraco) * -0.14 * mascaraBraco;
-        dx -= sinal * 0.020 * escalaM * mascaraBraco;
+        dx -= sinal * 0.028 * escalaM * mascaraBraco;
         dz += (zRel - 0.018 * escalaM) * -0.10 * mascaraBraco;
         dy += mascaraBraco * clamp01((0.75 - t) / 0.30) * 0.010 * escalaM;
       }
@@ -1171,9 +1190,12 @@ function pintarRoupa(malha) {
       // omoplatas além de um plano, e o tecido das costas já vem
       // achatado por faixa de altura na base (homem e mulher).
       // Busto é só na frente.
+      // o achatamento cobre também o latíssimo (laterais das costas,
+      // t≈0,66–0,78): é ele que desenha o V masculino sob a camiseta
       const costas = suave(0.2, 0.45, tronco) *
-        suave(-0.10, -0.45, frenteNorm) * gaussT(0.760, 0.090);
-      dz += costas * Math.max(0, -zRel - 0.080 * escalaM) * 0.70;
+        suave(-0.10, -0.45, frenteNorm) * gaussT(0.730, 0.110) *
+        (0.45 + 0.55 * suave(0.030, 0.090, lateral));
+      dz += costas * Math.max(0, -zRel - 0.062 * escalaM) * 0.80;
       // glúteos com curva discreta atrás (projeção menor: o shorts
       // solto não pode marcar)
       const gluteo = suave(0.2, 0.45, tronco + coxa) *
