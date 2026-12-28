@@ -554,21 +554,23 @@ loader.load('assets/human-runner-web.glb', (gltf) => {
 // primitiva pra furar, desalinhar ou brigar com a superfície.
 function pintarRoupa(malha) {
   const geo = malha.geometry;
-  // O GLB web traz POSITION quantizado (Int16 normalizado, -32767..32767).
-  // Deslocar vértice nesse atributo estoura o Int16 no topo da cabeça:
-  // 104 vértices do cabelo passavam de 32767, davam a volta pra y≈-32767
-  // e pousavam no chão entre os pés — os triângulos marrons da cabeça ao
-  // chão eram a "vara" entre as pernas. Desquantiza pra Float32 antes de
-  // pintar/deslocar qualquer coisa.
+  // O GLB web traz POSITION quantizado (Int16 normalizado). O getX/Y/Z
+  // do Three.js JÁ devolve o valor desnormalizado (-1..1) — é esse valor
+  // que a GPU usa e que as inverse bind matrices esperam (a dequantização
+  // pra metros está embutida nelas). O problema era o setXYZ no atributo
+  // normalizado: ele re-quantiza multiplicando por 32767 SEM clamp, e o
+  // deslocamento do cabelo estourava o Int16 no topo da cabeça — 104
+  // vértices davam a volta pra y≈-1 e pousavam no chão entre os pés (a
+  // "vara"). Correção: copiar os valores de getX/Y/Z COMO ESTÃO pra um
+  // Float32 (sem multiplicar por escala nenhuma — multiplicar por
+  // 1/32767 encolhe o personagem a um pontinho). Aí deslocar é seguro.
   const posOriginal = geo.attributes.position;
   if (posOriginal.normalized) {
-    const escala = posOriginal.array instanceof Int16Array ? 1 / 32767
-      : posOriginal.array instanceof Int8Array ? 1 / 127 : 1;
     const flutuante = new Float32Array(posOriginal.count * 3);
     for (let i = 0; i < posOriginal.count; i++) {
-      flutuante[i * 3] = posOriginal.getX(i) * escala;
-      flutuante[i * 3 + 1] = posOriginal.getY(i) * escala;
-      flutuante[i * 3 + 2] = posOriginal.getZ(i) * escala;
+      flutuante[i * 3] = posOriginal.getX(i);
+      flutuante[i * 3 + 1] = posOriginal.getY(i);
+      flutuante[i * 3 + 2] = posOriginal.getZ(i);
     }
     geo.setAttribute('position', new THREE.BufferAttribute(flutuante, 3));
   }
