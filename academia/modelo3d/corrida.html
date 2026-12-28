@@ -666,14 +666,20 @@ function atualizarBotoesPersonalizacao() {
 function aplicarPersonalizacao() {
   atualizarBotoesPersonalizacao();
   const d = personalizacaoDados;
-  if (!d) return; // modelo ainda carregando: pintarRoupa já usa o estado
+  if (!d) { // homem ainda carregando: tom/troca dela funcionam mesmo assim
+    atualizarTomMulher();
+    sincronizarPersonagem();
+    return;
+  }
   const { pos, cores, corBase, fatorPele, fatorSombra, deltaMulher,
     mascaraCabeloLongo, mascaraMangaCurta, mascaraBarraMangaMulher,
     mascaraSobrancelhaMulher,
     mascaraLabiosMulher, soldarNormais } = d;
   // forma: soma/subtrai o delta soldado (ombros, cintura, quadril, busto,
   // cabelo longo) — inclusive nas poses guardadas das mãos
-  const querMulher = personagemMulher;
+  // a mulher agora é um modelo próprio (Female Athlete CC0, ver
+  // carregarMulher): o delta de forma na malha do homem não é mais usado
+  const querMulher = false;
   if (querMulher !== d.mulherAplicada) {
     const sinal = querMulher ? 1 : -1;
     for (let i = 0; i < pos.count; i++)
@@ -725,6 +731,8 @@ function aplicarPersonalizacao() {
     cores.setXYZ(i, tmp.r, tmp.g, tmp.b);
   }
   cores.needsUpdate = true;
+  atualizarTomMulher();
+  sincronizarPersonagem();
 }
 document.querySelectorAll('button.tom').forEach((b) => {
   b.onclick = () => {
@@ -740,12 +748,114 @@ document.getElementById('btnPersonagem').onclick = () => {
 };
 atualizarBotoesPersonalizacao();
 
+// ---------- personagens: homem e mulher são modelos separados ----------
+// Homem: malha anatômica CC0 vestida por pintura nos vértices (acima).
+// Mulher: "Female Athlete" do Grab3D, CC0, já feminina de origem
+// (regata, legging, tênis, rabo de cavalo trançado), walk/run próprios.
+// Deformar o homem pra virar mulher tinha chegado no limite (ombro,
+// dorsal e axila quebravam a cada correção); modelo feminino de
+// origem resolve a silhueta na raiz.
+const personagens = { homem: null, mulher: null };
+let personagemAtivo = 'homem';
+let carregandoMulher = false;
+function ativarPersonagem(qual) {
+  const p = personagens[qual];
+  if (!p) return;
+  personagemAtivo = qual;
+  for (const k in personagens)
+    if (personagens[k]) personagens[k].modelo.visible = k === qual;
+  modelo = p.modelo; mixer = p.mixer; acoes = p.acoes; ossos = p.ossos;
+  for (const nome in acoes) acoes[nome].stop();
+  if (acoes[modo]) acoes[modo].reset().fadeIn(0.3).play();
+}
+function sincronizarPersonagem() {
+  if (personagemMulher) {
+    if (personagens.mulher) {
+      if (personagemAtivo !== 'mulher') ativarPersonagem('mulher');
+    } else carregarMulher();
+  } else if (personagens.homem && personagemAtivo !== 'homem') {
+    ativarPersonagem('homem');
+  }
+}
+// Tom de pele nela: a textura já traz pele, roupa e cabelo pintados;
+// um tint no material inteiro tingiria a roupa junto. O shader abaixo
+// desloca só os texels com cor de pele (vermelho > verde > azul, sem o
+// vermelho saturado da regata coral nem o branco do tênis).
+let uniformTomMulher = null;
+function prepararMaterialMulher(mat) {
+  mat.customProgramCacheKey = () => 'mulher-tom-pele';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.tomPeleMulher = { value: new THREE.Vector3(1, 1, 1) };
+    uniformTomMulher = shader.uniforms.tomPeleMulher;
+    shader.fragmentShader = 'uniform vec3 tomPeleMulher;\n' +
+      shader.fragmentShader.replace('#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float mascaraPele =
+            smoothstep(0.04, 0.12, c.r - c.g) *
+            (1.0 - smoothstep(0.30, 0.45, c.r - c.g)) *
+            smoothstep(0.01, 0.04, c.g - c.b) *
+            (1.0 - smoothstep(0.16, 0.28, c.g - c.b));
+          diffuseColor.rgb = mix(c, c * tomPeleMulher, mascaraPele);
+        }`);
+    atualizarTomMulher();
+  };
+}
+function atualizarTomMulher() {
+  if (!uniformTomMulher) return;
+  // pele dela na textura ≈ tom entre o 2 e o 3; desloca pro tom escolhido
+  const alvo = new THREE.Color(TONS_PELE[tomPele].pele);
+  const base = new THREE.Color(0xa06a48);
+  uniformTomMulher.value.set(alvo.r / base.r, alvo.g / base.g, alvo.b / base.b);
+}
+function carregarMulher() {
+  if (personagens.mulher || carregandoMulher) return;
+  carregandoMulher = true;
+  const btn = document.getElementById('btnPersonagem');
+  btn.disabled = true;
+  btn.textContent = 'Carregando…';
+  loader.load('assets/female-athlete-web.glb', (gltf) => {
+    carregandoMulher = false;
+    btn.disabled = false;
+    const modeloMulher = gltf.scene;
+    // na animação dela os pés ficam ~2-4 cm acima do chão; desce um fio
+    modeloMulher.position.y = -0.025;
+    modeloMulher.traverse((o) => {
+      if (o.isMesh || o.isSkinnedMesh) {
+        prepararMaterialMulher(o.material);
+        o.castShadow = true; o.frustumCulled = false;
+      }
+    });
+    scene.add(modeloMulher);
+    const ossosMulher = {};
+    modeloMulher.traverse((o) => { if (o.isBone) ossosMulher[o.name] = o; });
+    const mixerMulher = new THREE.AnimationMixer(modeloMulher);
+    const acoesMulher = {};
+    for (const clip of gltf.animations)
+      acoesMulher[clip.name] = mixerMulher.clipAction(clip);
+    personagens.mulher = {
+      modelo: modeloMulher, mixer: mixerMulher,
+      acoes: acoesMulher, ossos: ossosMulher
+    };
+    atualizarBotoesPersonalizacao();
+    if (personagemMulher) ativarPersonagem('mulher');
+    else modeloMulher.visible = false;
+    document.getElementById('carregando').style.display = 'none';
+  }, undefined, (erro) => {
+    carregandoMulher = false;
+    btn.disabled = false;
+    atualizarBotoesPersonalizacao();
+    console.error(erro);
+  });
+}
+
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 loader.load('assets/human-runner-web.glb', (gltf) => {
-  modelo = gltf.scene;
-  modelo.position.x = 0; // centro da rua, câmera atrás estilo GTA
-  modelo.traverse((o) => {
+  const modeloHomem = gltf.scene;
+  modeloHomem.position.x = 0; // centro da rua, câmera atrás estilo GTA
+  modeloHomem.traverse((o) => {
     if (o.isMesh || o.isSkinnedMesh) {
       // roupa pintada nos vértices + material fosco sem textura muscular:
       // sem primitivas sobre a malha, nada fura nem briga (z-fighting)
@@ -758,11 +868,23 @@ loader.load('assets/human-runner-web.glb', (gltf) => {
       o.castShadow = true; o.frustumCulled = false;
     }
   });
-  scene.add(modelo);
-  modelo.traverse((o) => { if (o.isBone) ossos[o.name] = o; });
-  mixer = new THREE.AnimationMixer(modelo);
-  for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
-  definirRitmo('walk', 6);
+  scene.add(modeloHomem);
+  const ossosHomem = {};
+  modeloHomem.traverse((o) => { if (o.isBone) ossosHomem[o.name] = o; });
+  const mixerHomem = new THREE.AnimationMixer(modeloHomem);
+  const acoesHomem = {};
+  for (const clip of gltf.animations)
+    acoesHomem[clip.name] = mixerHomem.clipAction(clip);
+  personagens.homem = {
+    modelo: modeloHomem, mixer: mixerHomem,
+    acoes: acoesHomem, ossos: ossosHomem
+  };
+  if (personagemMulher && personagens.mulher) {
+    modeloHomem.visible = false; // ela já está em cena; não rouba o foco
+  } else {
+    ativarPersonagem('homem');
+    definirRitmo(modo, kmh);
+  }
   window.__modeloCarregado = true;
   document.getElementById('carregando').style.display = 'none';
 }, (p) => {
@@ -773,6 +895,7 @@ loader.load('assets/human-runner-web.glb', (gltf) => {
   document.getElementById('carregando').textContent = 'Não consegui carregar o personagem. Confira a conexão e recarregue.';
   console.error(erro);
 });
+if (personagemMulher) carregarMulher();
 
 // Roupa pintada direto nos vértices da malha, por região do corpo:
 // pesos dos ossos (skin weights) + altura na pose de repouso decidem a cor
@@ -2018,7 +2141,7 @@ function animar() {
       mixer.timeScale = escalaTempo;
       // mãos acompanham o ritmo: dedos e torção interpolam junto
       ritmoMaos += ((modo === 'run' ? 1 : 0) - ritmoMaos) * Math.min(1, dt * 2.2);
-      aplicarMaos(ritmoMaos);
+      if (personagemAtivo === 'homem') aplicarMaos(ritmoMaos);
       mixer.update(dt);
       // ajustes finos pós-animação, interpolados pelo ritmoMaos (0 andar,
       // 1 correr) pra mão acompanhar a troca de ritmo sem tranco:
@@ -2029,6 +2152,7 @@ function animar() {
       // - punho neutro, leve flexão só na corrida
       // Os dedos curvam por deformação de vértices (morphMaos), já que
       // o rig não tem ossos de dedos.
+      if (personagemAtivo === 'homem') {
       const freqPasso = modo === 'run' ? 6.4 : 4.2;
       const giroTronco = Math.sin(tempoTotal * freqPasso) * (modo === 'run' ? 0.055 : 0.03);
       if (ossos.Spine) ossos.Spine.rotation.y += giroTronco;
@@ -2046,6 +2170,7 @@ function animar() {
       girarOsso(ossos.RightHand, EIXO_X, -flexaoPunho);
       if (ossos.LeftArm) ossos.LeftArm.rotation.z -= 0.045;
       if (ossos.RightArm) ossos.RightArm.rotation.z += 0.045;
+      }
     }
     atualizarSom(dt);
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
