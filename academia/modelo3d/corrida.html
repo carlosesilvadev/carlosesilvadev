@@ -70,6 +70,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.14;
 document.getElementById('cena').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -87,8 +89,10 @@ const ceu = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 16), new THREE.Shad
 }));
 scene.add(ceu);
 
-scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x8fae7a, 1.05));
-const sol = new THREE.DirectionalLight(0xffe3b3, 2.4);
+scene.add(new THREE.HemisphereLight(0xd8f1ff, 0xa8c686, 1.45));
+const preenchimento = new THREE.DirectionalLight(0xbfe0ff, 0.55);
+preenchimento.position.set(-12, 9, 14); scene.add(preenchimento);
+const sol = new THREE.DirectionalLight(0xffdfae, 2.75);
 sol.position.set(14, 20, -8); sol.castShadow = true;
 sol.shadow.mapSize.set(1024, 1024);
 sol.shadow.camera.left = -7; sol.shadow.camera.right = 7;
@@ -106,7 +110,7 @@ function mesh(geo, material, x = 0, y = 0, z = 0) {
 function texturaPista() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#c65b4e'; g.fillRect(0, 0, 256, 256);           // pista avermelhada
+  g.fillStyle = '#cf6650'; g.fillRect(0, 0, 256, 256);           // pista avermelhada
   g.fillStyle = 'rgba(255,255,255,.85)';
   g.fillRect(10, 0, 7, 256); g.fillRect(239, 0, 7, 256);          // bordas
   g.fillRect(124, 0, 8, 110);                                     // faixa central tracejada
@@ -126,26 +130,29 @@ function faixa(cor, largura, x, y = -0.02) {
   const f = mesh(new THREE.PlaneGeometry(largura, 150), mat(cor, 1), x, y, 45);
   f.rotation.x = -Math.PI / 2; f.castShadow = false; scene.add(f); return f;
 }
-faixa(0x69b96a, 26, -15.1);            // grama/prédios à esquerda
-faixa(0xf2ddae, 7, 5.6);               // areia
-const mar = faixa(0x2e9fd8, 60, 39, -0.06);
-mar.material = new THREE.MeshStandardMaterial({ color: 0x2e9fd8, roughness: 0.25, metalness: 0.1 });
+faixa(0x58b368, 26, -15.1);            // grama/prédios à esquerda
+faixa(0xf6e3b4, 7, 5.6);               // areia clara
+faixa(0xeafcff, 0.55, 9.15, -0.035);   // espuma na beira do mar
+const mar = faixa(0x1598c9, 60, 39, -0.06);
+mar.material = new THREE.MeshStandardMaterial({ color: 0x1598c9, roughness: 0.16, metalness: 0.08, emissive: 0x063d55, emissiveIntensity: 0.35 });
 
 // ---------- cenário que passa (reciclado) ----------
 const passantes = [];
-const troncoMat = mat(0x8a6a4a), folhaMat = mat(0x2f9e5f), posteMat = mat(0x3c4654, 0.5);
+const troncoMat = mat(0x8a6a4a), folhaMat = mat(0x2fae62), folhaMat2 = mat(0x248a4e), posteMat = mat(0x3c4654, 0.5);
 const coresPredio = [0xf6e3c5, 0xf2c9b8, 0xcfe0f4, 0xf7f0d8, 0xe8d5ec, 0xd8ecd8];
 
 function palmeira(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const tronco = mesh(new THREE.CylinderGeometry(0.09, 0.14, 3.4, 8), troncoMat, 0, 1.7, 0);
   tronco.rotation.z = 0.12; g.add(tronco);
-  for (let i = 0; i < 7; i++) {
-    const folha = mesh(new THREE.ConeGeometry(0.32, 2.1, 6), folhaMat, 0.2, 3.55, 0);
-    folha.scale.z = 0.18;
-    const pivo = new THREE.Group(); pivo.position.set(0.2, 3.5, 0);
-    folha.position.set(0.95, 0.25, 0); folha.rotation.z = -1.95;
-    pivo.add(folha); pivo.rotation.y = i / 7 * Math.PI * 2; g.add(pivo);
+  for (let i = 0; i < 9; i++) {
+    // folha oval achatada (esfera alongada): copa cheia, sem espeto de cone
+    const folha = mesh(new THREE.SphereGeometry(1, 12, 8), i % 2 ? folhaMat : folhaMat2);
+    folha.scale.set(1.15, 0.09, 0.30);
+    const pivo = new THREE.Group(); pivo.position.set(0.2, 3.52, 0);
+    folha.position.set(1.0, 0.18 - (i % 3) * 0.07, 0);
+    folha.rotation.z = -0.38 - (i % 3) * 0.13; // caimento natural
+    pivo.add(folha); pivo.rotation.y = i / 9 * Math.PI * 2; g.add(pivo);
   }
   scene.add(g); passantes.push(g); return g;
 }
@@ -208,7 +215,7 @@ loader.load('assets/human-muscles-web.glb', (gltf) => {
       // sem primitivas sobre a malha, nada fura nem briga (z-fighting)
       pintarRoupa(o);
       o.material = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.95, metalness: 0
+        vertexColors: true, roughness: 0.82, metalness: 0
       });
       o.castShadow = true; o.frustumCulled = false;
     }
@@ -243,25 +250,38 @@ function pintarRoupa(malha) {
   const bb = geo.boundingBox;
   const altura = bb.max.y - bb.min.y;
   const centroX = (bb.min.x + bb.max.x) / 2;
+  const centroZ = (bb.min.z + bb.max.z) / 2;
+  const profundidade = Math.max(bb.max.z - bb.min.z, 0.0001);
 
   const CORES = {
-    pele: new THREE.Color(0xc98a5e),
-    regata: new THREE.Color(0x2B5CE6),      // azul do portfólio
+    pele: new THREE.Color(0xe2a878),        // tom quente e claro
+    regata: new THREE.Color(0x245fe8),      // azul vivo do portfólio
     faixa: new THREE.Color(0xffffff),
-    shorts: new THREE.Color(0x14294d),      // azul-marinho
-    tenis: new THREE.Color(0xff7a1a),
+    shorts: new THREE.Color(0x16315f),      // azul-marinho
+    faixaShorts: new THREE.Color(0xdceaff), // faixa lateral clara
+    tenis: new THREE.Color(0xff6a00),       // laranja vivo
     sola: new THREE.Color(0xffffff),
-    meia: new THREE.Color(0xf4f6ff),
-    cabelo: new THREE.Color(0x2a2019)
+    meia: new THREE.Color(0xffffff),
+    cabelo: new THREE.Color(0x33241a)
   };
   const cores = new Float32Array(pos.count * 3);
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  // smoothstep: 0 antes de a, 1 depois de b, degradê suave no meio.
+  // É o que transforma o corte seco (borda espetada) em transição limpa.
+  const suave = (a, b, v) => {
+    const u = clamp01((v - a) / (b - a));
+    return u * u * (3 - 2 * u);
+  };
+  const faixaSuave = (v, ini, fim, margem) =>
+    suave(ini - margem, ini + margem, v) * (1 - suave(fim - margem, fim + margem, v));
 
   for (let i = 0; i < pos.count; i++) {
     // t: 0 nos pés, 1 no topo da cabeça (pose de repouso)
     const t = (pos.getY(i) - bb.min.y) / altura;
     // distância lateral do eixo do corpo, em fração da altura
     const lateral = Math.abs(pos.getX(i) - centroX) / altura;
-    const frente = pos.getZ(i); // +Z é a frente do personagem
+    // frenteNorm: -1 nas costas, +1 na frente do peito
+    const frenteNorm = (pos.getZ(i) - centroZ) / (profundidade / 2);
 
     // soma dos pesos por grupo de ossos
     let tronco = 0, coxa = 0, canela = 0, pe = 0, cabeca = 0, braco = 0;
@@ -276,22 +296,57 @@ function pintarRoupa(malha) {
       else if (/Arm|Hand/.test(nome)) braco += w;
     }
 
-    let cor = CORES.pele;
-    if (pe > 0.35) {
-      // tênis laranja; sola branca na parte de baixo do pé
-      cor = t < 0.012 ? CORES.sola : CORES.tenis;
-    } else if (canela > 0.5 && t < 0.115) {
-      cor = CORES.meia; // meia branca no tornozelo
-    } else if (t >= 0.40 && t < 0.545 && (tronco + coxa) > 0.4 && braco < 0.5) {
-      cor = CORES.shorts; // quadril e coxas até meio da coxa
-    } else if (t >= 0.545 && t < 0.815 && tronco > 0.3 && braco < 0.5 &&
-               lateral < (t > 0.75 ? 0.082 : 0.105)) {
-      // regata azul (alça estreita no ombro, deltoide de fora);
-      // faixa branca fina na barra
-      cor = t < 0.565 ? CORES.faixa : CORES.regata;
-    } else if (cabeca > 0.4 && (t > 0.93 || (t > 0.895 && frente < bb.min.z + (bb.max.z - bb.min.z) * 0.45))) {
-      cor = CORES.cabelo; // topo e parte de trás da cabeça
-    }
+    // Cada peça vira uma "máscara" 0..1 com bordas em degradê curto;
+    // a cor final mistura as camadas nessa ordem (pele por baixo).
+    const cor = CORES.pele.clone();
+    const aplicar = (mascara, corPeca) => {
+      const m = clamp01(mascara);
+      if (m > 0) cor.lerp(corPeca, m);
+    };
+
+    // cabelo: topo da cabeça + parte de trás, com linha suave
+    const mascaraCabelo = suave(0.3, 0.65, cabeca) * Math.max(
+      suave(0.918, 0.948, t),
+      suave(0.885, 0.918, t) * suave(0.15, -0.35, frenteNorm)
+    );
+    aplicar(mascaraCabelo, CORES.cabelo);
+
+    // shorts: quadril e coxas até meio da coxa, barra em degradê
+    const mascaraShorts = suave(0.25, 0.6, tronco + coxa) *
+      (1 - suave(0.3, 0.6, braco)) *
+      faixaSuave(t, 0.405, 0.555, 0.022);
+    aplicar(mascaraShorts, CORES.shorts);
+    // faixa lateral clara do shorts (perto da borda externa da coxa)
+    const mascaraFaixaShorts = mascaraShorts *
+      faixaSuave(lateral, 0.068, 0.098, 0.014) *
+      faixaSuave(t, 0.415, 0.545, 0.018);
+    aplicar(mascaraFaixaShorts, CORES.faixaShorts);
+
+    // regata: recorte natural — gola arredondada (mais baixa no centro do
+    // peito, alça subindo sobre o ombro, cava caindo na lateral)
+    const alca = Math.exp(-Math.pow((lateral - 0.058) / 0.030, 2)); // pico na alça
+    const topoFrente = 0.768 + 0.062 * alca;
+    const topoCostas = 0.792 + 0.040 * alca;
+    const topo = frenteNorm >= 0 ? topoFrente : topoCostas;
+    const larguraMax = 0.108 - 0.030 * suave(0.70, 0.82, t); // estreita subindo
+    const mascaraRegata = suave(0.18, 0.5, tronco) *
+      (1 - suave(0.25, 0.55, braco)) *
+      suave(0.532, 0.562, t) *                       // barra sobre o shorts
+      (1 - suave(topo - 0.020, topo + 0.020, t)) *   // gola/alça em degradê
+      (1 - suave(larguraMax - 0.016, larguraMax + 0.016, lateral)); // cava
+    aplicar(mascaraRegata, CORES.regata);
+    // faixa branca fina na barra da regata
+    aplicar(mascaraRegata * faixaSuave(t, 0.545, 0.568, 0.010), CORES.faixa);
+
+    // meia branca no tornozelo, acima do tênis
+    const mascaraMeia = suave(0.3, 0.65, canela) * faixaSuave(t, 0.072, 0.118, 0.016);
+    aplicar(mascaraMeia, CORES.meia);
+
+    // tênis laranja vivo; sola branca embaixo, transição suave
+    const mascaraTenis = suave(0.18, 0.5, pe);
+    aplicar(mascaraTenis, CORES.tenis);
+    aplicar(mascaraTenis * (1 - suave(0.010, 0.032, t)), CORES.sola);
+
     cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
