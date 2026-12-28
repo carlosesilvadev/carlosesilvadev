@@ -587,6 +587,30 @@ scene.add(folhas);
 
 // ---------- personagem vestido ----------
 let modelo = null, mixer = null, acoes = {}, ossos = {};
+// morph das mãos: poses andar (0) e correr (1) dos vértices dos dedos,
+// interpoladas no loop junto com a troca de ritmo (ver pintarRoupa)
+let morphMaos = null, ritmoMaos = 0;
+function aplicarMaos(t) {
+  if (!morphMaos || Math.abs(t - morphMaos.aplicado) < 0.0005) return;
+  morphMaos.aplicado = t;
+  const { pos, indices, andar, correr } = morphMaos;
+  for (let j = 0; j < indices.length; j++) {
+    const i = indices[j];
+    pos.setXYZ(i,
+      andar[j * 3] + (correr[j * 3] - andar[j * 3]) * t,
+      andar[j * 3 + 1] + (correr[j * 3 + 1] - andar[j * 3 + 1]) * t,
+      andar[j * 3 + 2] + (correr[j * 3 + 2] - andar[j * 3 + 2]) * t);
+  }
+  pos.needsUpdate = true;
+}
+// rotação local pós-animação (o mixer reescreve o quaternion a cada
+// frame, então multiplicar aqui não acumula)
+const EIXO_X = new THREE.Vector3(1, 0, 0);
+const EIXO_Y = new THREE.Vector3(0, 1, 0);
+const _qOsso = new THREE.Quaternion();
+function girarOsso(osso, eixo, angulo) {
+  if (osso) osso.quaternion.multiply(_qOsso.setFromAxisAngle(eixo, angulo));
+}
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 loader.load('assets/human-runner-web.glb', (gltf) => {
@@ -688,6 +712,8 @@ function pintarRoupa(malha) {
   const mascaraRoupaArr = new Float32Array(pos.count);
   const mascaraCamisetaArr = new Float32Array(pos.count);
   const mascaraShortsArr = new Float32Array(pos.count);
+  const pesoMaoEsqArr = new Float32Array(pos.count);
+  const pesoMaoDirArr = new Float32Array(pos.count);
   const aberturaBarraArr = new Float32Array(pos.count);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   // Transição CURTÍSSIMA (milímetros na escala do corpo): só o bastante
@@ -719,6 +745,8 @@ function pintarRoupa(malha) {
       else if (/Arm|Hand/.test(nome)) {
         braco += w;
         if (nome === 'LeftArm' || nome === 'RightArm') bracoSuperior += w;
+        if (nome === 'LeftHand') pesoMaoEsqArr[i] += w;
+        if (nome === 'RightHand') pesoMaoDirArr[i] += w;
       }
     }
 
@@ -1012,6 +1040,106 @@ function pintarRoupa(malha) {
         pos.getZ(i) + desloc[i * 3 + 2]);
   }
   pos.needsUpdate = true;
+
+  // ---- mãos de quem anda/corre (o rig não tem ossos de dedos) ----
+  // Na malha original a mão vem aberta, dedos estendidos e palma pra
+  // frente — mão de quem está parado. Sem ossos de dedos, a posição
+  // natural sai de deformação dos vértices: os dedos curvam pra dentro
+  // (em direção à palma) seguindo um arco a partir da linha dos nós dos
+  // dedos, mais fechados na corrida e relaxados na caminhada. Guardamos
+  // as duas poses (andar/correr) e o loop interpola entre elas junto
+  // com a troca de ritmo. A torção do antebraço/punho (palma pra coxa
+  // na caminhada, polegar pra cima na corrida) é feita nos ossos, no
+  // loop, pós-animação.
+  {
+    // coordenadas da malha são normalizadas uniformes: altura (2) = 1,80 m
+    const escala = altura / 1.8; // metros -> unidades da malha
+    const paraMalha = (p) => [p[0] * escala, bb.min.y + p[1] * escala, p[2] * escala];
+    const paraMetros = (x, y, z) => [x / escala, (y - bb.min.y) / escala, z / escala];
+    const normalizar = (v) => {
+      const l = Math.hypot(v[0], v[1], v[2]) || 1;
+      return [v[0] / l, v[1] / l, v[2] / l];
+    };
+    const cruzar = (a, b) => [
+      a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const ponto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+    // referências medidas na malha original (metros, pose de repouso):
+    // nós dos dedos, ponta do dedo médio e normal da palma por lado
+    const maos = [
+      { lado: 1, pesos: pesoMaoEsqArr, nos: [0.448, 0.862, 0.052],
+        ponta: [0.466, 0.779, 0.065], palma: [-0.05, 0.18, 0.98] },
+      { lado: -1, pesos: pesoMaoDirArr, nos: [-0.448, 0.862, 0.052],
+        ponta: [-0.466, 0.779, 0.065], palma: [0.05, 0.18, 0.98] }
+    ];
+    for (const mao of maos) {
+      mao.eixo = normalizar([mao.ponta[0] - mao.nos[0],
+        mao.ponta[1] - mao.nos[1], mao.ponta[2] - mao.nos[2]]); // punho -> dedos
+      const d = ponto(mao.palma, mao.eixo);
+      mao.normal = normalizar([mao.palma[0] - mao.eixo[0] * d,
+        mao.palma[1] - mao.eixo[1] * d, mao.palma[2] - mao.eixo[2] * d]); // palma
+      mao.lateral = cruzar(mao.eixo, mao.normal);
+    }
+
+    const indices = [];
+    for (let i = 0; i < pos.count; i++)
+      if (pesoMaoEsqArr[i] > 0.05 || pesoMaoDirArr[i] > 0.05) indices.push(i);
+    const base = new Float32Array(indices.length * 3);
+    const andar = new Float32Array(indices.length * 3);
+    const correr = new Float32Array(indices.length * 3);
+
+    // curva os dedos de um vértice: arco de curvatura constante a partir
+    // dos nós; polegar curva pouco e encosta na lateral do indicador
+    const curvar = (p, mao, pesoMao, anguloTotal, fechaDedos) => {
+      const rel = [p[0] - mao.nos[0], p[1] - mao.nos[1], p[2] - mao.nos[2]];
+      const s = ponto(rel, mao.eixo);       // ao longo dos dedos
+      let u = ponto(rel, mao.lateral);      // espalhamento lateral
+      const v = ponto(rel, mao.normal);     // espessura (palma/costas)
+      if (s <= 0.004) return p;
+      const ehPolegar = u * mao.lado < -0.045;
+      const comprimentoDedo = 0.085;
+      const kappa = (anguloTotal / comprimentoDedo) * (ehPolegar ? 0.35 : 1);
+      const phi = kappa * Math.min(s, comprimentoDedo * 1.25);
+      // centro do arco + espessura na normal girada
+      const aoLongo = Math.sin(phi) / kappa + Math.max(0, s - comprimentoDedo * 1.25) * Math.cos(phi);
+      const praPalma = (1 - Math.cos(phi)) / kappa +
+        Math.max(0, s - comprimentoDedo * 1.25) * Math.sin(phi);
+      if (ehPolegar) u += (-0.045 * mao.lado - u) * fechaDedos * 0.45;
+      else u *= 1 - fechaDedos * 0.14; // dedos juntinhos na corrida
+      const q = [0, 1, 2].map((a) => mao.nos[a] + mao.lateral[a] * u +
+        mao.eixo[a] * (aoLongo - v * Math.sin(phi)) +
+        mao.normal[a] * (praPalma + v * Math.cos(phi)));
+      const f = suave(0.35, 0.75, pesoMao);
+      return [0, 1, 2].map((a) => p[a] + (q[a] - p[a]) * f);
+    };
+
+    indices.forEach((i, j) => {
+      base[j * 3] = pos.getX(i); base[j * 3 + 1] = pos.getY(i); base[j * 3 + 2] = pos.getZ(i);
+      const p = paraMetros(pos.getX(i), pos.getY(i), pos.getZ(i));
+      const mao = pesoMaoEsqArr[i] >= pesoMaoDirArr[i] ? maos[0] : maos[1];
+      const pesoMao = Math.max(pesoMaoEsqArr[i], pesoMaoDirArr[i]);
+      // caminhada: dedos relaxados, curva leve; corrida: mão levemente
+      // fechada, como quem segura um ovo sem apertar
+      const pa = paraMalha(curvar(p, mao, pesoMao, 0.55, 0.25));
+      const pc = paraMalha(curvar(p, mao, pesoMao, 1.18, 1));
+      andar.set(pa, j * 3);
+      correr.set(pc, j * 3);
+    });
+    // soldar as poses: duplicados de emenda recebem a mesma posição
+    for (const conjunto of [andar, correr]) {
+      const completo = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        completo[i * 3] = pos.getX(i);
+        completo[i * 3 + 1] = pos.getY(i);
+        completo[i * 3 + 2] = pos.getZ(i);
+      }
+      indices.forEach((i, j) => completo.set(conjunto.subarray(j * 3, j * 3 + 3), i * 3));
+      soldar(completo);
+      indices.forEach((i, j) => conjunto.set(completo.subarray(i * 3, i * 3 + 3), j * 3));
+    }
+    morphMaos = { pos, indices: Int32Array.from(indices), base, andar, correr, aplicado: -1 };
+    aplicarMaos(0); // começa em caminhada, igual ao ritmo inicial
+  }
   geo.computeVertexNormals();
   soldarNormais();
 
@@ -1166,19 +1294,34 @@ function animar() {
       // timeScale e inclinação do corpo suaves na troca de ritmo
       escalaTempo += ((modo === 'run' ? 1.12 : 1.0) - escalaTempo) * Math.min(1, dt * 2.2);
       mixer.timeScale = escalaTempo;
+      // mãos acompanham o ritmo: dedos e torção interpolam junto
+      ritmoMaos += ((modo === 'run' ? 1 : 0) - ritmoMaos) * Math.min(1, dt * 2.2);
+      aplicarMaos(ritmoMaos);
       mixer.update(dt);
-      // ajustes finos pós-animação: cotovelos um pouco mais fechados na
-      // corrida, mãos menos espalmadas e rotação leve do tronco no ritmo
-      // dos passos (o rig não tem ossos de dedos, então a mão gira inteira)
+      // ajustes finos pós-animação, interpolados pelo ritmoMaos (0 andar,
+      // 1 correr) pra mão acompanhar a troca de ritmo sem tranco:
+      // - torção do antebraço+punho em torno do eixo do osso (Y local):
+      //   caminhada palma voltada pra coxa, corrida polegar pra cima;
+      //   esquerda gira +, direita − (eixos locais não são espelhados)
+      // - cotovelo mais fechado na corrida (~90°), solto na caminhada
+      // - punho neutro, leve flexão só na corrida
+      // Os dedos curvam por deformação de vértices (morphMaos), já que
+      // o rig não tem ossos de dedos.
       const freqPasso = modo === 'run' ? 6.4 : 4.2;
       const giroTronco = Math.sin(tempoTotal * freqPasso) * (modo === 'run' ? 0.055 : 0.03);
       if (ossos.Spine) ossos.Spine.rotation.y += giroTronco;
       if (ossos.Spine01) ossos.Spine01.rotation.y += giroTronco * 0.6;
-      const fechaCotovelo = modo === 'run' ? 0.16 : 0.06;
-      if (ossos.LeftForeArm) ossos.LeftForeArm.rotation.x -= fechaCotovelo;
-      if (ossos.RightForeArm) ossos.RightForeArm.rotation.x -= fechaCotovelo;
-      if (ossos.LeftHand) { ossos.LeftHand.rotation.z -= 0.22; ossos.LeftHand.rotation.x -= 0.1; }
-      if (ossos.RightHand) { ossos.RightHand.rotation.z += 0.22; ossos.RightHand.rotation.x -= 0.1; }
+      const torcao = 0.55 + ritmoMaos * 0.32;        // rad, antebraço+punho
+      const fechaCotovelo = 0.04 + ritmoMaos * 0.20;
+      const flexaoPunho = 0.03 + ritmoMaos * 0.09;
+      girarOsso(ossos.LeftForeArm, EIXO_Y, torcao * 0.55);
+      girarOsso(ossos.RightForeArm, EIXO_Y, -torcao * 0.55);
+      girarOsso(ossos.LeftForeArm, EIXO_X, -fechaCotovelo);
+      girarOsso(ossos.RightForeArm, EIXO_X, -fechaCotovelo);
+      girarOsso(ossos.LeftHand, EIXO_Y, torcao * 0.45);
+      girarOsso(ossos.RightHand, EIXO_Y, -torcao * 0.45);
+      girarOsso(ossos.LeftHand, EIXO_X, -flexaoPunho);
+      girarOsso(ossos.RightHand, EIXO_X, -flexaoPunho);
       if (ossos.LeftArm) ossos.LeftArm.rotation.z -= 0.045;
       if (ossos.RightArm) ossos.RightArm.rotation.z += 0.045;
     }
