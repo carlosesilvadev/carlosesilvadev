@@ -874,7 +874,10 @@ function prepararMaterialPele(mat, qual) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tomPele = { value: new THREE.Vector3(1, 1, 1) };
     uniformsTom[qual] = shader.uniforms.tomPele;
-    shader.fragmentShader = 'uniform vec3 tomPele;\n' +
+    shader.vertexShader = 'varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vPosicaoLocal = position; vNormalLocal = normal;');
+    shader.fragmentShader = 'uniform vec3 tomPele; varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
       shader.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
         {
@@ -882,6 +885,58 @@ function prepararMaterialPele(mat, qual) {
           ${qual === 'homem' ? `
           float mascaraPele = 1.0 - smoothstep(0.65, 0.90, diffuseColor.a);
           diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
+          // Tênis dele por posição na pose base. A POSITION do GLB web
+          // é quantizada/normalizada: x/z x0,900 e y de -1..1 -> 0..1,8 m.
+          // Laranja vivo no cabedal, laterais, calcanhar e biqueira;
+          // branco só na sola fina e numa faixa estreita da entressola.
+          vec3 pLocal = vec3(vPosicaoLocal.x * 0.900,
+                             (vPosicaoLocal.y + 1.0) * 0.900,
+                             vPosicaoLocal.z * 0.900);
+          float noPe = step(0.108, abs(pLocal.x)) *
+                       (1.0 - step(0.272, abs(pLocal.x))) *
+                       step(-0.135, pLocal.z) *
+                       (1.0 - step(0.182, pLocal.z)) *
+                       (1.0 - step(0.108, pLocal.y));
+          if (noPe > 0.5) {
+            vec3 laranja = vec3(1.0, 0.30, 0.025);
+            vec3 laranjaEscuro = vec3(0.62, 0.10, 0.008);
+            vec3 branco = vec3(0.90, 0.92, 0.94);
+            vec3 tenis = mix(laranja, laranjaEscuro,
+              smoothstep(0.070, 0.108, pLocal.y) * 0.30 +
+              (1.0 - smoothstep(-0.125, -0.070, pLocal.z)) * 0.28 +
+              smoothstep(0.125, 0.175, pLocal.z) * 0.18);
+            vec3 nLocal = normalize(vNormalLocal);
+            // O pé descalço é baixo nos dedos/calcanhar: altura sozinha
+            // pintava tudo de sola. A normal separa cabedal de sola.
+            float cima = smoothstep(0.16, 0.42, nLocal.y);
+            float calcanhar = smoothstep(0.22, 0.52, -nLocal.z) *
+                              step(0.013, pLocal.y);
+            float lateralSuperior = smoothstep(0.35, 0.65, abs(nLocal.x)) *
+                                    smoothstep(0.027, 0.036, pLocal.y);
+            float biqueira = smoothstep(0.22, 0.52, nLocal.z) *
+                             step(0.075, pLocal.z) * step(0.011, pLocal.y);
+            float cabedal = max(max(cima, calcanhar),
+                                max(lateralSuperior, biqueira));
+            tenis = mix(branco, tenis, cabedal);
+            float faixaLateral = smoothstep(0.45, 0.75, abs(nLocal.x)) *
+              smoothstep(0.040, 0.046, pLocal.y) *
+              (1.0 - smoothstep(0.054, 0.062, pLocal.y)) *
+              smoothstep(-0.080, -0.035, pLocal.z) *
+              (1.0 - smoothstep(0.070, 0.115, pLocal.z));
+            tenis = mix(tenis, branco, faixaLateral * 0.92);
+            float cadarco = smoothstep(0.35, 0.65, nLocal.y) *
+              step(0.012, pLocal.z) * (1.0 - step(0.128, pLocal.z)) *
+              step(0.58, fract(pLocal.z * 52.0));
+            tenis = mix(tenis, vec3(0.07, 0.030, 0.018), cadarco * 0.55);
+            float entressola = smoothstep(0.016, 0.021, pLocal.y) *
+                               (1.0 - smoothstep(0.029, 0.035, pLocal.y)) *
+                               (1.0 - cabedal);
+            tenis = mix(tenis, branco, entressola * 0.92);
+            float sola = (1.0 - smoothstep(0.013, 0.019, pLocal.y)) *
+                         (1.0 - cabedal);
+            tenis = mix(tenis, branco, sola);
+            diffuseColor.rgb = tenis;
+          }
           diffuseColor.a = 1.0;` : `
           float mascaraPele =
             smoothstep(0.04, 0.12, c.r - c.g) *
@@ -902,6 +957,63 @@ function atualizarTom(qual) {
 }
 function atualizarTomHomem() { atualizarTom('homem'); }
 function atualizarTomMulher() { atualizarTom('mulher'); }
+// A animação run original é de tiro: 192 passos/min com o pé em apoio
+// a ~4,7 m/s (homem) / 4,55 m/s (mulher). Só baixar o timeScale pra
+// caber em 9 km/h deixava a cadência lenta. Encurtamos a passada nas
+// pernas (coxa/joelho) e mantemos a cadência viva:
+//   homem:  apoio 2,930 m/s x 0,853 = 2,499 m/s, ~164 passos/min
+//   mulher: apoio 2,817 m/s x 0,888 = 2,501 m/s, ~170 passos/min
+// Na caminhada, passada um fio mais longa e cadência natural:
+//   homem:  apoio 1,606 m/s x 1,038 = 1,667 m/s, ~125 passos/min
+//   mulher: apoio 1,556 m/s x 1,071 = 1,667 m/s, ~129 passos/min
+// Assim o chão anda exatamente kmh/3,6 e o pé em apoio não desliza.
+const AJUSTE_PASSADA = {
+  walk: { coxa: 1.08, joelho: 0.98, braco: 1.00 },
+  run: { coxa: 0.55, joelho: 0.65, braco: 0.84 }
+};
+const CADENCIA = {
+  homem: { walk: 1.038, run: 0.853 },
+  mulher: { walk: 1.071, run: 0.888 }
+};
+function slerpQuatManual(a, b, t, destino) {
+  let bx = b.x, by = b.y, bz = b.z, bw = b.w;
+  let dot = a.x * bx + a.y * by + a.z * bz + a.w * bw;
+  if (dot < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; dot = -dot; }
+  dot = Math.min(1, Math.max(-1, dot));
+  const theta = Math.acos(dot);
+  if (theta < 1e-6) return destino.copy(b);
+  const seno = Math.sin(theta);
+  const ca = Math.sin((1 - t) * theta) / seno;
+  const cb = Math.sin(t * theta) / seno;
+  return destino.set(
+    a.x * ca + bx * cb, a.y * ca + by * cb,
+    a.z * ca + bz * cb, a.w * ca + bw * cb).normalize();
+}
+function ajustarPassada(clips, ossosPersonagem) {
+  const atual = new THREE.Quaternion();
+  const resultado = new THREE.Quaternion();
+  for (const clip of clips) {
+    const ajuste = AJUSTE_PASSADA[clip.name];
+    if (!ajuste) continue;
+    for (const track of clip.tracks) {
+      const corte = track.name.lastIndexOf('.');
+      if (track.name.slice(corte + 1) !== 'quaternion') continue;
+      const nomeOsso = track.name.slice(0, corte);
+      let fator = 1;
+      if (/UpLeg$/.test(nomeOsso)) fator = ajuste.coxa;
+      else if (/Leg$/.test(nomeOsso)) fator = ajuste.joelho;
+      else if (/(Arm|ForeArm|Shoulder)$/.test(nomeOsso)) fator = ajuste.braco;
+      const osso = ossosPersonagem[nomeOsso];
+      if (fator === 1 || !osso) continue;
+      const repouso = osso.quaternion.clone();
+      for (let i = 0; i < track.values.length; i += 4) {
+        atual.fromArray(track.values, i);
+        slerpQuatManual(repouso, atual, fator, resultado);
+        resultado.toArray(track.values, i);
+      }
+    }
+  }
+}
 function carregarMulher() {
   if (personagens.mulher || carregandoMulher) return;
   carregandoMulher = true;
@@ -925,6 +1037,7 @@ function carregarMulher() {
     scene.add(modeloMulher);
     const ossosMulher = {};
     modeloMulher.traverse((o) => { if (o.isBone) ossosMulher[o.name] = o; });
+    ajustarPassada(gltf.animations, ossosMulher);
     const mixerMulher = new THREE.AnimationMixer(modeloMulher);
     const acoesMulher = {};
     for (const clip of gltf.animations)
@@ -963,6 +1076,7 @@ loader.load('assets/man-base-web.glb', (gltf) => {
   scene.add(modeloHomem);
   const ossosHomem = {};
   modeloHomem.traverse((o) => { if (o.isBone) ossosHomem[o.name] = o; });
+  ajustarPassada(gltf.animations, ossosHomem);
   const mixerHomem = new THREE.AnimationMixer(modeloHomem);
   const acoesHomem = {};
   for (const clip of gltf.animations)
@@ -1326,7 +1440,7 @@ addEventListener('resize', () => {
 
 // ---------- loop ----------
 const relogio = new THREE.Clock();
-let tempoTotal = 0, inclinacao = 0, escalaTempo = 1.2, fovAtual = 62, velocidadeAtual = 6 / 3.6;
+let tempoTotal = 0, inclinacao = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
 function animar() {
   requestAnimationFrame(animar);
   const dt = Math.min(relogio.getDelta(), 0.05);
@@ -1341,11 +1455,11 @@ function animar() {
         if (modo === 'walk') definirRitmo('run', 9); else definirRitmo('walk', 6);
       }
     }
-    // chão casado com a passada: velocidade do pé em apoio medida nas
-    // animações (homem walk 1,39 / run 4,16 m/s; mulher 1,34 / 4,01).
-    // Cadência e chão interpolam juntos na troca: sem deslize do pé.
-    const alvoVelocidade = kmh / 3.6 * (modo === 'run' ? 1.35 : 1.0);
-    velocidadeAtual += (alvoVelocidade - velocidadeAtual) * Math.min(1, dt * 1.6);
+    // Chão exatamente na velocidade do HUD: 6 km/h = 1,667 m/s e
+    // 9 km/h = 2,500 m/s. A passada encurtada (AJUSTE_PASSADA) faz o
+    // pé em apoio acompanhar esse chão sem deslizar, com cadência viva.
+    const alvoVelocidade = kmh / 3.6;
+    velocidadeAtual += (alvoVelocidade - velocidadeAtual) * Math.min(1, dt * 2.0);
     const velocidade = velocidadeAtual;
     atualizarTransito(dt, velocidade);
     texAsfalto.offset.y -= velocidade * dt / 6; // textura repete a cada 6 m
@@ -1385,15 +1499,14 @@ function animar() {
     fp.needsUpdate = true;
     if (mixer) {
       // timeScale e inclinação do corpo suaves na troca de ritmo
-      const cadencia = { homem: { walk: 1.20, run: 0.81 }, mulher: { walk: 1.25, run: 0.84 } };
-      escalaTempo += (cadencia[personagemAtivo][modo] - escalaTempo) * Math.min(1, dt * 1.6);
+      escalaTempo += (CADENCIA[personagemAtivo][modo] - escalaTempo) * Math.min(1, dt * 2.0);
       mixer.timeScale = escalaTempo;
       mixer.update(dt);
     }
     atualizarSom(dt);
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
     if (modelo) modelo.rotation.x = inclinacao;
-    const pulsoSombra = 1 + Math.sin(tempoTotal * (modo === 'run' ? 9.5 : 6.2)) * 0.07;
+    const pulsoSombra = 1 + Math.sin(tempoTotal * (modo === 'run' ? 17.2 : 13.0)) * 0.05;
     sombraContato.scale.set(pulsoSombra, pulsoSombra, 1);
     sombraContato.material.opacity = modo === 'run' ? 0.82 : 0.95;
   }
@@ -1405,9 +1518,9 @@ function animar() {
   const fovBase = innerWidth < innerHeight ? 62 : 50;
   fovAtual += ((fovBase + (correndoAgora ? 7 : 0)) - fovAtual) * Math.min(1, dt * 1.8);
   if (Math.abs(camera.fov - fovAtual) > 0.01) { camera.fov = fovAtual; camera.updateProjectionMatrix(); }
-  const balanco = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 6.4 : 4.2)) *
+  const balanco = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 8.6 : 6.5)) *
     (modo === 'run' ? 0.055 : 0.03);
-  const balancoLateral = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 3.2 : 2.1)) * 0.05;
+  const balancoLateral = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 4.3 : 3.25)) * 0.05;
   const distEfetiva = distancia + (correndoAgora ? 0.45 : 0);
   camera.position.set(
     alvo.x + distEfetiva * Math.sin(polar) * Math.sin(azimute) + balancoLateral,
