@@ -13,19 +13,27 @@
   #borda.correndo{border-color:var(--vermelho);animation:pulso 1s ease-in-out infinite}
   @keyframes pulso{50%{border-color:#ff8a8a}}
   .hud{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;
-    background:rgba(10,22,38,.82);color:var(--texto);border:1px solid rgba(110,168,255,.4);border-radius:999px;
+    background:linear-gradient(160deg,rgba(24,44,74,.72),rgba(10,22,38,.82));color:var(--texto);
+    border:1px solid rgba(150,195,255,.42);border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 18px rgba(10,22,38,.28);
     padding:9px 20px;font-weight:800;font-size:16px;white-space:nowrap;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
   .hud small{display:block;text-align:center;font-size:11px;font-weight:600;color:var(--dim)}
   .painel{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;
-    background:rgba(10,22,38,.72);color:var(--texto);border:1px solid rgba(110,168,255,.3);border-radius:18px;
-    padding:9px 10px;backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
-    box-shadow:0 8px 24px rgba(10,22,38,.3);max-width:520px;margin:0 auto}
+    background:linear-gradient(160deg,rgba(24,44,74,.66),rgba(10,22,38,.78));color:var(--texto);
+    border:1px solid rgba(150,195,255,.38);border-radius:20px;
+    padding:9px 10px;backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
+    box-shadow:0 10px 28px rgba(10,22,38,.34),inset 0 1px 0 rgba(255,255,255,.16);max-width:520px;margin:0 auto}
   .linha{display:flex;gap:7px;align-items:center;margin-bottom:7px}
   .linha:last-child{margin-bottom:0}
   .linha button{flex:1}
-  button{appearance:none;border:1px solid rgba(110,168,255,.45);background:rgba(110,168,255,.14);color:var(--texto);
-    border-radius:999px;padding:7px 8px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px;white-space:nowrap}
-  button:active{transform:scale(.97)} button.ativo{background:var(--azul);border-color:var(--azul);color:#fff}
+  button{appearance:none;border:1px solid rgba(150,195,255,.4);
+    background:linear-gradient(180deg,rgba(140,185,255,.22),rgba(110,168,255,.10));color:var(--texto);
+    border-radius:999px;padding:7px 8px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px;white-space:nowrap;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .18s,transform .08s}
+  button:active{transform:scale(.97)}
+  button.ativo{background:linear-gradient(180deg,#3f74f2,var(--azul));border-color:#8db4ff;color:#fff;
+    box-shadow:0 3px 12px rgba(43,92,230,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+  button:focus-visible{outline:2px solid var(--azul-claro);outline-offset:2px}
+  button:disabled{opacity:.55}
   .linha.personalizar{gap:6px}
   .linha.personalizar .rotulo{font-size:11px;font-weight:700;color:var(--dim);white-space:nowrap}
   button.tom{flex:0 0 30px;width:30px;height:30px;min-height:30px;border-radius:50%;padding:0;
@@ -87,6 +95,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -98,6 +107,10 @@ renderer.toneMappingExposure = 1.14;
 document.getElementById('cena').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+{ // reflexo ambiente leve: pele/roupa com vida, sem brilho plástico
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+}
 scene.fog = new THREE.Fog(0xe9e7d2, 55, 145); // névoa quente de fim de tarde
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 260);
 function ajustarFov() { camera.fov = innerWidth < innerHeight ? 62 : 50; camera.updateProjectionMatrix(); }
@@ -130,6 +143,20 @@ sol.shadow.camera.near = 2; sol.shadow.camera.far = 70;
 sol.shadow.radius = 3.2;
 sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.025;
 scene.add(sol);
+{ // halo do sol baixo, somando com o disco do shader do céu
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,244,205,.95)');
+  grad.addColorStop(0.25, 'rgba(255,214,140,.45)');
+  grad.addColorStop(1, 'rgba(255,190,110,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const brilho = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  brilho.position.set(72, 34, -105); brilho.scale.setScalar(62);
+  scene.add(brilho);
+}
 
 const mat = (cor, rough = 0.9) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough });
 function mesh(geo, material, x = 0, y = 0, z = 0) {
@@ -258,7 +285,8 @@ function texturaTexto(texto, fundo, cor, w = 256, h = 64, fonte = 34) {
   return t;
 }
 const texPlaca = texturaTexto('RUA DAS PALMEIRAS', '#14663c', '#ffffff', 512, 72, 40);
-const texNumero = texturaTexto('128', '#f4f1e8', '#26334d', 128, 80, 46);
+const texNumeros = ['96', '128', '142', '210', '37', '305'].map((n) =>
+  texturaTexto(n, '#f4f1e8', '#26334d', 128, 80, 46));
 
 function planoLongo(material, largura, x, y) {
   const p = mesh(new THREE.PlaneGeometry(largura, 180), material, x, y, 58);
@@ -294,7 +322,7 @@ const MATS = {
   telha: new THREE.MeshStandardMaterial({ map: texTelha, roughness: 0.95 }),
   telha2: new THREE.MeshStandardMaterial({ map: texTelha, color: 0xb9a08e, roughness: 0.95 }),
   placa: new THREE.MeshStandardMaterial({ map: texPlaca, roughness: 0.6 }),
-  numero: new THREE.MeshStandardMaterial({ map: texNumero, roughness: 0.6 }),
+  numeros: texNumeros.map((t) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })),
   tijolo: new THREE.MeshStandardMaterial({ map: texTijolo, roughness: 1 }),
   concreto: new THREE.MeshStandardMaterial({ map: texConcreto, roughness: 1 }),
   cercaViva: mat(0x2e6b34), pneu: mat(0x17191c, 0.95), farol: mat(0xfff0b8, 0.3)
@@ -414,9 +442,34 @@ function casa(coleta, lado, z, i) {
   for (let j = 0; j < 10; j++)
     esfera(coleta, MATS.folha2, 0.14, frente - lado * 0.45, 0.2, z - 3.1 + j * 0.62, 1, 0.7, 1);
   // número da casa ao lado da porta + luminária de varanda acesa
-  por(coleta, MATS.numero, new THREE.PlaneGeometry(0.42, 0.27),
+  por(coleta, MATS.numeros[(i + (lado > 0 ? 2 : 0)) % MATS.numeros.length], new THREE.PlaneGeometry(0.42, 0.27),
     frente - lado * 0.06, 1.95, z - 0.95, 0, lado > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
   esfera(coleta, MATS.farol, 0.09, frente - lado * 0.16, 2.32, z - 1.7);
+  // segundo andar ocasional, com janelas acesas de fim de tarde
+  if (i % 3 === 0) {
+    caixa(coleta, parede, 5.6, 2.5, 6.8, x + lado * 0.4, altura + 1.25, z - 0.4);
+    por(coleta, i % 2 ? MATS.telha2 : MATS.telha,
+      geoTelhado(6.4, 1.5, 7.6), x + lado * 0.4, altura + 2.48, z - 0.4);
+    for (const dz of [-2.2, 0.2, 2.4]) {
+      caixa(coleta, MATS.branco, 0.08, 1.1, 1.05, x - lado * 2.42, altura + 1.3, z - 0.4 + dz);
+      caixa(coleta, (i + dz > 0) ? MATS.vidroQuente : MATS.vidro,
+        0.1, 0.92, 0.88, x - lado * 2.44, altura + 1.3, z - 0.4 + dz);
+    }
+  }
+  // carro na entrada da garagem em algumas casas
+  if (i % 2 === 0) {
+    const corGaragem = mat(CORES_CARRO[(i + 2) % CORES_CARRO.length], 0.38);
+    const gx = lado * 8.5, gz = z + 5.15;
+    caixa(coleta, corGaragem, 4.15, 0.55, 1.72, gx, 0.58, gz);
+    caixa(coleta, MATS.vidro, 2.0, 0.55, 1.52, gx + lado * 0.15, 1.08, gz);
+    caixa(coleta, corGaragem, 2.12, 0.1, 1.6, gx + lado * 0.15, 1.4, gz);
+    for (const dx of [-1.4, 1.4]) for (const dz of [-0.78, 0.78]) {
+      cilindro(coleta, MATS.pneu, 0.33, 0.33, 0.22, gx + dx, 0.33, gz + dz, Math.PI / 2, 0, 16);
+      cilindro(coleta, MATS.cromo, 0.16, 0.16, 0.24, gx + dx, 0.33, gz + dz, Math.PI / 2, 0, 12);
+    }
+    caixa(coleta, MATS.farol, 0.06, 0.14, 0.34, gx - lado * 2.09, 0.64, gz - 0.52);
+    caixa(coleta, MATS.farol, 0.06, 0.14, 0.34, gx - lado * 2.09, 0.64, gz + 0.52);
+  }
   // chaminé de tijolo
   caixa(coleta, MATS.tijolo, 0.55, 1.5, 0.55, x + lado * 1.8, altura + 1.15, z - 2.4);
   caixa(coleta, MATS.concreto, 0.72, 0.14, 0.72, x + lado * 1.8, altura + 1.95, z - 2.4);
@@ -509,6 +562,23 @@ for (let i = 0; i < BLOCOS; i++) {
   luminaria(coleta, 0);
   if (i % 3 === 0) carro(coleta, i % 2 ? 1 : -1, 2.4, i);
   if (i % 3 === 2) carro(coleta, i % 2 ? -1 : 1, -3.4, i + 1);
+  // faixa de pedestre ocasional atravessando a rua
+  if (i % 3 === 1) {
+    for (let f = 0; f < 7; f++)
+      caixa(coleta, MATS.branco, 0.62, 0.02, 2.5, -3.05 + f * 1.02, 0.011, -6.2);
+    caixa(coleta, MATS.branco, 7.3, 0.02, 0.34, 0, 0.011, -4.55); // linha de retenção
+  }
+  // arbustos e tufos ao longo da calçada, dos dois lados
+  for (const ladoArbusto of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const az = -5.4 + j * 3.6 + ((i + j) % 3) * 0.5;
+      esfera(coleta, [MATS.cercaViva, MATS.folha, MATS.folha2][(i + j) % 3],
+        0.42 + ((i * 7 + j * 3) % 4) * 0.07, ladoArbusto * 6.45, 0.34, az, 1, 0.78, 1.15);
+      if ((i + j) % 2 === 0)
+        esfera(coleta, mat([0xd94f6a, 0xf2b544, 0xe86a92][(i + j) % 3]),
+          0.1, ladoArbusto * 6.25, 0.58, az + 0.3);
+    }
+  }
   // bueiro redondo + remendo de asfalto no leito da rua
   cilindro(coleta, mat(0x23272c, 0.6), 0.42, 0.42, 0.025, (i % 2 ? 2.45 : -2.45), 0.013, -4.5, 0, 0, 20);
   cilindro(coleta, mat(0x394048, 0.6), 0.34, 0.34, 0.03, (i % 2 ? 2.45 : -2.45), 0.016, -4.5, 0, 0, 20);
@@ -524,6 +594,8 @@ for (let i = 0; i < BLOCOS; i++) {
   if (i % 3 === 1) { // placa de rua original na esquina
     cilindro(coleta, MATS.metal, 0.045, 0.045, 2.9, -5.7, 1.45, -6.6);
     por(coleta, MATS.placa, new THREE.BoxGeometry(1.9, 0.3, 0.04), -5.7, 2.72, -6.6, 0, 0.5, 0);
+    cilindro(coleta, MATS.metal, 0.045, 0.045, 2.9, 5.7, 1.45, 6.4);
+    por(coleta, MATS.placa, new THREE.BoxGeometry(1.9, 0.3, 0.04), 5.7, 2.72, 6.4, 0, -0.5, 0);
   }
   if (i % 4 === 2) { // cone de trânsito + banco na calçada
     por(coleta, mat(0xe8641e), new THREE.ConeGeometry(0.24, 0.62, 14), 4.6, 0.31, 4.2);
@@ -547,36 +619,84 @@ for (let i = 0; i < BLOCOS; i++) {
 }
 
 
-// carro passando na faixa contrária: vem de frente, passa e some;
-// sombra real do sol, faróis acesos de fim de tarde
-const carroPassante = new THREE.Group();
-{
-  const pintura = mat(0x315f9e, 0.32);
-  const corpo = mesh(new THREE.BoxGeometry(1.74, 0.62, 4.3), pintura, 0, 0.62, 0);
-  const cabine = mesh(new THREE.BoxGeometry(1.58, 0.58, 2.15), MATS.vidro, 0, 1.18, 0.12); // cabine atrás do meio: frente é -z
-  carroPassante.add(corpo, cabine);
+// Trânsito coerente: um carro por vez na faixa ao lado (x = +1,0).
+// Na maioria das passagens ele vem na contramão (frente -z, faróis
+// pra câmera); de vez em quando, com a faixa livre, um carro no mesmo
+// sentido ultrapassa o personagem (frente +z, lanternas pra câmera).
+// Nunca os dois juntos, nunca na faixa do personagem (x = -1,0) nem
+// sobre os estacionados (|x| >= 2,01). O som de carro dispara junto
+// com a passagem visual, não mais em timer aleatório.
+function criarCarroTransito(cor, frenteNegativa) {
+  const g = new THREE.Group();
+  const pintura = mat(cor, 0.3);
+  const dir = frenteNegativa ? -1 : 1;
+  g.add(mesh(new THREE.BoxGeometry(1.74, 0.62, 4.3), pintura, 0, 0.62, 0));
+  g.add(mesh(new THREE.BoxGeometry(1.58, 0.58, 2.15), MATS.vidro, 0, 1.18, -dir * 0.12));
+  g.add(mesh(new THREE.BoxGeometry(1.66, 0.09, 2.25), pintura, 0, 1.5, -dir * 0.12));
   for (const dx of [-0.8, 0.8]) for (const dz of [-1.42, 1.42]) {
     const roda = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 18), MATS.pneu, dx, 0.34, dz);
-    roda.rotation.z = Math.PI / 2; carroPassante.add(roda);
+    roda.rotation.z = Math.PI / 2; g.add(roda);
     const calota = mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 14), MATS.cromo, dx, 0.34, dz);
-    calota.rotation.z = Math.PI / 2; carroPassante.add(calota);
+    calota.rotation.z = Math.PI / 2; g.add(calota);
   }
-  const farolMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffdf8a, emissiveIntensity: 1.6, roughness: 0.3 });
+  const farolMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffdf8a, emissiveIntensity: 1.7, roughness: 0.3 });
+  const lanternaMat = new THREE.MeshStandardMaterial({ color: 0xc22e2e, emissive: 0x8f1414, emissiveIntensity: 0.9, roughness: 0.35 });
   for (const dx of [-0.58, 0.58]) {
-    carroPassante.add(mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), farolMat, dx, 0.72, -2.16));
-    carroPassante.add(mesh(new THREE.BoxGeometry(0.42, 0.14, 0.06), mat(0xb83a32, 0.35), dx, 0.74, 2.16));
+    g.add(mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), farolMat, dx, 0.72, dir * 2.16));
+    g.add(mesh(new THREE.BoxGeometry(0.42, 0.14, 0.06), lanternaMat, dx, 0.74, -dir * 2.16));
+    g.add(mesh(new THREE.BoxGeometry(0.12, 0.11, 0.24), pintura, dx * 1.48, 1.1, dir * 0.8));
   }
-  carroPassante.position.set(X_CONTRAMAO, 0, 95); // faixa contrária, longe dos estacionados
-  scene.add(carroPassante);
+  g.add(mesh(new THREE.BoxGeometry(0.52, 0.15, 0.04), MATS.branco, 0, 0.45, -dir * 2.18));
+  g.position.set(X_CONTRAMAO, 0, 400);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+const carroContramao = criarCarroTransito(0x315f9e, true);
+const carroUltrapassa = criarCarroTransito(0xb83a32, false);
+const transito = { ativo: null, espera: 2.5, somTocou: false };
+function atualizarTransito(dt, velocidade) {
+  if (!transito.ativo) {
+    transito.espera -= dt;
+    if (transito.espera <= 0) {
+      // ~1 em 3 passagens é ultrapassagem no mesmo sentido
+      const ultrapassa = Math.random() < 0.34;
+      transito.ativo = ultrapassa ? 'ultrapassa' : 'contramao';
+      transito.somTocou = false;
+      const carro = ultrapassa ? carroUltrapassa : carroContramao;
+      carro.visible = true;
+      carro.position.z = ultrapassa ? -34 : 108; // atrás da câmera / longe à frente
+    }
+    return;
+  }
+  const ultrapassa = transito.ativo === 'ultrapassa';
+  const carro = ultrapassa ? carroUltrapassa : carroContramao;
+  // contramão: fecha a distância; ultrapassagem: ~6 m/s mais rápido
+  carro.position.z += (ultrapassa ? 6.2 : -(velocidade + 7.5)) * dt;
+  // som casado com a passagem: dispara quando o carro está chegando
+  const chegando = ultrapassa
+    ? carro.position.z > -16 && carro.position.z < 2
+    : carro.position.z < 34 && carro.position.z > 2;
+  if (chegando && !transito.somTocou) {
+    transito.somTocou = true;
+    passarCarro();
+  }
+  const saiu = ultrapassa ? carro.position.z > 112 : carro.position.z < -30;
+  if (saiu) {
+    carro.visible = false;
+    transito.ativo = null;
+    transito.espera = 5 + Math.random() * 9; // rua calma entre passagens
+  }
 }
 
 // nuvens low-poly
 const nuvens = [];
 for (let i = 0; i < 8; i++) {
   const g = new THREE.Group();
-  const nuvemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.86, emissive: 0xdfeaf5, emissiveIntensity: 0.35 });
+  const nuvemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.88, emissive: 0xffe9d2, emissiveIntensity: 0.32 });
+  const nuvemSombra = new THREE.MeshStandardMaterial({ color: 0xb9c8dd, roughness: 1, transparent: true, opacity: 0.8, emissive: 0x8fa5c4, emissiveIntensity: 0.22 });
   for (let j = 0; j < 7; j++) {
-    const s = mesh(new THREE.SphereGeometry(1.15 + Math.sin(j * 2.1) * 0.55, 14, 11), nuvemMat,
+    const s = mesh(new THREE.SphereGeometry(1.15 + Math.sin(j * 2.1) * 0.55, 14, 11), j % 3 === 2 ? nuvemSombra : nuvemMat,
       j * 1.25 - 3.6, Math.sin(j * 1.7) * 0.42 + (j === 3 ? 0.55 : 0), Math.cos(j * 2.3) * 0.7);
     s.scale.set(1.35, 0.5, 1); s.castShadow = false; s.receiveShadow = false; g.add(s);
   }
@@ -630,9 +750,27 @@ const folhas = new THREE.Points(folhaGeo, new THREE.PointsMaterial({
   color: 0xf3e2a8, size: 0.055, transparent: true, opacity: 0.75, depthWrite: false
 }));
 scene.add(folhas);
-// Sem AO falso: quem ancora o personagem no chão é a sombra real do
-// sol (castShadow ligado acima). A "vara" entre as pernas era outra
-// coisa: overflow de Int16 no deslocamento do cabelo (histórico da malha antiga).
+// Sombra de contato suave sob os pés, somando com a sombra real do
+// sol: plano DEITADO (rotation.x = -PI/2) com gradiente radial,
+// pulsa de leve com a passada. (A antiga "vara" era overflow de
+// Int16 no cabelo da malha anatômica, não este plano.)
+const sombraContato = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(10,14,20,.5)');
+  grad.addColorStop(0.55, 'rgba(10,14,20,.28)');
+  grad.addColorStop(1, 'rgba(10,14,20,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.7),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c),
+      transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(X_PERSONAGEM, 0.015, 0.1);
+  m.renderOrder = 2;
+  scene.add(m);
+  return m;
+})();
 
 // ---------- personagem vestido ----------
 let modelo = null, mixer = null, acoes = {}, ossos = {};
@@ -779,7 +917,8 @@ function carregarMulher() {
     modeloMulher.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'mulher');
-        o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.88;
+        o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.84;
+        o.material.envMapIntensity = 0.38;
         o.castShadow = true; o.frustumCulled = false;
       }
     });
@@ -816,7 +955,8 @@ loader.load('assets/man-base-web.glb', (gltf) => {
   modeloHomem.traverse((o) => {
     if (o.isMesh || o.isSkinnedMesh) {
       prepararMaterialPele(o.material, 'homem');
-      o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.88;
+      o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.84;
+        o.material.envMapIntensity = 0.38;
       o.castShadow = true; o.frustumCulled = false;
     }
   });
@@ -969,9 +1109,8 @@ function passarCarro() {
   if (!somAtivo()) return;
   const agora = ctxAudio.currentTime + 0.05;
   const dur = 3.6 + Math.random() * 1.2;
-  const direcao = Math.random() < 0.5 ? 1 : -1;
-  const pan = panAudio(-0.85 * direcao);
-  pan.pan.linearRampToValueAtTime(0.85 * direcao, agora + dur);
+  const pan = panAudio(0.75); // faixa ao lado, à direita de quem corre
+  pan.pan.linearRampToValueAtTime(0.25, agora + dur);
   pan.connect(masterAudio);
 
   const ruido = fonteRuido();
@@ -1127,7 +1266,6 @@ document.getElementById('btnSom').onclick = async (e) => {
     // pássaro raro e distante: primeiro canto só depois de um tempo,
     // e os seguintes bem espaçados (pedido do Carlos)
     agendarSom(cantarPassaro, 20000, 45000);
-    agendarSom(passarCarro, 16000, 34000);
   } catch (erro) {
     somLigado = false;
     botao.textContent = '🔇 Som indisponível';
@@ -1140,10 +1278,20 @@ document.addEventListener('visibilitychange', sincronizarAudio);
 
 // ---------- câmera orbitável simples, com balanço leve ----------
 let azimute = Math.PI - 0.06, polar = 1.18, distancia = 6.3, alvoAzimute = Math.PI - 0.06;
+let alvoPolar = 1.18, alvoDistancia = 6.3;
 const alvo = new THREE.Vector3(X_PERSONAGEM, 1.02, 1.25); // personagem na faixa dele, rua aberta à frente
+const VISTAS = {
+  atras:  { azimute: Math.PI - 0.06, polar: 1.18, distancia: 6.3 },
+  lado:   { azimute: Math.PI / 2,    polar: 1.24, distancia: 5.1 },
+  frente: { azimute: 0,              polar: 1.22, distancia: 5.5 }
+};
 document.querySelectorAll('[data-vista]').forEach((b) => {
+  b.classList.toggle('ativo', b.dataset.vista === 'atras');
   b.onclick = () => {
-    alvoAzimute = { atras: Math.PI - 0.06, lado: Math.PI / 2, frente: 0 }[b.dataset.vista];
+    const v = VISTAS[b.dataset.vista];
+    alvoAzimute = v.azimute; alvoPolar = v.polar; alvoDistancia = v.distancia;
+    document.querySelectorAll('[data-vista]').forEach((o) =>
+      o.classList.toggle('ativo', o === b));
   };
 });
 let arrastando = null, pinca = null;
@@ -1153,18 +1301,18 @@ el.addEventListener('pointerdown', (e) => { arrastando = { x: e.clientX, y: e.cl
 addEventListener('pointermove', (e) => {
   if (!arrastando) return;
   azimute = alvoAzimute -= (e.clientX - arrastando.x) * 0.008;
-  polar = THREE.MathUtils.clamp(polar - (e.clientY - arrastando.y) * 0.005, 0.7, 1.45);
+  polar = alvoPolar = THREE.MathUtils.clamp(polar - (e.clientY - arrastando.y) * 0.005, 0.7, 1.45);
   arrastando = { x: e.clientX, y: e.clientY };
 });
 addEventListener('pointerup', () => { arrastando = null; });
 el.addEventListener('wheel', (e) => {
-  distancia = THREE.MathUtils.clamp(distancia + e.deltaY * 0.01, 4, 13);
+  distancia = alvoDistancia = THREE.MathUtils.clamp(distancia + e.deltaY * 0.01, 4, 13);
 }, { passive: true });
 el.addEventListener('touchmove', (e) => {
   if (e.touches.length === 2) {
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
                          e.touches[0].clientY - e.touches[1].clientY);
-    if (pinca) distancia = THREE.MathUtils.clamp(distancia * pinca / d, 4, 13);
+    if (pinca) distancia = alvoDistancia = THREE.MathUtils.clamp(distancia * pinca / d, 4, 13);
     pinca = d;
   }
 }, { passive: true });
@@ -1199,8 +1347,7 @@ function animar() {
     const alvoVelocidade = kmh / 3.6 * (modo === 'run' ? 1.35 : 1.0);
     velocidadeAtual += (alvoVelocidade - velocidadeAtual) * Math.min(1, dt * 1.6);
     const velocidade = velocidadeAtual;
-    carroPassante.position.z -= (velocidade + 7.5) * dt; // contramão
-    if (carroPassante.position.z < -28) carroPassante.position.z = 105;
+    atualizarTransito(dt, velocidade);
     texAsfalto.offset.y -= velocidade * dt / 6; // textura repete a cada 6 m
     texConcreto.offset.y -= velocidade * dt / 3;
     texGrama.offset.y -= velocidade * dt / 3;
@@ -1246,9 +1393,13 @@ function animar() {
     atualizarSom(dt);
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
     if (modelo) modelo.rotation.x = inclinacao;
-    // (sem sombra de contato falsa; a "vara" era overflow de Int16)
+    const pulsoSombra = 1 + Math.sin(tempoTotal * (modo === 'run' ? 9.5 : 6.2)) * 0.07;
+    sombraContato.scale.set(pulsoSombra, pulsoSombra, 1);
+    sombraContato.material.opacity = modo === 'run' ? 0.82 : 0.95;
   }
   azimute += (alvoAzimute - azimute) * Math.min(1, dt * 5);
+  polar += (alvoPolar - polar) * Math.min(1, dt * 4);
+  distancia += (alvoDistancia - distancia) * Math.min(1, dt * 4);
   const correndoAgora = modo === 'run' && !pausado;
   // FOV abre na corrida: sensação de velocidade estilo jogo
   const fovBase = innerWidth < innerHeight ? 62 : 50;
