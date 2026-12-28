@@ -966,8 +966,8 @@ function pintarRoupa(malha) {
       lateralComSinal * 300 + Math.sin(t * 22) * 0.9), 3);
     const dobraDiagonal = Math.pow(0.5 + 0.5 * Math.sin(
       (lateralComSinal * 190 + t * 260) * Math.sign(lateralComSinal || 1)), 3);
-    aplicar(mascaraTronco * (dobraVertical * 0.20 +
-      dobraDiagonal * suave(0.05, 0.10, lateral) * 0.16), CORES.gola);
+    aplicar(mascaraTronco * (dobraVertical * 0.12 +
+      dobraDiagonal * suave(0.05, 0.10, lateral) * 0.10), CORES.gola);
     aplicar(mascaraManga * dobraDiagonal * 0.14, CORES.gola);
     // dobras verticais do shorts (frente e costas da coxa)
     const dobraShorts = Math.pow(0.5 + 0.5 * Math.sin(
@@ -1069,20 +1069,19 @@ function pintarRoupa(malha) {
     mascaraShortsArr[i] = mascaraCalca;
     // barra do shorts levemente aberta (caimento): deslocamento extra
     // perto da barra, somado no volume do tecido
-    aberturaBarraArr[i] = mascaraCalca * faixaSuave(t, 0.375, 0.415, 0.012);
+    aberturaBarraArr[i] = mascaraCalca * faixaSuave(t, 0.375, 0.435, 0.016);
     fatorPeleArr[i] = fatorPele;
     fatorSombraArr[i] = fatorSombra;
     // ---- forma da mulher (delta soldado, somado ao trocar) ----
-    // Mesma malha, delta FORTE e completo (a primeira versão era só
-    // cabelo comprido no corpo masculino e o Carlos reprovou no print):
-    // ombros claramente mais estreitos, braços atléticos e lisos
-    // afinados em torno do eixo do braço (afino moderado: 45% virou
-    // palito no vídeo dele), cintura marcada, quadril mais largo
-    // que a cintura, coxas com curva, panturrilha mais fina, busto
-    // visível de perfil sob a camiseta, costas LISAS (omoplatas
-    // achatadas — o relevo atrás lia como peitos nas costas), pescoço
-    // fino, mandíbula/queixo suaves, cabelo longo com rabo de cavalo
-    // bem visível atrás e altura levemente menor. Atleta, sem caricatura.
+    // Mesma malha, delta completo mas REEQUILIBRADO pra proporção
+    // natural de atleta (print de trás do Carlos: cintura de vespa,
+    // sulco fundo nas costas, ombros largos em cima, braços longos e
+    // finos com veias, pernas fininhas e shorts colado marcando os
+    // glúteos). Ombros proporcionais ao quadril, cintura marcada sem
+    // vespa, costas lisas sem sulco, braços/pernas com volume
+    // atlético e pele lisa, shorts com caimento solto, busto discreto
+    // só na frente, pescoço fino, mandíbula suave, rabo de cavalo e
+    // altura levemente menor. Atleta, sem caricatura.
     {
       const gaussT = (centro, largura) =>
         Math.exp(-Math.pow((t - centro) / largura, 2));
@@ -1090,56 +1089,66 @@ function pintarRoupa(malha) {
       const zRel = pos.getZ(i) - centroZ;
       const sinal = lateralComSinal >= 0 ? 1 : -1;
       const escalaM = altura / 1.8; // metros -> unidades da malha
-      // silhueta lateral do tronco: ombro/peito estreitam, cintura
-      // marca, quadril alarga (medido na malha: ombro 0,39 m, cintura
-      // 0,31 m, quadril 0,34 m -> mulher ~0,33 / 0,25 / 0,38 m)
+      // silhueta lateral do tronco: ombros proporcionais ao quadril,
+      // cintura marcada SEM vespa (o aperto anterior de 16% na largura
+      // + 17% na profundidade estrangulava o meio e abria o sulco das
+      // costas), quadril alarga moderado
       let propX = 0, propZ = 0;
-      propX -= 0.10 * gaussT(0.805, 0.070) * suave(0.1, 0.35, tronco + ombro + bracoSuperior);
-      propX -= 0.07 * gaussT(0.745, 0.065) * suave(0.15, 0.4, tronco); // peito
-      propX -= 0.16 * gaussT(0.605, 0.048) * suave(0.2, 0.45, tronco); // cintura marcada
-      propX -= 0.10 * gaussT(0.655, 0.040) * suave(0.2, 0.45, tronco); // abdômen
-      propX += 0.11 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa); // quadril
-      propX += 0.06 * gaussT(0.450, 0.050) * suave(0.2, 0.45, coxa + tronco); // coxa alta
+      propX -= 0.13 * gaussT(0.810, 0.055) * suave(0.1, 0.35, tronco + ombro + bracoSuperior);
+      propX -= 0.04 * gaussT(0.745, 0.065) * suave(0.15, 0.4, tronco); // peito
+      propX -= 0.08 * gaussT(0.605, 0.065) * suave(0.2, 0.45, tronco); // cintura marcada, sem vespa
+      propX -= 0.05 * gaussT(0.655, 0.045) * suave(0.2, 0.45, tronco); // abdômen
+      propX += 0.05 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa); // quadril
+      propX += 0.02 * gaussT(0.450, 0.050) * suave(0.2, 0.45, coxa + tronco); // coxa alta
       propX -= 0.16 * faixaSuave(t, 0.815, 0.862, 0.012) *
         (1 - suave(0.05, 0.085, lateral)); // pescoço fino
       propX -= 0.11 * gaussT(0.860, 0.022) * suave(0.35, 0.55, cabeca); // mandíbula/queixo
       propX -= 0.035 * gaussT(0.915, 0.050) * suave(0.35, 0.55, cabeca); // cabeça levemente menor
-      // profundidade: tronco mais fino, quadril mantém volume
-      propZ -= 0.12 * gaussT(0.750, 0.070) * suave(0.15, 0.4, tronco);
-      propZ -= 0.17 * gaussT(0.610, 0.050) * suave(0.2, 0.45, tronco);
-      propZ += 0.05 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa);
+      // profundidade: tronco levemente mais fino, quadril mantém volume
+      propZ -= 0.07 * gaussT(0.750, 0.070) * suave(0.15, 0.4, tronco);
+      propZ -= 0.08 * gaussT(0.610, 0.060) * suave(0.2, 0.45, tronco);
+      propZ += 0.04 * gaussT(0.505, 0.055) * suave(0.2, 0.45, tronco + coxa);
       propZ -= 0.12 * faixaSuave(t, 0.815, 0.862, 0.012) *
         (1 - suave(0.05, 0.085, lateral));
       let dx = xRel * propX;
       let dz = zRel * propZ;
       // altura levemente menor: pés no chão, topo ~3 cm abaixo
       let dy = -0.032 * escalaM * Math.pow(t, 1.5);
-      // braços atléticos femininos: afina 22% em torno do eixo do
-      // braço (medido na malha por altura) e aproxima o eixo do corpo;
-      // mãos acompanham. O afino anterior (45%/34%) deixou o braço
-      // palito no vídeo do Carlos — 22%/16% fica entre o palito e o
-      // braço masculino (largura ~0,12 m contra 0,14 m dele), liso.
+      // braços proporcionais e lisos: afino leve de 14%/10% em torno
+      // do eixo do braço (22%/16% ainda lia longo e fino no print de
+      // trás) e eixo mais junto do corpo, acompanhando os ombros
+      // mais estreitos; mãos sobem um fio pra não parecer braço longo
       const mascaraBraco = suave(0.15, 0.45, braco);
       if (mascaraBraco > 0) {
         const eixoBraco = (0.120 +
           Math.pow(clamp01((0.80 - t) / 0.32), 1.35) * 0.140) * altura;
-        dx += (xRel - sinal * eixoBraco) * -0.22 * mascaraBraco;
-        dx -= sinal * 0.012 * escalaM * mascaraBraco;
-        dz += (zRel - 0.018 * escalaM) * -0.16 * mascaraBraco;
+        dx += (xRel - sinal * eixoBraco) * -0.14 * mascaraBraco;
+        dx -= sinal * 0.020 * escalaM * mascaraBraco;
+        dz += (zRel - 0.018 * escalaM) * -0.10 * mascaraBraco;
+        dy += mascaraBraco * clamp01((0.75 - t) / 0.30) * 0.010 * escalaM;
       }
-      // pernas: coxa com curva (quadril alarga, joelho afina) e
-      // panturrilha bem mais fina que a do modelo masculino
+      // pernas com volume atlético: coxa ganha um pouco em torno do
+      // eixo e a panturrilha afina só um fio (antes afinava 30% e a perna
+      // virava palito com veia marcada no print). A suavização forte
+      // soldada da pele apaga veia/separação muscular.
       const mascaraCoxa = suave(0.2, 0.45, coxa);
       if (mascaraCoxa > 0) {
         const eixoCoxa = sinal * 0.056 * altura;
-        dx += (xRel - eixoCoxa) * -0.06 * mascaraCoxa * gaussT(0.34, 0.07);
-        dz += zRel * -0.08 * mascaraCoxa * gaussT(0.38, 0.08);
+        dx += (xRel - eixoCoxa) * 0.04 * mascaraCoxa * gaussT(0.42, 0.10);
+        dz += zRel * 0.03 * mascaraCoxa * gaussT(0.42, 0.10);
       }
       const mascaraCanela = suave(0.2, 0.45, canela);
       if (mascaraCanela > 0) {
         const eixoCanela = sinal * 0.070 * altura;
-        dx += (xRel - eixoCanela) * -0.30 * mascaraCanela;
-        dz += zRel * -0.20 * mascaraCanela;
+        dx += (xRel - eixoCanela) * -0.06 * mascaraCanela * gaussT(0.20, 0.11);
+        dz += zRel * -0.04 * mascaraCanela * gaussT(0.20, 0.11);
+      }
+      // shorts com caimento solto nela: tecido afastado da coxa e do
+      // quadril, sem colar nem marcar os glúteos
+      if (mascaraCalca > 0) {
+        dx += sinal * 0.007 * escalaM * mascaraCalca * suave(0.03, 0.08, lateral);
+        dz += Math.sign(zRel || 1) * 0.008 * escalaM * mascaraCalca *
+          suave(0.25, 0.7, Math.abs(frenteNorm));
       }
       // busto visível sob a camiseta, inclusive de perfil: duas
       // elevações suaves na frente do tronco + sulco leve abaixo
@@ -1149,21 +1158,21 @@ function pintarRoupa(malha) {
       dz += busto * 0.045 * escalaM;
       dz -= suave(0.2, 0.45, tronco) * suave(0.3, 0.7, frenteNorm) *
         gaussT(0.678, 0.022) * 0.010 * escalaM; // abaixo do busto
-      // costas lisas sob a camiseta: achata o relevo das omoplatas/
-      // músculos das costas, que projetava duas protuberâncias atrás
-      // e lia como peitos nas costas no vídeo do Carlos. Puxa a
-      // superfície de trás pra frente proporcional ao quanto ela
-      // projeta além do plano médio das costas + um empurrão extra
-      // bem na zona das omoplatas. Busto é só na frente.
+      // costas lisas sob a camiseta, SEM sulco central: achata o
+      // relevo das omoplatas de forma UNIFORME (o empurrão extra só
+      // nas omoplatas da versão anterior cavava o meio e abria o
+      // sulco fundo do print) e preenche levemente a linha da
+      // coluna pra trás. Busto é só na frente.
       const costas = suave(0.2, 0.45, tronco) *
-        suave(-0.10, -0.45, frenteNorm) * gaussT(0.760, 0.075);
-      dz += costas * (Math.max(0, -zRel - 0.055 * escalaM) * 0.35 +
-        Math.exp(-Math.pow((lateral - 0.052) / 0.040, 2)) * 0.012 * escalaM);
-      // glúteos com curva atrás, combinando com o quadril mais largo
+        suave(-0.10, -0.45, frenteNorm) * gaussT(0.760, 0.090);
+      dz += costas * Math.max(0, -zRel - 0.045 * escalaM) * 0.45;
+      dz -= costas * Math.exp(-Math.pow(lateral / 0.032, 2)) * 0.010 * escalaM;
+      // glúteos com curva discreta atrás (projeção menor: o shorts
+      // solto não pode marcar)
       const gluteo = suave(0.2, 0.45, tronco + coxa) *
         suave(-0.15, -0.55, frenteNorm) * gaussT(0.505, 0.048) *
         Math.exp(-Math.pow((lateral - 0.055) / 0.042, 2));
-      dz -= gluteo * 0.024 * escalaM;
+      dz -= gluteo * 0.012 * escalaM;
       // cabelo longo com rabo de cavalo bem visível: o cabelo de trás
       // desce junto até o meio das costas, afastado do corpo, e as
       // laterais descem até os ombros
@@ -1299,9 +1308,9 @@ function pintarRoupa(malha) {
   // duplicados das emendas nunca divergem (sem rachaduras).
   const forcaSuavizacao = (i) => Math.max(
     0.16 * mascaraPeleArr[i],
-    0.38 * mascaraPeleForteArr[i],
-    0.46 * mascaraRoupaArr[i]);
-  for (let iteracao = 0; iteracao < 7; iteracao++) {
+    0.44 * mascaraPeleForteArr[i],
+    0.50 * mascaraRoupaArr[i]);
+  for (let iteracao = 0; iteracao < 9; iteracao++) {
     for (const fator of [1, -1.06]) { // lambda, depois mu (anti-encolhimento)
       const { soma, conta } = acumularVizinhos(pos);
       const novos = new Float32Array(pos.count * 3);
@@ -1329,11 +1338,11 @@ function pintarRoupa(malha) {
     const desloc = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       // roupa solta de corrida, não segunda pele: camiseta ~1 cm pra
-      // fora, shorts um pouco menos + barra aberta; máscaras fazem a
-      // transição suave em gola/mangas/barra
+      // fora, shorts bem afastado + barra aberta (colado marcava os
+      // glúteos no print); máscaras fazem a transição nas bordas
       const d = altura * Math.max(0.0042 * mascaraCabeloArr[i],
         0.0058 * mascaraCamisetaArr[i],
-        0.0050 * mascaraShortsArr[i] + 0.0032 * aberturaBarraArr[i]);
+        0.0085 * mascaraShortsArr[i] + 0.0050 * aberturaBarraArr[i]);
       desloc[i * 3] = normais.getX(i) * d;
       desloc[i * 3 + 1] = normais.getY(i) * d;
       desloc[i * 3 + 2] = normais.getZ(i) * d;
