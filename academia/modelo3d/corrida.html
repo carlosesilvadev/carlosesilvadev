@@ -649,8 +649,6 @@ let tomPele = parseInt(lerPreferencia('corrida:tomPele', '2'), 10);
 if (!Number.isFinite(tomPele) || tomPele < 2) tomPele = 2;
 if (tomPele > 4) tomPele = 4;
 let personagemMulher = lerPreferencia('corrida:personagem', 'homem') === 'mulher';
-// preenchido por pintarRoupa: cores base, fatores de pele, delta de forma
-let personalizacaoDados = null;
 
 function atualizarBotoesPersonalizacao() {
   document.querySelectorAll('button.tom').forEach((b) => {
@@ -665,72 +663,7 @@ function atualizarBotoesPersonalizacao() {
 }
 function aplicarPersonalizacao() {
   atualizarBotoesPersonalizacao();
-  const d = personalizacaoDados;
-  if (!d) { // homem ainda carregando: tom/troca dela funcionam mesmo assim
-    atualizarTomMulher();
-    sincronizarPersonagem();
-    return;
-  }
-  const { pos, cores, corBase, fatorPele, fatorSombra, deltaMulher,
-    mascaraCabeloLongo, mascaraMangaCurta, mascaraBarraMangaMulher,
-    mascaraSobrancelhaMulher,
-    mascaraLabiosMulher, soldarNormais } = d;
-  // forma: soma/subtrai o delta soldado (ombros, cintura, quadril, busto,
-  // cabelo longo) — inclusive nas poses guardadas das mãos
-  // a mulher agora é um modelo próprio (Female Athlete CC0, ver
-  // carregarMulher): o delta de forma na malha do homem não é mais usado
-  const querMulher = false;
-  if (querMulher !== d.mulherAplicada) {
-    const sinal = querMulher ? 1 : -1;
-    for (let i = 0; i < pos.count; i++)
-      pos.setXYZ(i,
-        pos.getX(i) + sinal * deltaMulher[i * 3],
-        pos.getY(i) + sinal * deltaMulher[i * 3 + 1],
-        pos.getZ(i) + sinal * deltaMulher[i * 3 + 2]);
-    if (morphMaos) {
-      for (const conjunto of [morphMaos.base, morphMaos.andar, morphMaos.correr])
-        morphMaos.indices.forEach((i, j) => {
-          conjunto[j * 3] += sinal * deltaMulher[i * 3];
-          conjunto[j * 3 + 1] += sinal * deltaMulher[i * 3 + 1];
-          conjunto[j * 3 + 2] += sinal * deltaMulher[i * 3 + 2];
-        });
-    }
-    d.mulherAplicada = querMulher;
-    pos.needsUpdate = true;
-    d.geo.computeVertexNormals();
-    soldarNormais();
-  }
-  // cor: parte da cor base pintada e desloca só a parcela de pele/sombra
-  // pro tom escolhido; na mulher, cabelo longo e manga mais curta por cima
-  const peleNova = new THREE.Color(TONS_PELE[tomPele].pele);
-  const sombraNova = new THREE.Color(TONS_PELE[tomPele].sombra);
-  const peleBase = new THREE.Color(TONS_PELE[2].pele);
-  const sombraBase = new THREE.Color(TONS_PELE[2].sombra);
-  const cabelo = new THREE.Color(0x241812);
-  const sobrancelha = new THREE.Color(0x1d120c);
-  const labios = new THREE.Color(0xb06a5e);
-  const tmp = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    tmp.setRGB(
-      corBase[i * 3] + (peleNova.r - peleBase.r) * fatorPele[i] +
-        (sombraNova.r - sombraBase.r) * fatorSombra[i],
-      corBase[i * 3 + 1] + (peleNova.g - peleBase.g) * fatorPele[i] +
-        (sombraNova.g - sombraBase.g) * fatorSombra[i],
-      corBase[i * 3 + 2] + (peleNova.b - peleBase.b) * fatorPele[i] +
-        (sombraNova.b - sombraBase.b) * fatorSombra[i]);
-    if (querMulher) {
-      if (mascaraMangaCurta[i] > 0) tmp.lerp(peleNova, Math.min(1, mascaraMangaCurta[i]));
-      if (mascaraBarraMangaMulher[i] > 0)
-        tmp.lerp(new THREE.Color(0xf5f7fa), Math.min(1, mascaraBarraMangaMulher[i]));
-      if (mascaraCabeloLongo[i] > 0) tmp.lerp(cabelo, Math.min(1, mascaraCabeloLongo[i]));
-      if (mascaraSobrancelhaMulher[i] > 0)
-        tmp.lerp(sobrancelha, Math.min(1, mascaraSobrancelhaMulher[i]) * 0.85);
-      if (mascaraLabiosMulher[i] > 0)
-        tmp.lerp(labios, Math.min(1, mascaraLabiosMulher[i]) * 0.55);
-    }
-    cores.setXYZ(i, tmp.r, tmp.g, tmp.b);
-  }
-  cores.needsUpdate = true;
+  atualizarTomHomem();
   atualizarTomMulher();
   sincronizarPersonagem();
 }
@@ -749,12 +682,12 @@ document.getElementById('btnPersonagem').onclick = () => {
 atualizarBotoesPersonalizacao();
 
 // ---------- personagens: homem e mulher são modelos separados ----------
-// Homem: malha anatômica CC0 vestida por pintura nos vértices (acima).
+// Homem: "Man Base Mesh" do Grab3D, CC0 (camiseta, shorts, walk/run
+// próprios; tênis e camiseta azul por shader, ver prepararMaterialPele).
 // Mulher: "Female Athlete" do Grab3D, CC0, já feminina de origem
 // (regata, legging, tênis, rabo de cavalo trançado), walk/run próprios.
-// Deformar o homem pra virar mulher tinha chegado no limite (ombro,
-// dorsal e axila quebravam a cada correção); modelo feminino de
-// origem resolve a silhueta na raiz.
+// Os dois nascem com corpo/roupa/textura no mesmo padrão; deformar a
+// malha anatômica antiga tinha chegado no limite.
 const personagens = { homem: null, mulher: null };
 let personagemAtivo = 'homem';
 let carregandoMulher = false;
@@ -777,17 +710,25 @@ function sincronizarPersonagem() {
     ativarPersonagem('homem');
   }
 }
-// Tom de pele nela: a textura já traz pele, roupa e cabelo pintados;
-// um tint no material inteiro tingiria a roupa junto. O shader abaixo
-// desloca só os texels com cor de pele (vermelho > verde > azul, sem o
-// vermelho saturado da regata coral nem o branco do tênis).
-let uniformTomMulher = null;
-function prepararMaterialMulher(mat) {
-  mat.customProgramCacheKey = () => 'mulher-tom-pele';
+// Tom de pele nos dois: a textura já traz pele, roupa e cabelo
+// pintados; um tint no material inteiro tingiria a roupa junto. O
+// shader desloca só os texels com cor de pele (vermelho > verde > azul,
+// sem vermelho saturado de roupa nem branco de tênis). No homem, o
+// mesmo shader pinta a camiseta de azul e os pés descalços de tênis
+// laranja com sola branca (posição local na pose de repouso).
+const uniformsTom = { homem: null, mulher: null };
+const BASE_PELE = { homem: 0xd79e88, mulher: 0xa06a48 };
+function prepararMaterialPele(mat, qual) {
+  mat.customProgramCacheKey = () => 'tom-pele-' + qual;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.tomPeleMulher = { value: new THREE.Vector3(1, 1, 1) };
-    uniformTomMulher = shader.uniforms.tomPeleMulher;
-    shader.fragmentShader = 'uniform vec3 tomPeleMulher;\n' +
+    shader.uniforms.tomPele = { value: new THREE.Vector3(1, 1, 1) };
+    uniformsTom[qual] = shader.uniforms.tomPele;
+    if (qual === 'homem') {
+      shader.vertexShader = 'varying vec3 vPosLocal;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n vPosLocal = position;');
+      shader.fragmentShader = 'varying vec3 vPosLocal;\n' + shader.fragmentShader;
+    }
+    shader.fragmentShader = 'uniform vec3 tomPele;\n' +
       shader.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
         {
@@ -797,18 +738,36 @@ function prepararMaterialMulher(mat) {
             (1.0 - smoothstep(0.30, 0.45, c.r - c.g)) *
             smoothstep(0.01, 0.04, c.g - c.b) *
             (1.0 - smoothstep(0.16, 0.28, c.g - c.b));
-          diffuseColor.rgb = mix(c, c * tomPeleMulher, mascaraPele);
+          diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
+          ${qual === 'homem' ? `
+          // camiseta taupe (cinza quente dessaturado no tronco) -> azul
+          float saturacao = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+          float mascaraCamiseta =
+            smoothstep(0.98, 1.06, vPosLocal.y) *
+            (1.0 - smoothstep(1.42, 1.50, vPosLocal.y)) *
+            (1.0 - smoothstep(0.05, 0.11, saturacao)) *
+            smoothstep(0.10, 0.20, c.r);
+          float luz = dot(c, vec3(0.333));
+          diffuseColor.rgb = mix(diffuseColor.rgb,
+            vec3(0.10, 0.34, 0.78) * (0.35 + luz * 1.5), mascaraCamiseta);
+          // pés descalços -> tênis laranja, sola branca embaixo
+          float mascaraTenis = 1.0 - smoothstep(0.075, 0.105, vPosLocal.y);
+          vec3 corTenis = mix(vec3(1.0, 0.42, 0.02), vec3(0.95),
+            1.0 - smoothstep(0.018, 0.032, vPosLocal.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, corTenis, mascaraTenis);` : ''}
         }`);
-    atualizarTomMulher();
+    atualizarTom(qual);
   };
 }
-function atualizarTomMulher() {
-  if (!uniformTomMulher) return;
-  // pele dela na textura ≈ tom entre o 2 e o 3; desloca pro tom escolhido
+function atualizarTom(qual) {
+  const uniform = uniformsTom[qual];
+  if (!uniform) return;
   const alvo = new THREE.Color(TONS_PELE[tomPele].pele);
-  const base = new THREE.Color(0xa06a48);
-  uniformTomMulher.value.set(alvo.r / base.r, alvo.g / base.g, alvo.b / base.b);
+  const base = new THREE.Color(BASE_PELE[qual]);
+  uniform.value.set(alvo.r / base.r, alvo.g / base.g, alvo.b / base.b);
 }
+function atualizarTomHomem() { atualizarTom('homem'); }
+function atualizarTomMulher() { atualizarTom('mulher'); }
 function carregarMulher() {
   if (personagens.mulher || carregandoMulher) return;
   carregandoMulher = true;
@@ -823,7 +782,7 @@ function carregarMulher() {
     modeloMulher.position.y = -0.025;
     modeloMulher.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
-        prepararMaterialMulher(o.material);
+        prepararMaterialPele(o.material, 'mulher');
         o.castShadow = true; o.frustumCulled = false;
       }
     });
@@ -852,19 +811,12 @@ function carregarMulher() {
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
-loader.load('assets/human-runner-web.glb', (gltf) => {
+loader.load('assets/man-base-web.glb', (gltf) => {
   const modeloHomem = gltf.scene;
   modeloHomem.position.x = 0; // centro da rua, câmera atrás estilo GTA
   modeloHomem.traverse((o) => {
     if (o.isMesh || o.isSkinnedMesh) {
-      // roupa pintada nos vértices + material fosco sem textura muscular:
-      // sem primitivas sobre a malha, nada fura nem briga (z-fighting)
-      pintarRoupa(o);
-      aplicarPersonalizacao(); // tom de pele e homem/mulher salvos no aparelho
-      o.material = new THREE.MeshStandardMaterial({
-        // fosco de verdade: sem brilho plástico nas pernas/braços
-        vertexColors: true, roughness: 0.97, metalness: 0, envMapIntensity: 0
-      });
+      prepararMaterialPele(o.material, 'homem');
       o.castShadow = true; o.frustumCulled = false;
     }
   });
@@ -2141,36 +2093,7 @@ function animar() {
       mixer.timeScale = escalaTempo;
       // mãos acompanham o ritmo: dedos e torção interpolam junto
       ritmoMaos += ((modo === 'run' ? 1 : 0) - ritmoMaos) * Math.min(1, dt * 2.2);
-      if (personagemAtivo === 'homem') aplicarMaos(ritmoMaos);
       mixer.update(dt);
-      // ajustes finos pós-animação, interpolados pelo ritmoMaos (0 andar,
-      // 1 correr) pra mão acompanhar a troca de ritmo sem tranco:
-      // - torção do antebraço+punho em torno do eixo do osso (Y local):
-      //   caminhada palma voltada pra coxa, corrida polegar pra cima;
-      //   esquerda gira +, direita − (eixos locais não são espelhados)
-      // - cotovelo mais fechado na corrida (~90°), solto na caminhada
-      // - punho neutro, leve flexão só na corrida
-      // Os dedos curvam por deformação de vértices (morphMaos), já que
-      // o rig não tem ossos de dedos.
-      if (personagemAtivo === 'homem') {
-      const freqPasso = modo === 'run' ? 6.4 : 4.2;
-      const giroTronco = Math.sin(tempoTotal * freqPasso) * (modo === 'run' ? 0.055 : 0.03);
-      if (ossos.Spine) ossos.Spine.rotation.y += giroTronco;
-      if (ossos.Spine01) ossos.Spine01.rotation.y += giroTronco * 0.6;
-      const torcao = 0.55 + ritmoMaos * 0.32;        // rad, antebraço+punho
-      const fechaCotovelo = 0.04 + ritmoMaos * 0.20;
-      const flexaoPunho = 0.03 + ritmoMaos * 0.09;
-      girarOsso(ossos.LeftForeArm, EIXO_Y, torcao * 0.55);
-      girarOsso(ossos.RightForeArm, EIXO_Y, -torcao * 0.55);
-      girarOsso(ossos.LeftForeArm, EIXO_X, -fechaCotovelo);
-      girarOsso(ossos.RightForeArm, EIXO_X, -fechaCotovelo);
-      girarOsso(ossos.LeftHand, EIXO_Y, torcao * 0.45);
-      girarOsso(ossos.RightHand, EIXO_Y, -torcao * 0.45);
-      girarOsso(ossos.LeftHand, EIXO_X, -flexaoPunho);
-      girarOsso(ossos.RightHand, EIXO_X, -flexaoPunho);
-      if (ossos.LeftArm) ossos.LeftArm.rotation.z -= 0.045;
-      if (ossos.RightArm) ossos.RightArm.rotation.z += 0.045;
-      }
     }
     atualizarSom(dt);
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
