@@ -683,7 +683,8 @@ atualizarBotoesPersonalizacao();
 
 // ---------- personagens: homem e mulher são modelos separados ----------
 // Homem: "Man Base Mesh" do Grab3D, CC0 (camiseta, shorts, walk/run
-// próprios; tênis e camiseta azul por shader, ver prepararMaterialPele).
+// próprios; textura recolorida offline: camiseta azul, shorts escuro e
+// tênis laranja de sola branca só nos pés).
 // Mulher: "Female Athlete" do Grab3D, CC0, já feminina de origem
 // (regata, legging, tênis, rabo de cavalo trançado), walk/run próprios.
 // Os dois nascem com corpo/roupa/textura no mesmo padrão; deformar a
@@ -711,50 +712,34 @@ function sincronizarPersonagem() {
   }
 }
 // Tom de pele nos dois: a textura já traz pele, roupa e cabelo
-// pintados; um tint no material inteiro tingiria a roupa junto. O
-// shader desloca só os texels com cor de pele (vermelho > verde > azul,
-// sem vermelho saturado de roupa nem branco de tênis). No homem, o
-// mesmo shader pinta a camiseta de azul e os pés descalços de tênis
-// laranja com sola branca (posição local na pose de repouso).
+// pintados; um tint no material inteiro tingiria a roupa junto.
+// Homem: a classificação foi assada offline na textura por região/UV
+// (geometria + cor original) — pele tem alfa 128, todo o resto alfa
+// 255; o shader só lê essa máscara, sem adivinhar cor nem posição.
+// Mulher: segue a máscara por cor de pele (vermelho > verde > azul,
+// sem vermelho saturado de roupa nem branco de tênis), intacta.
 const uniformsTom = { homem: null, mulher: null };
-const BASE_PELE = { homem: 0xd79e88, mulher: 0xa06a48 };
+const BASE_PELE = { homem: 0xdca588, mulher: 0xa06a48 };
 function prepararMaterialPele(mat, qual) {
   mat.customProgramCacheKey = () => 'tom-pele-' + qual;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tomPele = { value: new THREE.Vector3(1, 1, 1) };
     uniformsTom[qual] = shader.uniforms.tomPele;
-    if (qual === 'homem') {
-      shader.vertexShader = 'varying vec3 vPosLocal;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\n vPosLocal = position;');
-      shader.fragmentShader = 'varying vec3 vPosLocal;\n' + shader.fragmentShader;
-    }
     shader.fragmentShader = 'uniform vec3 tomPele;\n' +
       shader.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
         {
           vec3 c = diffuseColor.rgb;
+          ${qual === 'homem' ? `
+          float mascaraPele = 1.0 - smoothstep(0.65, 0.90, diffuseColor.a);
+          diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
+          diffuseColor.a = 1.0;` : `
           float mascaraPele =
             smoothstep(0.04, 0.12, c.r - c.g) *
             (1.0 - smoothstep(0.30, 0.45, c.r - c.g)) *
             smoothstep(0.01, 0.04, c.g - c.b) *
             (1.0 - smoothstep(0.16, 0.28, c.g - c.b));
-          diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
-          ${qual === 'homem' ? `
-          // camiseta taupe (cinza quente dessaturado no tronco) -> azul
-          float saturacao = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-          float mascaraCamiseta =
-            smoothstep(0.98, 1.06, vPosLocal.y) *
-            (1.0 - smoothstep(1.42, 1.50, vPosLocal.y)) *
-            (1.0 - smoothstep(0.05, 0.11, saturacao)) *
-            smoothstep(0.10, 0.20, c.r);
-          float luz = dot(c, vec3(0.333));
-          diffuseColor.rgb = mix(diffuseColor.rgb,
-            vec3(0.10, 0.34, 0.78) * (0.35 + luz * 1.5), mascaraCamiseta);
-          // pés descalços -> tênis laranja, sola branca embaixo
-          float mascaraTenis = 1.0 - smoothstep(0.075, 0.105, vPosLocal.y);
-          vec3 corTenis = mix(vec3(1.0, 0.42, 0.02), vec3(0.95),
-            1.0 - smoothstep(0.018, 0.032, vPosLocal.y));
-          diffuseColor.rgb = mix(diffuseColor.rgb, corTenis, mascaraTenis);` : ''}
+          diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);`}
         }`);
     atualizarTom(qual);
   };
