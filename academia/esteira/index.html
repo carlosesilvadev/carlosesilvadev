@@ -528,6 +528,41 @@
   .auth-msg.erro{color:#dc2626} .auth-msg.ok{color:var(--done)}
   .auth-links{display:flex; justify-content:space-between; gap:10px; margin-top:14px; flex-wrap:wrap}
   .auth-link{border:0; background:transparent; color:var(--accent); font-weight:700; padding:8px 2px; min-height:44px}
+
+  /* Passaporte de cenarios + conquistas (passaporte-v1) */
+  .pass-sub{margin:14px 0 8px; font-size:13px; font-weight:800; letter-spacing:.04em;
+    text-transform:uppercase; color:var(--dim)}
+  .pass-stamps{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .stamp{position:relative; border-radius:16px; padding:8px; text-align:left;
+    background:var(--glass-soft); border:1px solid var(--glass-border);
+    backdrop-filter:blur(10px) saturate(1.4); -webkit-backdrop-filter:blur(10px) saturate(1.4)}
+  .stamp img{width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:10px; display:block}
+  .stamp-name{margin:8px 2px 0; font-size:14px; font-weight:800; line-height:1.2}
+  .stamp-place{margin:1px 2px 0; font-size:11px; color:var(--dim); line-height:1.25}
+  .stamp-meta{margin:6px 2px 2px; font-size:11px; font-weight:700; color:var(--accent); line-height:1.35}
+  .stamp.locked img{filter:grayscale(1); opacity:.45}
+  .stamp.locked .stamp-meta{color:var(--dim); font-weight:600}
+  .stamp-badge{position:absolute; top:14px; right:14px; width:26px; height:26px; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:rgba(10,22,42,.55); color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.55); backdrop-filter:blur(6px)}
+  .stamp.earned{box-shadow:inset 0 0 0 1.5px var(--accent)}
+  .stamp.earned .stamp-badge{background:var(--accent); color:var(--on-accent)}
+  .ach-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .ach{border-radius:16px; padding:12px 6px 10px; text-align:center;
+    background:var(--glass-soft); border:1px solid var(--glass-border);
+    backdrop-filter:blur(10px) saturate(1.4); -webkit-backdrop-filter:blur(10px) saturate(1.4)}
+  .ach-medal{width:48px; height:48px; margin:0 auto; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--surface-alt); color:var(--dim);
+    box-shadow:inset 0 0 0 1px var(--border)}
+  .ach.earned .ach-medal{background:var(--accent); color:var(--on-accent);
+    box-shadow:0 4px 14px rgba(43,92,230,.35)}
+  .ach-name{margin:8px 0 0; font-size:12px; font-weight:800; line-height:1.25}
+  .ach-meta{margin:3px 0 0; font-size:11px; color:var(--dim); line-height:1.3}
+  .ach.earned .ach-meta{color:var(--accent); font-weight:700}
+  .ach.locked{opacity:.75}
+  @media (max-width:360px){ .ach-grid,.pass-stamps{gap:8px} .stamp-name{font-size:13px} }
 </style>
 </head>
 <body>
@@ -649,6 +684,15 @@
       <button type="button" class="btn btn-primary" id="shareBtn">Compartilhar resumo</button>
       <button type="button" class="btn btn-ghost" id="clearHistoryBtn">Limpar histórico</button>
     </div>
+  </section>
+
+  <section class="card settings" aria-label="Passaporte de cenários e conquistas">
+    <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/></svg></span>Passaporte</h2>
+    <p id="passText">Carimbos dos cenários e conquistas da sua jornada.</p>
+    <h3 class="pass-sub">Cenários</h3>
+    <div class="pass-stamps" id="passStamps"></div>
+    <h3 class="pass-sub">Conquistas</h3>
+    <div class="ach-grid" id="achGrid"></div>
   </section>
 
   <section class="card settings" aria-label="Progressão de retorno">
@@ -783,6 +827,7 @@
     return { cls: "zona-maxima", cor: "#f87171", nome: "esforço máximo" };
   }
   function recordWorkout() {
+    var unlockedBefore = passUnlockedIds();
     var entry = {
       date: new Date().toISOString(),
       rounds: settings.rounds, fast: settings.fast, slow: settings.slow,
@@ -791,7 +836,8 @@
       runMin: Math.round(settings.rounds * settings.fast / 60 * 10) / 10,
       km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh),
       fcMax: hrSamples.length ? Math.max.apply(null, hrSamples) : null,
-      fcMedia: hrSamples.length ? Math.round(hrSamples.reduce(function (a, b) { return a + b; }, 0) / hrSamples.length) : null
+      fcMedia: hrSamples.length ? Math.round(hrSamples.reduce(function (a, b) { return a + b; }, 0) / hrSamples.length) : null,
+      scene: (typeof scene !== "undefined" && scene) ? scene : null
     };
     history.unshift(entry);
     history = history.slice(0, 200);
@@ -801,6 +847,19 @@
     if (typeof updatePlanCard === "function") updatePlanCard();
     document.getElementById("rpeCard").style.display = "";
     document.getElementById("rpeText").textContent = "Sua resposta ajusta a progressão do retorno.";
+    // celebra carimbo/conquista novos sem atropelar o "Treino concluido"
+    var fresh = passUnlockedIds().filter(function (id) {
+      return unlockedBefore.indexOf(id) < 0;
+    });
+    if (fresh.length) {
+      var names = fresh.map(passUnlockName).filter(Boolean);
+      setTimeout(function () {
+        showToast("🏅 " + (names.length > 1
+          ? "Novas conquistas: " + names.join(" · ")
+          : "Nova conquista: " + names[0]));
+        speak("Nova conquista desbloqueada! " + names.join(". ") + ".");
+      }, 4200);
+    }
   }
   function answerRpe(level) {
     if (history[0]) {
@@ -837,6 +896,145 @@
     if (!days[d.toISOString().slice(0, 10)]) d.setDate(d.getDate() - 1);
     while (days[d.toISOString().slice(0, 10)]) { streak++; d.setDate(d.getDate() - 1); }
     return streak;
+  }
+
+
+  // --- Passaporte de cenarios + conquistas (passaporte-v1) ---
+  // Tudo derivado do historico: sincroniza sozinho via conta, sem tabela nova.
+  var PASS_SCENES = [
+    { key: "cidade", name: "Cidade", place: "Alicante, Espanha", img: "videos/cidade.jpg" },
+    { key: "praia", name: "Praia", place: "Funchal, Madeira", img: "videos/praia.jpg?v=2" },
+    { key: "mata", name: "Mata", place: "Floresta na Eslovênia", img: "videos/mata.jpg" }
+  ];
+  function passFmtDate(iso) {
+    return new Date(iso).toLocaleDateString("pt-BR",
+      { day: "2-digit", month: "2-digit", year: "2-digit" });
+  }
+  function passSorted() {
+    return history.filter(function (h) { return h && h.date; })
+      .slice().sort(function (a, b) { return Date.parse(a.date) - Date.parse(b.date); });
+  }
+  function passStamps() {
+    var sorted = passSorted();
+    return PASS_SCENES.map(function (sc) {
+      var mine = sorted.filter(function (h) { return h.scene === sc.key; });
+      return { key: sc.key, name: sc.name, place: sc.place, img: sc.img,
+               count: mine.length, first: mine.length ? mine[0].date : null };
+    });
+  }
+  function passWeekKey(iso) {
+    var d = new Date(iso); d.setHours(0, 0, 0, 0);
+    var dow = (d.getDay() + 6) % 7; // segunda = 0
+    d.setDate(d.getDate() - dow);
+    return d.toISOString().slice(0, 10);
+  }
+  var ACH_ICONS = {
+    flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+    medal: '<circle cx="12" cy="14" r="5"/><path d="m8.5 9.5-2-6h4l1.5 3.5L13.5 3.5h4l-2 6"/>',
+    trophy: '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2 1.6 3.5 4 3.5"/><path d="M17 6h3a1 1 0 0 1 1 1c0 2-1.6 3.5-4 3.5"/>',
+    route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h1"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="m9 16 2 2 4-4"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+    heart: '<path d="M12 20.5S4 15.5 2.6 10.6C1.7 7.4 4 4.5 7.2 4.5c1.9 0 3.6 1 4.8 2.6 1.2-1.6 2.9-2.6 4.8-2.6 3.2 0 5.5 2.9 4.6 6.1C20 15.5 12 20.5 12 20.5z"/>',
+    pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'
+  };
+  function passAchievements() {
+    var sorted = passSorted();
+    var n = sorted.length;
+    var totalKm = sorted.reduce(function (a, h) { return a + (h.km || 0); }, 0);
+    var fc = sorted.filter(function (h) { return h.fcMax; });
+    function nthDate(list, k) { return list.length >= k ? list[k - 1].date : null; }
+    function kmDate(goal) {
+      var acc = 0;
+      for (var i = 0; i < sorted.length; i++) {
+        acc += sorted[i].km || 0;
+        if (acc >= goal) return sorted[i].date;
+      }
+      return null;
+    }
+    // semana completa: 3 treinos na mesma semana (seg-dom)
+    var weeks = {}, weekBest = 0, weekDate = null;
+    sorted.forEach(function (h) {
+      var k = passWeekKey(h.date);
+      weeks[k] = (weeks[k] || 0) + 1;
+      if (weeks[k] > weekBest) weekBest = weeks[k];
+      if (weeks[k] === 3 && !weekDate) weekDate = h.date;
+    });
+    // serie de retorno completa: 18 treinos desde o inicio do plano
+    var start = plan && plan.start ? new Date(plan.start).getTime() : 0;
+    var inSeries = sorted.filter(function (h) { return Date.parse(h.date) >= start; });
+    function kmTxt(v) { return v.toFixed(1).replace(".", ","); }
+    return [
+      { id: "primeiro", icon: "flag", name: "Primeiro treino",
+        date: nthDate(sorted, 1), progress: Math.min(n, 1) + "/1 treino" },
+      { id: "treinos10", icon: "medal", name: "10 treinos",
+        date: nthDate(sorted, 10), progress: Math.min(n, 10) + "/10 treinos" },
+      { id: "treinos25", icon: "trophy", name: "25 treinos",
+        date: nthDate(sorted, 25), progress: Math.min(n, 25) + "/25 treinos" },
+      { id: "km50", icon: "route", name: "50 km acumulados",
+        date: kmDate(50), progress: kmTxt(Math.min(totalKm, 50)) + "/50 km" },
+      { id: "km100", icon: "globe", name: "100 km acumulados",
+        date: kmDate(100), progress: kmTxt(Math.min(totalKm, 100)) + "/100 km" },
+      { id: "semana", icon: "calendar", name: "Semana completa",
+        date: weekDate, progress: Math.min(weekBest, 3) + "/3 na semana" },
+      { id: "serie18", icon: "target", name: "Série de retorno completa",
+        date: nthDate(inSeries, 18), progress: Math.min(inSeries.length, 18) + "/18 treinos" },
+      { id: "fc1", icon: "heart", name: "Primeiro treino com FC",
+        date: nthDate(fc, 1), progress: Math.min(fc.length, 1) + "/1 com acessório" },
+      { id: "fc5", icon: "pulse", name: "5 treinos com FC",
+        date: nthDate(fc, 5), progress: Math.min(fc.length, 5) + "/5 com acessório" }
+    ];
+  }
+  function passUnlockedIds() {
+    var ids = [];
+    passStamps().forEach(function (st) { if (st.count) ids.push("carimbo-" + st.key); });
+    passAchievements().forEach(function (a) { if (a.date) ids.push(a.id); });
+    return ids;
+  }
+  function passUnlockName(id) {
+    if (id.indexOf("carimbo-") === 0) {
+      var sc = PASS_SCENES.filter(function (x) { return x.key === id.slice(8); })[0];
+      return sc ? "Carimbo " + sc.name + " (" + sc.place + ")" : null;
+    }
+    var a = passAchievements().filter(function (x) { return x.id === id; })[0];
+    return a ? a.name : null;
+  }
+  var PASS_LOCK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  var PASS_CHECK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>';
+  function renderPassport() {
+    var stampsEl = document.getElementById("passStamps");
+    var achEl = document.getElementById("achGrid");
+    if (!stampsEl || !achEl) return;
+    var stamps = passStamps();
+    var achs = passAchievements();
+    var gotStamps = stamps.filter(function (s) { return s.count; }).length;
+    var gotAchs = achs.filter(function (a) { return a.date; }).length;
+    var txt = document.getElementById("passText");
+    if (txt) txt.textContent = history.length
+      ? gotStamps + " de 3 carimbos · " + gotAchs + " de " + achs.length +
+        " conquistas. Cada treino concluído conta."
+      : "Conclua um treino num cenário pra ganhar o primeiro carimbo.";
+    stampsEl.innerHTML = stamps.map(function (st) {
+      var earned = st.count > 0;
+      return '<div class="stamp ' + (earned ? "earned" : "locked") + '">' +
+        '<img src="' + st.img + '" alt="">' +
+        '<span class="stamp-badge">' + (earned ? PASS_CHECK : PASS_LOCK) + "</span>" +
+        '<p class="stamp-name">' + st.name + "</p>" +
+        '<p class="stamp-place">' + st.place + "</p>" +
+        '<p class="stamp-meta">' + (earned
+          ? st.count + (st.count === 1 ? " treino" : " treinos") +
+            " · desde " + passFmtDate(st.first)
+          : "Complete um treino neste cenário") + "</p></div>";
+    }).join("");
+    achEl.innerHTML = achs.map(function (a) {
+      var earned = !!a.date;
+      return '<div class="ach ' + (earned ? "earned" : "locked") + '">' +
+        '<div class="ach-medal"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        ACH_ICONS[a.icon] + "</svg></div>" +
+        '<p class="ach-name">' + a.name + "</p>" +
+        '<p class="ach-meta">' + (earned ? passFmtDate(a.date) : a.progress) + "</p></div>";
+    }).join("");
   }
 
   // Grafico de evolucao do historico (padrao do Meu Dia)
@@ -988,6 +1186,7 @@
       text.textContent = "Nenhum treino concluído ainda. O primeiro entra aqui automaticamente.";
       list.innerHTML = "";
       renderHistChart();
+      renderPassport();
       return;
     }
     var totalKm = history.reduce(function (a, h) { return a + (h.km || 0); }, 0);
@@ -1019,6 +1218,7 @@
       });
     });
     renderHistChart();
+    renderPassport();
   }
   function shareSummary() {
     var h = history[0];
@@ -2401,7 +2601,8 @@
       km: r.km != null ? Number(r.km) : (d.km == null ? null : d.km),
       fcMax: r.fc_max != null ? r.fc_max : (d.fcMax || null),
       fcMedia: r.fc_media != null ? r.fc_media : (d.fcMedia || null),
-      rpe: r.rpe || d.rpe || undefined
+      rpe: r.rpe || d.rpe || undefined,
+      scene: d.scene || null
     };
   }
 
@@ -2490,8 +2691,10 @@
           if (syncTomb.keys.indexOf(k) >= 0) return;
           if (!merged[k] && knownKeys.indexOf(k) >= 0) return; // deletado em outro aparelho
           if (!merged[k]) { merged[k] = h; uploads.push(h); }
-          else if (h.rpe && merged[k].rpe !== h.rpe) {
-            merged[k].rpe = h.rpe;
+          else if ((h.rpe && merged[k].rpe !== h.rpe) ||
+                   (h.scene && !merged[k].scene)) {
+            if (h.rpe) merged[k].rpe = h.rpe;
+            if (h.scene && !merged[k].scene) merged[k].scene = h.scene;
             if (cloudByKey[k]) patches.push({ id: cloudByKey[k].id, h: merged[k] });
           }
         });
