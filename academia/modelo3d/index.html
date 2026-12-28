@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo anatômico 3D — Supino sentado na máquina</title>
+<style>
+  :root{--azul:#2B5CE6;--azul-claro:#6EA8FF;--texto:#F4F6FF;--dim:#A9B8D8}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef1f6;color:#16233c;overflow:hidden}
+  #cena{position:fixed;inset:0} canvas{display:block}
+  .painel{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;
+    background:rgba(10,22,38,.88);color:var(--texto);border:1px solid rgba(110,168,255,.35);border-radius:20px;
+    padding:14px 16px;backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+    box-shadow:0 12px 32px rgba(10,22,38,.35);max-width:560px;margin:0 auto}
+  .painel h1{font-size:17px;margin:0 0 2px}
+  .painel p{margin:0 0 12px;font-size:13px;color:var(--dim);line-height:1.4}
+  .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  button{appearance:none;border:1px solid rgba(110,168,255,.45);background:rgba(110,168,255,.14);color:var(--texto);
+    border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;min-height:44px}
+  button:active{transform:scale(.97)} button.ativo{background:var(--azul);border-color:var(--azul);color:#fff}
+  .vel{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-left:auto}
+  input[type=range]{accent-color:var(--azul-claro);width:110px}
+  .dica{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;
+    background:rgba(255,255,255,.82);border:1px solid rgba(43,92,230,.25);color:#33507e;border-radius:999px;
+    padding:7px 14px;font-size:12.5px;font-weight:600;backdrop-filter:blur(10px);white-space:nowrap}
+  .fonte{font-size:11px;color:var(--dim);opacity:.75}
+  #carregando{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;
+    font-weight:700;color:#33507e;background:#eef1f6}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="cena"></div>
+<div id="carregando">Carregando modelo anatômico…</div>
+<script>
+  // Se o módulo/CDN/modelo travar, mostra erro em vez de "carregando" infinito.
+  window.__modeloCarregado = false;
+  setTimeout(function () {
+    if (!window.__modeloCarregado) {
+      var el = document.getElementById('carregando');
+      el.innerHTML = 'O modelo demorou demais pra carregar.<br>Confira a conexão e <a href="" onclick="location.reload();return false">toque pra tentar de novo</a>.';
+      el.style.textAlign = 'center'; el.style.padding = '24px'; el.style.lineHeight = '1.6';
+    }
+  }, 30000);
+</script>
+<div class="dica">Arraste pra girar · pinçe pra zoom</div>
+<div class="painel">
+  <h1>Supino sentado na máquina</h1>
+  <p>Modelo anatômico com fibras musculares. Peitoral em destaque laranja durante o empurrão.</p>
+  <div class="linha">
+    <button id="modoSupino" class="ativo" type="button">Supino</button>
+    <button id="modoAndar" type="button">Andar</button>
+    <button id="modoCorrer" type="button">Correr</button>
+    <button id="btnPausa" type="button">Pausar</button>
+  </div>
+  <div class="linha">
+    <button id="btnFrente" type="button">Vista frente</button>
+    <button id="btnLado" type="button">Vista lado</button>
+    <label class="vel">Velocidade <input id="vel" type="range" min="0.3" max="2" step="0.1" value="1"></label>
+  </div>
+  <div class="fonte">Modelo “Human Muscles” (Grab3D), licença CC0.</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('cena').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeef1f6);
+scene.fog = new THREE.Fog(0xeef1f6, 9, 18);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(2.6, 1.7, 3.4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.05, 0);
+controls.enableDamping = true;
+controls.minDistance = 1.4; controls.maxDistance = 8;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c4d8, 1.15));
+const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+sol.position.set(3.5, 5.5, 3); sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+sol.shadow.camera.left = -4; sol.shadow.camera.right = 4;
+sol.shadow.camera.top = 5; sol.shadow.camera.bottom = -3;
+scene.add(sol);
+const fill = new THREE.DirectionalLight(0xdbe8ff, 0.7);
+fill.position.set(-4, 3, -3); scene.add(fill);
+
+const metal = new THREE.MeshStandardMaterial({ color: 0x3c4654, roughness: 0.35, metalness: 0.75 });
+const metalClaro = new THREE.MeshStandardMaterial({ color: 0x8b96a5, roughness: 0.3, metalness: 0.8 });
+const estofado = new THREE.MeshStandardMaterial({ color: 0x24344d, roughness: 0.85 });
+const anilhaMat = new THREE.MeshStandardMaterial({ color: 0x1d2530, roughness: 0.5, metalness: 0.4 });
+const azul = new THREE.MeshStandardMaterial({ color: 0x2B5CE6, roughness: 0.4, metalness: 0.2 });
+
+function mesh(geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+const caixa = (w, h, d, mat, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function tuboEntre(a, b, raio, mat) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const m = mesh(new THREE.CylinderGeometry(raio, raio, dir.length(), 20), mat);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir.normalize());
+  return m;
+}
+
+const chao = mesh(new THREE.CircleGeometry(5.5, 64),
+  new THREE.MeshStandardMaterial({ color: 0xe2e8f2, roughness: 1 }), 0, 0, 0);
+chao.rotation.x = -Math.PI / 2; chao.castShadow = false; scene.add(chao);
+const anel = mesh(new THREE.RingGeometry(1.55, 1.62, 64),
+  new THREE.MeshBasicMaterial({ color: 0x2B5CE6, transparent: true, opacity: 0.35 }), 0, 0.005, 0);
+anel.rotation.x = -Math.PI / 2; scene.add(anel);
+
+// máquina (mesma do protótipo manequim)
+const maquina = new THREE.Group(); scene.add(maquina);
+maquina.add(caixa(1.5, 0.09, 1.7, metal, 0, 0.045, -0.1));
+maquina.add(caixa(0.12, 0.09, 1.9, metal, -0.62, 0.045, -0.1));
+maquina.add(caixa(0.12, 0.09, 1.9, metal, 0.62, 0.045, -0.1));
+maquina.add(tuboEntre(V3(0, 0.05, -0.78), V3(0, 2.15, -0.78), 0.055, metal));
+maquina.add(tuboEntre(V3(-0.78, 2.08, -0.78), V3(0.78, 2.08, -0.78), 0.045, metal));
+maquina.add(tuboEntre(V3(-0.78, 2.08, -0.78), V3(-0.78, 0.05, -0.78), 0.04, metal));
+maquina.add(tuboEntre(V3(0.78, 2.08, -0.78), V3(0.78, 0.05, -0.78), 0.04, metal));
+const encosto = caixa(0.52, 0.85, 0.11, estofado, 0, 1.18, -0.34);
+encosto.rotation.x = -0.10; maquina.add(encosto);
+maquina.add(caixa(0.54, 0.11, 0.52, estofado, 0, 0.72, -0.08));
+maquina.add(tuboEntre(V3(0, 0.1, -0.1), V3(0, 0.68, -0.1), 0.045, metal));
+maquina.add(caixa(0.7, 0.05, 0.28, metalClaro, 0, 0.1, 0.62));
+
+function bracoMaquina(lado) {
+  const pivot = new THREE.Group();
+  pivot.position.set(0.78 * lado, 2.02, -0.78);
+  const g = new THREE.Group();
+  g.add(tuboEntre(V3(0, 0, 0), V3(0, -0.55, 0.55), 0.04, azul));
+  g.add(tuboEntre(V3(0, -0.55, 0.55), V3(-0.28 * lado, -0.78, 0.95), 0.035, azul));
+  g.add(mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.34, 16), anilhaMat, -0.28 * lado, -0.78, 0.95));
+  g.add(tuboEntre(V3(0, 0.02, -0.05), V3(0.3 * lado, 0.02, -0.05), 0.025, metalClaro));
+  for (let i = 0; i < 3; i++) {
+    const anilha = mesh(new THREE.CylinderGeometry(0.21 - i * 0.025, 0.21 - i * 0.025, 0.055, 36),
+      anilhaMat, (0.12 + i * 0.062) * lado, 0.02, -0.05);
+    anilha.rotation.z = Math.PI / 2; g.add(anilha);
+  }
+  const disco = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 28), metal, 0, 0, 0);
+  disco.rotation.z = Math.PI / 2; g.add(disco);
+  pivot.add(g); maquina.add(pivot);
+  return pivot;
+}
+const bracoMaqE = bracoMaquina(-1);
+const bracoMaqD = bracoMaquina(1);
+
+// destaque do peitoral (overlay laranja translúcido)
+const peitoralMat = new THREE.MeshStandardMaterial({
+  color: 0xff7a1a, roughness: 0.4, emissive: 0x903c00, emissiveIntensity: 0.5,
+  transparent: true, opacity: 0.55, depthWrite: false
+});
+const peitorais = [];
+for (const lado of [-1, 1]) {
+  const p = mesh(new THREE.SphereGeometry(0.11, 24, 18), peitoralMat);
+  p.scale.set(1.25, 0.95, 0.45); p.castShadow = false;
+  scene.add(p); peitorais.push({ mesh: p, lado });
+}
+
+// ---------- modelo anatômico ----------
+let modelo = null, mixer = null, acoes = {}, ossos = {}, repouso = new Map();
+let modo = 'supino', pausado = false, velocidade = 1, tempo = 0;
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+loader.load('assets/human-muscles-web.glb', (gltf) => {
+  modelo = gltf.scene;
+  modelo.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+    if (o.isBone || o.name) {
+      ossos[o.name] = o;
+      repouso.set(o, { p: o.position.clone(), q: o.quaternion.clone() });
+    }
+  });
+  scene.add(modelo);
+  mixer = new THREE.AnimationMixer(modelo);
+  for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
+  window.__modeloCarregado = true;
+  document.getElementById('carregando').style.display = 'none';
+}, (progresso) => {
+  if (progresso.total > 0) {
+    const pct = Math.round(progresso.loaded / progresso.total * 100);
+    document.getElementById('carregando').textContent = 'Carregando modelo anatômico… ' + pct + '%';
+  }
+}, (erro) => {
+  document.getElementById('carregando').textContent = 'Não consegui carregar o modelo. Confira a conexão e recarregue.';
+  console.error(erro);
+});
+
+function restaurarRepouso() {
+  for (const [o, r] of repouso) { o.position.copy(r.p); o.quaternion.copy(r.q); }
+}
+
+// gira o osso (em espaço mundial) pra apontar o filho na direção alvo
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+function apontar(osso, filho, direcaoMundial) {
+  if (!osso || !filho) return;
+  modelo.updateMatrixWorld(true);
+  osso.getWorldPosition(_v1); filho.getWorldPosition(_v2);
+  const atual = _v2.sub(_v1).normalize();
+  _q1.setFromUnitVectors(atual, direcaoMundial.clone().normalize());
+  osso.getWorldQuaternion(_q2);
+  const alvoMundial = _q1.multiply(_q2);
+  const paiQ = new THREE.Quaternion();
+  osso.parent.getWorldQuaternion(paiQ);
+  osso.quaternion.copy(paiQ.invert().multiply(alvoMundial));
+  modelo.updateMatrixWorld(true);
+}
+
+function poseSupino(fase) { // fase 0 = alças atrás, 1 = braços estendidos à frente
+  restaurarRepouso();
+  const hips = ossos['Hips'];
+  if (hips) hips.position.set(0, 82, -8); // sentado no assento (unidades cm do rig)
+  // pernas: coxa à frente, canela pra baixo, pé apoiado
+  for (const lado of ['Left', 'Right']) {
+    apontar(ossos[lado + 'UpLeg'], ossos[lado + 'Leg'], V3(lado === 'Left' ? 0.10 : -0.10, -0.06, 1));
+    apontar(ossos[lado + 'Leg'], ossos[lado + 'Foot'], V3(0, -1, 0.12));
+    apontar(ossos[lado + 'Foot'], ossos[lado + 'ToeBase'], V3(0, -0.25, 1));
+  }
+  // braços: de aberto/atrás pra frente
+  for (const lado of ['Left', 'Right']) {
+    const s = lado === 'Left' ? 1 : -1;
+    const dirBraco = V3(s * (0.95 - 0.55 * fase), -0.25 + 0.20 * fase, -0.15 + 1.05 * fase);
+    apontar(ossos[lado + 'Arm'], ossos[lado + 'ForeArm'], dirBraco);
+    const dirAnte = V3(s * (0.18 - 0.10 * fase), 0.55 - 0.45 * fase, 0.55 + 0.45 * fase);
+    apontar(ossos[lado + 'ForeArm'], ossos[lado + 'Hand'], dirAnte);
+  }
+  // máquina acompanha
+  const ang = -0.06 - fase * 0.38;
+  bracoMaqE.rotation.x = ang; bracoMaqD.rotation.x = ang;
+  // peitoral pulsa na contração
+  peitoralMat.emissiveIntensity = 0.35 + fase * 0.75;
+  peitoralMat.opacity = 0.42 + fase * 0.30;
+}
+
+function atualizarPeitorais() {
+  const spine = ossos['Spine'];
+  if (!spine || modo !== 'supino') { peitorais.forEach(p => p.mesh.visible = false); return; }
+  const pos = new THREE.Vector3(); spine.getWorldPosition(pos);
+  for (const p of peitorais) {
+    p.mesh.visible = true;
+    p.mesh.position.set(pos.x + p.lado * 0.105, pos.y + 0.10, pos.z + 0.145);
+  }
+}
+
+function definirModo(novo) {
+  modo = novo;
+  for (const [id, m] of [['modoSupino', 'supino'], ['modoAndar', 'walk'], ['modoCorrer', 'run']])
+    document.getElementById(id).classList.toggle('ativo', m === novo);
+  maquina.visible = novo === 'supino';
+  if (mixer) {
+    mixer.stopAllAction();
+    if (novo !== 'supino' && acoes[novo]) { restaurarRepouso(); acoes[novo].reset().play(); }
+  }
+}
+document.getElementById('modoSupino').onclick = () => definirModo('supino');
+document.getElementById('modoAndar').onclick = () => definirModo('walk');
+document.getElementById('modoCorrer').onclick = () => definirModo('run');
+document.getElementById('btnPausa').onclick = (e) => {
+  pausado = !pausado; e.target.textContent = pausado ? 'Retomar' : 'Pausar';
+};
+document.getElementById('vel').oninput = (e) => { velocidade = parseFloat(e.target.value); };
+document.getElementById('btnFrente').onclick = () => { camera.position.set(0, 1.45, 4.2); };
+document.getElementById('btnLado').onclick = () => { camera.position.set(4.2, 1.45, 0.4); };
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const relogio = new THREE.Clock();
+function animar() {
+  requestAnimationFrame(animar);
+  const dt = Math.min(relogio.getDelta(), 0.05);
+  if (modelo && !pausado) {
+    tempo += dt * velocidade;
+    if (modo === 'supino') {
+      const ciclo = (Math.sin(tempo * 1.9 - Math.PI / 2) + 1) / 2; // vai e volta suave
+      poseSupino(ciclo);
+    } else if (mixer) {
+      mixer.timeScale = velocidade;
+      mixer.update(dt);
+    }
+    atualizarPeitorais();
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+animar();
+</script>
+</body>
+</html>
