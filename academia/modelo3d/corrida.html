@@ -510,9 +510,9 @@ const folhas = new THREE.Points(folhaGeo, new THREE.PointsMaterial({
   color: 0xf3e2a8, size: 0.055, transparent: true, opacity: 0.75, depthWrite: false
 }));
 scene.add(folhas);
-// Sem AO falso: o plano de sombra de contato aparecia como uma "vara"
-// vertical entre as pernas. Quem ancora o personagem no chão agora é a
-// sombra real do sol (castShadow ligado acima).
+// Sem AO falso: quem ancora o personagem no chão é a sombra real do
+// sol (castShadow ligado acima). A "vara" entre as pernas era outra
+// coisa: overflow de Int16 no deslocamento do cabelo (ver pintarRoupa).
 
 // ---------- personagem vestido ----------
 let modelo = null, mixer = null, acoes = {};
@@ -554,6 +554,24 @@ loader.load('assets/human-runner-web.glb', (gltf) => {
 // primitiva pra furar, desalinhar ou brigar com a superfície.
 function pintarRoupa(malha) {
   const geo = malha.geometry;
+  // O GLB web traz POSITION quantizado (Int16 normalizado, -32767..32767).
+  // Deslocar vértice nesse atributo estoura o Int16 no topo da cabeça:
+  // 104 vértices do cabelo passavam de 32767, davam a volta pra y≈-32767
+  // e pousavam no chão entre os pés — os triângulos marrons da cabeça ao
+  // chão eram a "vara" entre as pernas. Desquantiza pra Float32 antes de
+  // pintar/deslocar qualquer coisa.
+  const posOriginal = geo.attributes.position;
+  if (posOriginal.normalized) {
+    const escala = posOriginal.array instanceof Int16Array ? 1 / 32767
+      : posOriginal.array instanceof Int8Array ? 1 / 127 : 1;
+    const flutuante = new Float32Array(posOriginal.count * 3);
+    for (let i = 0; i < posOriginal.count; i++) {
+      flutuante[i * 3] = posOriginal.getX(i) * escala;
+      flutuante[i * 3 + 1] = posOriginal.getY(i) * escala;
+      flutuante[i * 3 + 2] = posOriginal.getZ(i) * escala;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(flutuante, 3));
+  }
   geo.computeBoundingBox();
   geo.computeVertexNormals(); // normais suaves: some o relevo de fibras/veias
   const pos = geo.attributes.position;
@@ -573,8 +591,8 @@ function pintarRoupa(malha) {
     calca: new THREE.Color(0x1d2f4d),      // shorts esportivo azul-marinho
     barraCalca: new THREE.Color(0x2b4a73),
     cinto: new THREE.Color(0x17191d),
-    tenis: new THREE.Color(0xf2f3f5),
-    detalheTenis: new THREE.Color(0xff6a00),
+    tenis: new THREE.Color(0xff6a00),      // tênis laranja vivo
+    detalheTenis: new THREE.Color(0xf5f7fa),
     sola: new THREE.Color(0xffffff),
     meia: new THREE.Color(0xffffff),
     cabelo: new THREE.Color(0x241812),
@@ -587,7 +605,7 @@ function pintarRoupa(malha) {
     gola: new THREE.Color(0x18549f),
     costura: new THREE.Color(0xdfe9f5),
     bolso: new THREE.Color(0x1d2a40),
-    cadarco: new THREE.Color(0xff6a00)
+    cadarco: new THREE.Color(0xf5f7fa)
   };
   const cores = new Float32Array(pos.count * 3);
   const mascaraCabeloArr = new Float32Array(pos.count);
@@ -651,24 +669,29 @@ function pintarRoupa(malha) {
       (1 - suave(0.3, 0.5, braco)) *
       faixaSuave(t, 0.375, 0.562, 0.0035);
     aplicar(mascaraCalca, CORES.calca);
-    // barra do shorts + faixa lateral clara esportiva
+    // barra do shorts + faixa lateral clara esportiva SÓ na lateral da
+    // coxa (|frenteNorm| pequeno): sem isso a faixa vazava pra trás e
+    // virava mancha branca grande no bumbum/coxa traseira
     aplicar(mascaraCalca * faixaSuave(t, 0.375, 0.395, 0.003), CORES.barraCalca);
-    aplicar(mascaraCalca * faixaSuave(lateral, 0.066, 0.082, 0.004) *
-      faixaSuave(t, 0.385, 0.545, 0.004), CORES.faixaCamiseta);
+    aplicar(mascaraCalca * faixaSuave(lateral, 0.088, 0.102, 0.004) *
+      faixaSuave(t, 0.385, 0.545, 0.004) *
+      (1 - suave(0.18, 0.38, Math.abs(frenteNorm))), CORES.faixaCamiseta);
     // cinto
     aplicar(suave(0.3, 0.5, tronco) * faixaSuave(t, 0.548, 0.572, 0.003), CORES.cinto);
 
     // camiseta de manga curta: tronco + ombros + parte de cima do braço.
     // Gola FECHADA no pescoço (antes caía nos ombros atrás) e máscara do
     // ombro cobrindo o deltoide, sem ombro de pele aparecendo.
-    const gola = frenteNorm >= 0 ? 0.838 : 0.845;
+    // gola sobe em direção ao ombro (lateral) pra camiseta não parecer
+    // caída; no centro do pescoço fica mais baixa e a pele aparece
+    const gola = (frenteNorm >= 0 ? 0.838 : 0.845) + suave(0.035, 0.09, lateral) * 0.022;
     const mascaraTronco = suave(0.22, 0.42, tronco) *
       (1 - suave(0.3, 0.5, cabeca)) *
       faixaSuave(t, 0.558, gola, 0.0035) *
       (1 - suave(0.128, 0.136, lateral));
     const mascaraManga = Math.max(
-      suave(0.35, 0.55, bracoSuperior) * faixaSuave(t, 0.688, 0.845, 0.0035),
-      suave(0.22, 0.42, ombro + bracoSuperior * 0.6) * faixaSuave(t, 0.70, 0.85, 0.0035));
+      suave(0.35, 0.55, bracoSuperior) * faixaSuave(t, 0.688, 0.872, 0.0035),
+      suave(0.22, 0.42, ombro + bracoSuperior * 0.6) * faixaSuave(t, 0.70, 0.875, 0.0035));
     const mascaraCamiseta = Math.max(mascaraTronco, mascaraManga);
     aplicar(mascaraCamiseta, CORES.camiseta);
     // faixa branca no peito e na barra das mangas
@@ -678,11 +701,13 @@ function pintarRoupa(malha) {
     // meia curta branca
     aplicar(suave(0.35, 0.55, canela) * faixaSuave(t, 0.070, 0.104, 0.003), CORES.meia);
 
-    // tênis branco com detalhe laranja e sola branca
+    // tênis laranja com faixa branca lateral e sola branca fina (antes
+    // era branco com detalhe laranja e atrás virava bloco branco/dedos)
     const mascaraTenis = suave(0.25, 0.45, pe);
     aplicar(mascaraTenis, CORES.tenis);
-    aplicar(mascaraTenis * faixaSuave(t, 0.026, 0.052, 0.003), CORES.detalheTenis);
-    aplicar(mascaraTenis * (1 - suave(0.008, 0.016, t)), CORES.sola);
+    aplicar(mascaraTenis * faixaSuave(t, 0.030, 0.044, 0.003) *
+      (1 - suave(0.35, 0.6, Math.abs(frenteNorm))), CORES.detalheTenis);
+    aplicar(mascaraTenis * (1 - suave(0.006, 0.012, t)), CORES.sola);
 
     // ---- detalhes da roupa ----
     const angulo = Math.atan2(pos.getZ(i) - centroZ, pos.getX(i) - centroX);
@@ -699,7 +724,8 @@ function pintarRoupa(malha) {
     aplicar(bolso * 0.85, CORES.bolso);
     aplicar(bolso * faixaSuave(t, 0.540, 0.548, 0.003) * tracejado, CORES.costura);
     aplicar(mascaraCalca * faixaSuave(lateral, 0.084, 0.090, 0.003) *
-      faixaSuave(t, 0.39, 0.545, 0.004) * tracejado * 0.8, CORES.costura);
+      faixaSuave(t, 0.39, 0.545, 0.004) *
+      (1 - suave(0.18, 0.38, Math.abs(frenteNorm))) * tracejado * 0.8, CORES.costura);
     aplicar(mascaraCalca * suave(0.7, 0.95, frenteNorm) *
       (1 - suave(0.004, 0.009, lateral)) * faixaSuave(t, 0.47, 0.548, 0.004), CORES.bolso);
     // cadarços: três faixas sobre o peito do pé
@@ -878,7 +904,7 @@ function animar() {
     }
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
     if (modelo) modelo.rotation.x = inclinacao;
-    // (sombra de contato removida: era a "vara" entre as pernas)
+    // (sem sombra de contato falsa; a "vara" era overflow de Int16)
   }
   azimute += (alvoAzimute - azimute) * Math.min(1, dt * 5);
   const correndoAgora = modo === 'run' && !pausado;
