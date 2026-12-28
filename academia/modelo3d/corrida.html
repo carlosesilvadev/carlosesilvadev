@@ -1590,7 +1590,6 @@ const borda = document.getElementById('borda');
 function definirRitmo(novoModo, novoKmh) {
   const anterior = acoes[modo];
   modo = novoModo; kmh = novoKmh;
-  reiniciarPassosSom();
   if (mixer && acoes[modo]) {
     acoes[modo].reset().fadeIn(0.55).play();
     if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.55);
@@ -1615,13 +1614,11 @@ document.getElementById('btnPausa').onclick = (e) => {
 
 // ---------- som ambiente 100% procedural (WebAudio, sem arquivos) ----------
 // Começa desligado: navegador só libera áudio após gesto do usuário.
-// Pássaros, brisa, passos sincronizados com os pés da animação,
-// respiração leve na corrida e carro passando ao longe de vez em quando.
+// Pássaros raros, brisa, respiração leve na corrida e carro
+// passando ao longe. Sem som de passada: não soava natural.
 let ctxAudio = null, masterAudio = null, bufferRuido = null, ganhoVento = null;
 let somLigado = false, timersSom = [];
-let peAnteriorY = { LeftFoot: null, RightFoot: null };
-let peArmadoSom = { LeftFoot: true, RightFoot: true };
-let ultimoPeSom = '', ultimoPassoSom = -10, tempoRespiracao = 0, inspirando = true;
+let tempoRespiracao = 0, inspirando = true; // sem som de passada (pedido do Carlos: não soava natural)
 
 function criarBufferRuido() {
   const dur = 2, taxa = ctxAudio.sampleRate;
@@ -1733,42 +1730,6 @@ function passarCarro() {
   motor.connect(ganhoMotor).connect(pan);
   motor.start(agora); motor.stop(agora + dur + 0.05);
 }
-function tocarPasso(pe) {
-  if (!somAtivo()) return;
-  const agora = ctxAudio.currentTime;
-  const correndo = modo === 'run';
-  const pan = panAudio((pe === 'LeftFoot' ? -0.16 : 0.16) + (Math.random() - 0.5) * 0.06);
-  pan.connect(masterAudio);
-
-  // Tênis no asfalto, sem grave de tambor/coração: só o atrito seco e
-  // macio da borracha. Cada passo varia de timbre, duração e volume
-  // pra não virar metrônomo, e fica abaixo da brisa em destaque.
-  const variacao = 0.78 + Math.random() * 0.44;
-  const camadas = [
-    // raspada principal da sola (médio/agudo, curtíssima)
-    { tipo: 'bandpass', freq: 1750 + Math.random() * 1450, q: 0.65,
-      pico: (correndo ? 0.13 : 0.1) * variacao, dur: 0.045 + Math.random() * 0.03 },
-    // corpo macio do contato (médio baixo, sem ressonância grave)
-    { tipo: 'bandpass', freq: 480 + Math.random() * 380, q: 0.55,
-      pico: (correndo ? 0.05 : 0.04) * variacao, dur: 0.06 + Math.random() * 0.035 },
-  ];
-  for (const camada of camadas) {
-    const ruido = fonteRuido();
-    const filtro = ctxAudio.createBiquadFilter();
-    const ganho = ctxAudio.createGain();
-    ruido.playbackRate.value = 0.85 + Math.random() * 0.35;
-    filtro.type = camada.tipo;
-    filtro.frequency.value = camada.freq;
-    filtro.Q.value = camada.q;
-    // ataque rápido mas não instantâneo: toque seco, sem clique de madeira
-    ganho.gain.setValueAtTime(0.0001, agora);
-    ganho.gain.exponentialRampToValueAtTime(camada.pico, agora + 0.006 + Math.random() * 0.004);
-    ganho.gain.exponentialRampToValueAtTime(0.0001, agora + camada.dur);
-    ruido.connect(filtro).connect(ganho).connect(pan);
-    ruido.start(agora, Math.random() * 1.5);
-    ruido.stop(agora + camada.dur + 0.02);
-  }
-}
 function respirar() {
   if (!somAtivo() || modo !== 'run') return;
   const agora = ctxAudio.currentTime;
@@ -1787,44 +1748,12 @@ function respirar() {
   ruido.start(agora, Math.random() * 1.4); ruido.stop(agora + dur + 0.03);
   inspirando = !inspirando;
 }
-function reiniciarPassosSom() {
-  peAnteriorY = { LeftFoot: null, RightFoot: null };
-  peArmadoSom = { LeftFoot: true, RightFoot: true };
-  ultimoPeSom = '';
-}
-function detectarPassosSom(dt) {
-  if (!somAtivo() || !modelo || dt <= 0) return;
-  const pos = new THREE.Vector3();
-  for (const pe of ['LeftFoot', 'RightFoot']) {
-    const osso = ossos[pe];
-    if (!osso) continue;
-    osso.getWorldPosition(pos);
-    const y = pos.y;
-    if (peAnteriorY[pe] !== null) {
-      const vel = (y - peAnteriorY[pe]) / dt;
-      // contato = pé descendo e cruzando perto do chão; só rearma
-      // depois que o pé sobe de novo (histerese, sem passo duplicado)
-      if (y > 0.23) peArmadoSom[pe] = true;
-      const limiar = modo === 'run' ? 0.18 : 0.17;
-      const tocou = peArmadoSom[pe] && vel < -0.22 && y < limiar;
-      const intervaloMin = modo === 'run' ? 0.2 : 0.3;
-      if (tocou && pe !== ultimoPeSom && tempoTotal - ultimoPassoSom > intervaloMin) {
-        tocarPasso(pe);
-        ultimoPeSom = pe;
-        ultimoPassoSom = tempoTotal;
-        peArmadoSom[pe] = false;
-      }
-    }
-    peAnteriorY[pe] = y;
-  }
-}
 function atualizarSom(dt) {
   if (!somAtivo()) return;
   if (ganhoVento) {
     const alvoVento = modo === 'run' ? 0.16 : 0.11;
     ganhoVento.gain.setTargetAtTime(alvoVento, ctxAudio.currentTime, 0.7);
   }
-  detectarPassosSom(dt);
   if (modo === 'run') {
     tempoRespiracao -= dt;
     if (tempoRespiracao <= 0) {
@@ -1922,8 +1851,7 @@ document.getElementById('btnSom').onclick = async (e) => {
     destravar.buffer = ctxAudio.createBuffer(1, 1, ctxAudio.sampleRate);
     destravar.connect(ctxAudio.destination);
     destravar.start(0);
-    reiniciarPassosSom();
-    await ctxAudio.resume();
+      await ctxAudio.resume();
     sincronizarAudio();
     if (ctxAudio.state !== 'running') throw new Error('contexto ' + ctxAudio.state);
     somConfirmacao();
