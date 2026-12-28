@@ -201,16 +201,18 @@ const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 loader.load('assets/human-muscles-web.glb', (gltf) => {
   modelo = gltf.scene;
-  const pele = new THREE.MeshStandardMaterial({ color: 0xd29a72, roughness: 0.85, metalness: 0 });
-  const ossos = {};
+  modelo.position.x = 0; // centralizado na pista
   modelo.traverse((o) => {
     if (o.isMesh || o.isSkinnedMesh) {
-      // troca o material inteiro: sem map/normalMap da textura muscular
-      o.material = pele; o.castShadow = true; o.frustumCulled = false;
+      // roupa pintada nos vértices + material fosco sem textura muscular:
+      // sem primitivas sobre a malha, nada fura nem briga (z-fighting)
+      pintarRoupa(o);
+      o.material = new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.95, metalness: 0
+      });
+      o.castShadow = true; o.frustumCulled = false;
     }
-    if (o.isBone) ossos[o.name] = o;
   });
-  vestir(ossos);
   scene.add(modelo);
   mixer = new THREE.AnimationMixer(modelo);
   for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
@@ -226,35 +228,73 @@ loader.load('assets/human-muscles-web.glb', (gltf) => {
   console.error(erro);
 });
 
-// Roupa por primitivas presas aos ossos. Ossos em centímetros (raiz escala 0,01),
-// segmento do osso aponta pro +Y local — cilindro ao longo do Y veste o membro.
-function peca(osso, geo, material, x, y, z, escalaZ = 1) {
-  if (!osso) return null;
-  const m = new THREE.Mesh(geo, material);
-  m.position.set(x, y, z); m.scale.z = escalaZ; m.castShadow = true;
-  osso.add(m); return m;
-}
-function vestir(ossos) {
-  const camiseta = mat(0x2B5CE6, 0.8), faixaBranca = mat(0xffffff, 0.8);
-  const shorts = mat(0x14294d, 0.85), tenis = mat(0xff7a1a, 0.6), sola = mat(0xffffff, 0.7);
-  const cabelo = mat(0x2a2019, 0.95);
-  // regata justa e levemente cônica (sem manga, pra não desalinhar do braço)
-  peca(ossos.Hips, new THREE.CylinderGeometry(17.5, 15.5, 50, 24), camiseta, 0, 24, 0, 0.62);
-  peca(ossos.Hips, new THREE.CylinderGeometry(15.8, 15.8, 3, 24), faixaBranca, 0, 1, 0, 0.62);
-  const ombros = peca(ossos.Hips, new THREE.SphereGeometry(17.5, 24, 16), camiseta, 0, 47, 0, 0.62);
-  if (ombros) ombros.scale.y = 0.5;
-  // shorts: quadril + pernas até meio da coxa
-  peca(ossos.Hips, new THREE.CylinderGeometry(17, 18, 24, 24), shorts, 0, -4, 0, 0.66);
-  for (const lado of ['Left', 'Right']) {
-    peca(ossos[lado + 'UpLeg'], new THREE.CylinderGeometry(10.5, 9.5, 25, 18), shorts, 0, 11, 0);
-    // meia + tênis
-    peca(ossos[lado + 'Leg'], new THREE.CylinderGeometry(6.4, 5.6, 11, 14), faixaBranca, 0, 34, 0);
-    peca(ossos[lado + 'Foot'], new THREE.BoxGeometry(11, 27, 8.5), tenis, 0, 6, -2);
-    peca(ossos[lado + 'Foot'], new THREE.BoxGeometry(11.6, 28, 3), sola, 0, 6, -6.5);
+// Roupa pintada direto nos vértices da malha, por região do corpo:
+// pesos dos ossos (skin weights) + altura na pose de repouso decidem a cor
+// de cada vértice. Como a cor faz parte da própria malha animada, não há
+// primitiva pra furar, desalinhar ou brigar com a superfície.
+function pintarRoupa(malha) {
+  const geo = malha.geometry;
+  geo.computeBoundingBox();
+  geo.computeVertexNormals(); // normais suaves: some o relevo de fibras/veias
+  const pos = geo.attributes.position;
+  const idx = geo.attributes.skinIndex;
+  const peso = geo.attributes.skinWeight;
+  const nomes = malha.skeleton.bones.map((b) => b.name);
+  const bb = geo.boundingBox;
+  const altura = bb.max.y - bb.min.y;
+  const centroX = (bb.min.x + bb.max.x) / 2;
+
+  const CORES = {
+    pele: new THREE.Color(0xc98a5e),
+    regata: new THREE.Color(0x2B5CE6),      // azul do portfólio
+    faixa: new THREE.Color(0xffffff),
+    shorts: new THREE.Color(0x14294d),      // azul-marinho
+    tenis: new THREE.Color(0xff7a1a),
+    sola: new THREE.Color(0xffffff),
+    meia: new THREE.Color(0xf4f6ff),
+    cabelo: new THREE.Color(0x2a2019)
+  };
+  const cores = new Float32Array(pos.count * 3);
+
+  for (let i = 0; i < pos.count; i++) {
+    // t: 0 nos pés, 1 no topo da cabeça (pose de repouso)
+    const t = (pos.getY(i) - bb.min.y) / altura;
+    // distância lateral do eixo do corpo, em fração da altura
+    const lateral = Math.abs(pos.getX(i) - centroX) / altura;
+    const frente = pos.getZ(i); // +Z é a frente do personagem
+
+    // soma dos pesos por grupo de ossos
+    let tronco = 0, coxa = 0, canela = 0, pe = 0, cabeca = 0, braco = 0;
+    for (let k = 0; k < 4; k++) {
+      const nome = nomes[idx.getComponent(i, k)] || '';
+      const w = peso.getComponent(i, k);
+      if (/Hips|Spine|Shoulder/.test(nome)) tronco += w;
+      else if (/UpLeg/.test(nome)) coxa += w;
+      else if (/Leg/.test(nome)) canela += w;
+      else if (/Foot|Toe/.test(nome)) pe += w;
+      else if (/Head|neck|head/.test(nome)) cabeca += w;
+      else if (/Arm|Hand/.test(nome)) braco += w;
+    }
+
+    let cor = CORES.pele;
+    if (pe > 0.35) {
+      // tênis laranja; sola branca na parte de baixo do pé
+      cor = t < 0.012 ? CORES.sola : CORES.tenis;
+    } else if (canela > 0.5 && t < 0.115) {
+      cor = CORES.meia; // meia branca no tornozelo
+    } else if (t >= 0.40 && t < 0.545 && (tronco + coxa) > 0.4 && braco < 0.5) {
+      cor = CORES.shorts; // quadril e coxas até meio da coxa
+    } else if (t >= 0.545 && t < 0.815 && tronco > 0.3 && braco < 0.5 &&
+               lateral < (t > 0.75 ? 0.082 : 0.105)) {
+      // regata azul (alça estreita no ombro, deltoide de fora);
+      // faixa branca fina na barra
+      cor = t < 0.565 ? CORES.faixa : CORES.regata;
+    } else if (cabeca > 0.4 && (t > 0.93 || (t > 0.895 && frente < bb.min.z + (bb.max.z - bb.min.z) * 0.45))) {
+      cor = CORES.cabelo; // topo e parte de trás da cabeça
+    }
+    cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
-  // cabelo
-  const cab = peca(ossos.Head, new THREE.SphereGeometry(11.5, 20, 16), cabelo, 0, 9, -1.5);
-  if (cab) { cab.scale.y = 1.05; cab.scale.z = 1.02; }
+  geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
 }
 
 // ---------- ritmo / HIIT demo ----------
@@ -288,11 +328,11 @@ document.getElementById('btnPausa').onclick = (e) => {
 };
 
 // ---------- câmera orbitável simples, com balanço leve ----------
-let azimute = Math.PI, polar = 1.12, distancia = 7.4, alvoAzimute = Math.PI;
-const alvo = new THREE.Vector3(0, 0.95, 0.8);
+let azimute = Math.PI - 0.1, polar = 1.12, distancia = 7.4, alvoAzimute = Math.PI - 0.1;
+const alvo = new THREE.Vector3(0, 0.95, 0.35); // personagem no centro, pista à frente
 document.querySelectorAll('[data-vista]').forEach((b) => {
   b.onclick = () => {
-    alvoAzimute = { atras: Math.PI, lado: Math.PI / 2, frente: 0 }[b.dataset.vista];
+    alvoAzimute = { atras: Math.PI - 0.1, lado: Math.PI / 2, frente: 0 }[b.dataset.vista];
   };
 });
 let arrastando = null, pinca = null;
