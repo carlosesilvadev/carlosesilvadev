@@ -26,6 +26,12 @@
   button{appearance:none;border:1px solid rgba(110,168,255,.45);background:rgba(110,168,255,.14);color:var(--texto);
     border-radius:999px;padding:7px 8px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px;white-space:nowrap}
   button:active{transform:scale(.97)} button.ativo{background:var(--azul);border-color:var(--azul);color:#fff}
+  .linha.personalizar{gap:6px}
+  .linha.personalizar .rotulo{font-size:11px;font-weight:700;color:var(--dim);white-space:nowrap}
+  button.tom{flex:0 0 30px;width:30px;height:30px;min-height:30px;border-radius:50%;padding:0;
+    border:2px solid rgba(255,255,255,.55);box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
+  button.tom.ativo{border-color:#fff;outline:2px solid var(--azul-claro);outline-offset:1px}
+  #btnPersonagem{flex:1}
   #vinheta{position:fixed;inset:0;pointer-events:none;z-index:3;
     background:radial-gradient(ellipse at center,transparent 58%,rgba(8,18,36,.28) 100%)}
   #velocidade{position:fixed;inset:-6%;pointer-events:none;z-index:3;opacity:0;transition:opacity .6s;
@@ -67,6 +73,15 @@
     <button data-vista="lado" type="button">Lado</button>
     <button data-vista="frente" type="button">Frente</button>
     <button id="btnSom" type="button" aria-pressed="false">🔇 Som</button>
+  </div>
+  <div class="linha personalizar" aria-label="Personalizar personagem">
+    <span class="rotulo">Pele</span>
+    <button class="tom" data-tom="0" type="button" aria-label="Tom de pele claro" style="background:#f3d2ae"></button>
+    <button class="tom" data-tom="1" type="button" aria-label="Tom de pele claro médio" style="background:#e7b98c"></button>
+    <button class="tom" data-tom="2" type="button" aria-label="Tom de pele médio" style="background:#d99e67"></button>
+    <button class="tom" data-tom="3" type="button" aria-label="Tom de pele médio escuro" style="background:#b97a4b"></button>
+    <button class="tom" data-tom="4" type="button" aria-label="Tom de pele escuro" style="background:#7c4a2d"></button>
+    <button id="btnPersonagem" type="button" aria-pressed="false">♀ Mulher</button>
   </div>
 </div>
 <script type="module">
@@ -612,6 +627,105 @@ const _qOsso = new THREE.Quaternion();
 function girarOsso(osso, eixo, angulo) {
   if (osso) osso.quaternion.multiply(_qOsso.setFromAxisAngle(eixo, angulo));
 }
+
+// ---------- personalização: tom de pele + homem/mulher ----------
+// 5 tons como no seletor de emoji; a escolha fica salva no aparelho.
+const TONS_PELE = [
+  { pele: 0xf3d2ae, sombra: 0xd9ab7d },
+  { pele: 0xe7b98c, sombra: 0xc78f5c },
+  { pele: 0xdfa06f, sombra: 0xc98552 },
+  { pele: 0xb97a4b, sombra: 0x96592f },
+  { pele: 0x7c4a2d, sombra: 0x5d3319 }
+];
+const lerPreferencia = (chave, padrao) => {
+  try { return localStorage.getItem(chave) ?? padrao; } catch { return padrao; }
+};
+const salvarPreferencia = (chave, valor) => {
+  try { localStorage.setItem(chave, valor); } catch { /* aparelho sem storage */ }
+};
+let tomPele = Math.min(4, Math.max(0, parseInt(lerPreferencia('corrida:tomPele', '2'), 10) || 0));
+let personagemMulher = lerPreferencia('corrida:personagem', 'homem') === 'mulher';
+// preenchido por pintarRoupa: cores base, fatores de pele, delta de forma
+let personalizacaoDados = null;
+
+function atualizarBotoesPersonalizacao() {
+  document.querySelectorAll('button.tom').forEach((b) => {
+    const ativo = Number(b.dataset.tom) === tomPele;
+    b.classList.toggle('ativo', ativo);
+    b.setAttribute('aria-pressed', String(ativo));
+  });
+  const btn = document.getElementById('btnPersonagem');
+  btn.textContent = personagemMulher ? '♂ Homem' : '♀ Mulher';
+  btn.classList.toggle('ativo', personagemMulher);
+  btn.setAttribute('aria-pressed', String(personagemMulher));
+}
+function aplicarPersonalizacao() {
+  atualizarBotoesPersonalizacao();
+  const d = personalizacaoDados;
+  if (!d) return; // modelo ainda carregando: pintarRoupa já usa o estado
+  const { pos, cores, corBase, fatorPele, fatorSombra, deltaMulher,
+    mascaraCabeloLongo, mascaraMangaCurta, soldarNormais } = d;
+  // forma: soma/subtrai o delta soldado (ombros, cintura, quadril, busto,
+  // cabelo longo) — inclusive nas poses guardadas das mãos
+  const querMulher = personagemMulher;
+  if (querMulher !== d.mulherAplicada) {
+    const sinal = querMulher ? 1 : -1;
+    for (let i = 0; i < pos.count; i++)
+      pos.setXYZ(i,
+        pos.getX(i) + sinal * deltaMulher[i * 3],
+        pos.getY(i) + sinal * deltaMulher[i * 3 + 1],
+        pos.getZ(i) + sinal * deltaMulher[i * 3 + 2]);
+    if (morphMaos) {
+      for (const conjunto of [morphMaos.base, morphMaos.andar, morphMaos.correr])
+        morphMaos.indices.forEach((i, j) => {
+          conjunto[j * 3] += sinal * deltaMulher[i * 3];
+          conjunto[j * 3 + 1] += sinal * deltaMulher[i * 3 + 1];
+          conjunto[j * 3 + 2] += sinal * deltaMulher[i * 3 + 2];
+        });
+    }
+    d.mulherAplicada = querMulher;
+    pos.needsUpdate = true;
+    d.geo.computeVertexNormals();
+    soldarNormais();
+  }
+  // cor: parte da cor base pintada e desloca só a parcela de pele/sombra
+  // pro tom escolhido; na mulher, cabelo longo e manga mais curta por cima
+  const peleNova = new THREE.Color(TONS_PELE[tomPele].pele);
+  const sombraNova = new THREE.Color(TONS_PELE[tomPele].sombra);
+  const peleBase = new THREE.Color(TONS_PELE[2].pele);
+  const sombraBase = new THREE.Color(TONS_PELE[2].sombra);
+  const cabelo = new THREE.Color(0x241812);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    tmp.setRGB(
+      corBase[i * 3] + (peleNova.r - peleBase.r) * fatorPele[i] +
+        (sombraNova.r - sombraBase.r) * fatorSombra[i],
+      corBase[i * 3 + 1] + (peleNova.g - peleBase.g) * fatorPele[i] +
+        (sombraNova.g - sombraBase.g) * fatorSombra[i],
+      corBase[i * 3 + 2] + (peleNova.b - peleBase.b) * fatorPele[i] +
+        (sombraNova.b - sombraBase.b) * fatorSombra[i]);
+    if (querMulher) {
+      if (mascaraMangaCurta[i] > 0) tmp.lerp(peleNova, Math.min(1, mascaraMangaCurta[i]));
+      if (mascaraCabeloLongo[i] > 0) tmp.lerp(cabelo, Math.min(1, mascaraCabeloLongo[i]));
+    }
+    cores.setXYZ(i, tmp.r, tmp.g, tmp.b);
+  }
+  cores.needsUpdate = true;
+}
+document.querySelectorAll('button.tom').forEach((b) => {
+  b.onclick = () => {
+    tomPele = Number(b.dataset.tom);
+    salvarPreferencia('corrida:tomPele', String(tomPele));
+    aplicarPersonalizacao();
+  };
+});
+document.getElementById('btnPersonagem').onclick = () => {
+  personagemMulher = !personagemMulher;
+  salvarPreferencia('corrida:personagem', personagemMulher ? 'mulher' : 'homem');
+  aplicarPersonalizacao();
+};
+atualizarBotoesPersonalizacao();
+
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 loader.load('assets/human-runner-web.glb', (gltf) => {
@@ -622,6 +736,7 @@ loader.load('assets/human-runner-web.glb', (gltf) => {
       // roupa pintada nos vértices + material fosco sem textura muscular:
       // sem primitivas sobre a malha, nada fura nem briga (z-fighting)
       pintarRoupa(o);
+      aplicarPersonalizacao(); // tom de pele e homem/mulher salvos no aparelho
       o.material = new THREE.MeshStandardMaterial({
         // fosco de verdade: sem brilho plástico nas pernas/braços
         vertexColors: true, roughness: 0.97, metalness: 0, envMapIntensity: 0
@@ -716,6 +831,13 @@ function pintarRoupa(malha) {
   const pesoMaoEsqArr = new Float32Array(pos.count);
   const pesoMaoDirArr = new Float32Array(pos.count);
   const aberturaBarraArr = new Float32Array(pos.count);
+  // personalização: parcela da cor final que veio da pele/sombra (pra
+  // trocar o tom sem repintar), delta de forma da mulher e máscaras dela
+  const fatorPeleArr = new Float32Array(pos.count);
+  const fatorSombraArr = new Float32Array(pos.count);
+  const deltaMulherArr = new Float32Array(pos.count * 3);
+  const mascaraCabeloLongoArr = new Float32Array(pos.count);
+  const mascaraMangaCurtaArr = new Float32Array(pos.count);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   // Transição CURTÍSSIMA (milímetros na escala do corpo): só o bastante
   // pra não serrilhar. O degradê largo anterior era o que borrava a roupa;
@@ -757,10 +879,25 @@ function pintarRoupa(malha) {
     const variacao = Math.sin(pos.getX(i) * 14 + pos.getY(i) * 9) *
       Math.sin(pos.getZ(i) * 17 - pos.getY(i) * 6) * 0.0035;
     cor.offsetHSL(0, variacao * 0.2, variacao);
-    cor.lerp(CORES.peleSombra, clamp01((0.25 - frenteNorm) * 0.07));
+    // parcela da cor que é pele/sombra, acompanhada a cada aplicar():
+    // é o que permite trocar o tom depois sem repintar o personagem
+    let fatorPele = 1, fatorSombra = 0;
+    const sombraInicial = clamp01((0.25 - frenteNorm) * 0.07);
+    cor.lerp(CORES.peleSombra, sombraInicial);
+    fatorSombra = sombraInicial;
+    fatorPele = 1 - sombraInicial;
     const aplicar = (mascara, corPeca) => {
       const m = clamp01(mascara);
-      if (m > 0) cor.lerp(corPeca, m);
+      if (m > 0) {
+        cor.lerp(corPeca, m);
+        if (corPeca === CORES.peleSombra) {
+          fatorSombra += fatorPele * m;
+          fatorPele *= 1 - m;
+        } else {
+          fatorPele *= 1 - m;
+          fatorSombra *= 1 - m;
+        }
+      }
     };
 
     // cabelo: topo + trás da cabeça, linha nítida, mechas por ruído
@@ -909,6 +1046,52 @@ function pintarRoupa(malha) {
     // barra do shorts levemente aberta (caimento): deslocamento extra
     // perto da barra, somado no volume do tecido
     aberturaBarraArr[i] = mascaraCalca * faixaSuave(t, 0.375, 0.415, 0.012);
+    fatorPeleArr[i] = fatorPele;
+    fatorSombraArr[i] = fatorSombra;
+    // ---- forma da mulher (delta soldado, somado ao trocar) ----
+    // Mesma malha, ajustes suaves e atléticos, sem caricatura: ombros
+    // um pouco mais estreitos, cintura marcada, quadril levemente mais
+    // largo, busto discreto sob a camiseta, pescoço/mandíbula mais
+    // suaves e cabelo longo com rabo de cavalo atrás.
+    {
+      const gaussT = (centro, largura) =>
+        Math.exp(-Math.pow((t - centro) / largura, 2));
+      const xRel = pos.getX(i) - centroX;
+      let propX = 0; // fração de estreitamento/alargamento lateral
+      propX -= 0.055 * gaussT(0.80, 0.075) * suave(0.15, 0.4, tronco + ombro + bracoSuperior);
+      propX -= 0.035 * gaussT(0.74, 0.09) * suave(0.15, 0.4, braco); // braços acompanham
+      propX -= 0.085 * gaussT(0.60, 0.045) * suave(0.2, 0.45, tronco); // cintura
+      propX += 0.065 * gaussT(0.50, 0.055) * suave(0.2, 0.45, tronco + coxa); // quadril
+      propX -= 0.07 * faixaSuave(t, 0.815, 0.862, 0.012) *
+        (1 - suave(0.05, 0.085, lateral)); // pescoço mais fino
+      propX -= 0.055 * gaussT(0.862, 0.02) * suave(0.35, 0.55, cabeca); // mandíbula suave
+      let dx = xRel * propX;
+      let dy = 0, dz = 0;
+      // busto discreto: duas elevações suaves na frente do tronco
+      const busto = suave(0.2, 0.45, tronco) * suave(0.25, 0.7, frenteNorm) *
+        gaussT(0.732, 0.038) *
+        Math.exp(-Math.pow((lateral - 0.052) / 0.034, 2));
+      dz += busto * 0.017 * (altura / 1.8);
+      // cabelo longo: laterais descem um pouco e atrás forma o rabo de
+      // cavalo (centro das costas da cabeça, descendo até os ombros)
+      const atras = suave(-0.05, -0.45, frenteNorm);
+      const rabo = mascaraCabelo * atras *
+        (1 - suave(0.030, 0.052, lateral)) * faixaSuave(t, 0.855, 0.955, 0.02);
+      dy -= rabo * 0.115 * (altura / 1.8);
+      dz -= rabo * 0.045 * (altura / 1.8);
+      dx *= 1 - rabo * 0.55; // junta o rabo no centro
+      const comprimentoLateral = mascaraCabelo * faixaSuave(lateral, 0.038, 0.062, 0.008) *
+        faixaSuave(t, 0.875, 0.945, 0.015) * (1 - suave(0.35, 0.65, frenteNorm));
+      dy -= comprimentoLateral * 0.045 * (altura / 1.8);
+      deltaMulherArr[i * 3] = dx;
+      deltaMulherArr[i * 3 + 1] = dy;
+      deltaMulherArr[i * 3 + 2] = dz;
+      // cabelo longo pintado sobre nuca/ombros atrás (onde o rabo cai)
+      mascaraCabeloLongoArr[i] = atras * faixaSuave(t, 0.775, 0.905, 0.02) *
+        (1 - suave(0.045, 0.075, lateral)) * suave(0.15, 0.4, cabeca + tronco);
+      // manga mais curta na mulher: parte de baixo da manga vira pele
+      mascaraMangaCurtaArr[i] = mascaraManga * (1 - suave(0.715, 0.745, t));
+    }
     cores[i * 3] = cor.r; cores[i * 3 + 1] = cor.g; cores[i * 3 + 2] = cor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
@@ -952,6 +1135,7 @@ function pintarRoupa(malha) {
     }
     return valores;
   };
+  soldar(deltaMulherArr); // forma da mulher sem abrir emendas
   const acumularVizinhos = (atributo) => {
     const soma = new Float32Array(pos.count * 3);
     const conta = new Float32Array(pos.count);
@@ -970,6 +1154,32 @@ function pintarRoupa(malha) {
     }
     return { soma, conta };
   };
+  // Suaviza o delta da mulher nos vizinhos: sem isso, o rabo de cavalo
+  // estica triângulos da nuca (validado: 12 arestas > 0,1 m viram 0).
+  for (let passada = 0; passada < 8; passada++) {
+    const soma = new Float32Array(pos.count * 3);
+    const conta = new Float32Array(pos.count);
+    for (let f = 0; f < indice.length; f += 3) {
+      for (let a = 0; a < 3; a++) {
+        const va = indice[f + a];
+        for (let b = 0; b < 3; b++) {
+          if (a === b) continue;
+          const vb = indice[f + b];
+          soma[va * 3] += deltaMulherArr[vb * 3];
+          soma[va * 3 + 1] += deltaMulherArr[vb * 3 + 1];
+          soma[va * 3 + 2] += deltaMulherArr[vb * 3 + 2];
+          conta[va]++;
+        }
+      }
+    }
+    for (let i = 0; i < pos.count; i++) {
+      const n = conta[i] || 1;
+      deltaMulherArr[i * 3] = deltaMulherArr[i * 3] * 0.55 + soma[i * 3] / n * 0.45;
+      deltaMulherArr[i * 3 + 1] = deltaMulherArr[i * 3 + 1] * 0.55 + soma[i * 3 + 1] / n * 0.45;
+      deltaMulherArr[i * 3 + 2] = deltaMulherArr[i * 3 + 2] * 0.55 + soma[i * 3 + 2] / n * 0.45;
+    }
+    soldar(deltaMulherArr);
+  }
   const soldarNormais = () => {
     const normais = geo.attributes.normal;
     const valores = new Float32Array(pos.count * 3);
@@ -1167,6 +1377,21 @@ function pintarRoupa(malha) {
     }
   }
   normais.needsUpdate = true;
+
+  // dados pra personalização trocar tom/forma sem repintar nem deformar
+  // de novo: cor base (tom médio), fatores de pele, delta da mulher
+  personalizacaoDados = {
+    geo, pos,
+    cores: geo.attributes.color,
+    corBase: Float32Array.from(cores),
+    fatorPele: fatorPeleArr,
+    fatorSombra: fatorSombraArr,
+    deltaMulher: deltaMulherArr,
+    mascaraCabeloLongo: mascaraCabeloLongoArr,
+    mascaraMangaCurta: mascaraMangaCurtaArr,
+    soldarNormais,
+    mulherAplicada: false
+  };
 }
 // ---------- ritmo / HIIT demo ----------
 let modo = 'walk', kmh = 6, pausado = false, hiit = false, hiitTempo = 0;
