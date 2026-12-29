@@ -892,11 +892,11 @@
       <button type="button" class="social-btn" data-provider="facebook"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4h-3v-3.5h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Continuar com Facebook</button>
     </div>
     <div class="auth-divider" aria-hidden="true">ou</div>
-    <form id="authForm" novalidate>
+    <form id="authForm" method="post" action="#">
       <label for="authEmail">E-mail</label>
-      <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="voce@email.com">
+      <input type="email" id="authEmail" name="username" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="voce@email.com">
       <label for="authPassword">Senha</label>
-      <input type="password" id="authPassword" autocomplete="current-password" placeholder="Sua senha">
+      <input type="password" id="authPassword" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required placeholder="Sua senha">
       <p class="auth-msg" id="authMsg" aria-live="polite"></p>
       <div class="age-row">
         <button type="button" class="btn btn-ghost" id="authCancel">Agora não</button>
@@ -3382,6 +3382,13 @@
         submit.disabled = false;
         if (data && data.access_token) {
           saveSession(data);
+          try {
+            if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+              navigator.credentials.store(new PasswordCredential({
+                id: email, password: password, name: email
+              })).catch(function () {});
+            }
+          } catch (e) {}
           afterLogin(authMode === "criar" ? "Conta criada ✓ Sincronizando…" : "Bem-vindo de volta ✓ Sincronizando…");
         } else if (authMode === "criar") {
           setAuthMode("entrar");
