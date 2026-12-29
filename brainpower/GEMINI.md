@@ -3,11 +3,10 @@
 # As instruções principais para os demais agentes de I.A. ficam no arquivo AGENTS.md
 @AGENTS.md
 
-# Sistema Financeiro (GEMINI.md)
+# Sistema de Ensino - Neurociência para reprogramação cerebral com P.N.L. (GEMINI.md)
 
 ## 📌 Documentação de Apoio
 Sempre que precisar entender as regras do negócio ou o funcionamento das telas, consulte os arquivos abaixo:
 
-- **Regras de Cobrança e Multas:** Veja o arquivo [docs/regras-negocio.md](docs/regras-negocio.md)
-- **Integração com o Banco/API:** Veja o arquivo [docs/api-bancaria.md](docs/api-bancaria.md)
+- **Regras de Organização do Ensino:** Veja o arquivo [docs/regras-negocio.md](docs/regras-negocio.md)
 - **Fluxo das Telas do Usuário:** Veja o arquivo [docs/fluxo-telas.md](docs/fluxo-telas.md)
