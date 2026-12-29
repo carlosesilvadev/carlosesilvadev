@@ -12,14 +12,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function iniciarRua3D(opcoes) {
+  let precisaQuadro = true; // ver loop: pausado so redesenha se mudar
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Resolucao contida: em tela cheia no iPhone, pixelRatio 2 + sombra
+  // 2048 + blur de vidro por cima engasgava (relato do Carlos). 1,5
+  // mantem nitidez boa e corta ~44% dos pixels; se o aparelho ainda
+  // sofrer, o loop baixa sozinho pra 1,25 e depois 1 (ver animar).
+  let pixelRatioAtual = Math.min(devicePixelRatio, 1.5);
+  renderer.setPixelRatio(pixelRatioAtual);
   const palco = opcoes.container;
   const larguraPalco = () => Math.max(1, palco.clientWidth || innerWidth);
   const alturaPalco = () => Math.max(1, palco.clientHeight || innerHeight);
   renderer.setSize(larguraPalco(), alturaPalco());
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; // bordas suaves sem custo alto
+  renderer.shadowMap.type = THREE.PCFShadowMap; // PCF comum: bem mais leve que o Soft no iPhone
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
   palco.appendChild(renderer.domElement);
@@ -54,7 +60,7 @@ export function iniciarRua3D(opcoes) {
   const sol = new THREE.DirectionalLight(0xffdfae, 3.0);
   sol.position.set(24, 13, -14); // sol baixo de fim de tarde: sombras longas e quentes
   sol.castShadow = true; // sombra real (antes estava dentro do comentário!)
-  sol.shadow.mapSize.set(2048, 2048);
+  sol.shadow.mapSize.set(1024, 1024); // 1/4 dos texels do 2048; sombra de fim de tarde continua legivel
   sol.shadow.camera.left = -19; sol.shadow.camera.right = 19;
   sol.shadow.camera.top = 20; sol.shadow.camera.bottom = -12;
   sol.shadow.camera.near = 2; sol.shadow.camera.far = 70;
@@ -879,6 +885,7 @@ export function iniciarRua3D(opcoes) {
     if (opcoes.onPersonalizacao) opcoes.onPersonalizacao(personagemMulher ? 'mulher' : 'homem', tomPele);
   }
   function aplicarPersonalizacao() {
+    precisaQuadro = true;
     atualizarBotoesPersonalizacao();
     atualizarTomHomem();
     atualizarTomMulher();
@@ -1074,7 +1081,8 @@ export function iniciarRua3D(opcoes) {
       atualizarBotoesPersonalizacao();
       if (personagemMulher) ativarPersonagem('mulher');
       else modeloMulher.visible = false;
-      if (opcoes.onPronto) opcoes.onPronto();
+      precisaQuadro = true;
+    if (opcoes.onPronto) opcoes.onPronto();
     }, (p) => {
       if (p.total > 0 && opcoes.onProgresso) opcoes.onProgresso(p.loaded / p.total);
     }, (erro) => {
@@ -1447,6 +1455,7 @@ export function iniciarRua3D(opcoes) {
   el.addEventListener('touchend', () => { pinca = null; });
 
   function redimensionar() {
+    precisaQuadro = true;
     camera.aspect = larguraPalco() / alturaPalco();
     ajustarFov();
     renderer.setSize(larguraPalco(), alturaPalco());
@@ -1487,6 +1496,11 @@ export function iniciarRua3D(opcoes) {
   // ---------- loop ----------
   const relogio = new THREE.Clock();
   let ativo = true, rafId = null;
+  // Pausado (antes do treino, pausa, concluido) o quadro e estatico:
+  // renderizar 60x/s a toa gastava bateria/GPU e competia com a
+  // borda pulsante. So redesenha quando algo muda (camera, troca de
+  // personagem/tom, resize, modelo carregado) — ver precisaQuadro.
+  let quadrosLentos = 0;
   let tempoTotal = 0, inclinacao = 0, inclinacaoCurva = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
   function animar() {
     rafId = null;
@@ -1563,6 +1577,21 @@ export function iniciarRua3D(opcoes) {
     const fovBase = larguraPalco() < alturaPalco() ? 62 : 50;
     fovAtual += ((fovBase + (correndoAgora ? 7 : 0)) - fovAtual) * Math.min(1, dt * 1.8);
     if (Math.abs(camera.fov - fovAtual) > 0.01) { camera.fov = fovAtual; camera.updateProjectionMatrix(); }
+    // adaptativo: se o aparelho nao segura ~45fps rodando, baixa a
+    // resolucao em degraus ate fluir (nunca sobe de volta no treino)
+    if (!pausado && dt > 0.022) {
+      if (++quadrosLentos > 90 && pixelRatioAtual > 1) {
+        pixelRatioAtual = pixelRatioAtual > 1.25 ? 1.25 : 1;
+        renderer.setPixelRatio(pixelRatioAtual);
+        redimensionar();
+        quadrosLentos = 0;
+      }
+    } else if (quadrosLentos > 0) quadrosLentos--;
+    const cameraMexendo = Math.abs(alvoAzimute - azimute) > 0.0005 ||
+      Math.abs(alvoPolar - polar) > 0.0005 ||
+      Math.abs(alvoDistancia - distancia) > 0.005 || !!arrastando;
+    if (pausado && !precisaQuadro && !cameraMexendo) return;
+    precisaQuadro = false;
     const balanco = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 8.6 : 6.5)) *
       (modo === 'run' ? 0.055 : 0.03);
     const balancoLateral = pausado ? 0 : Math.sin(tempoTotal * (modo === 'run' ? 4.3 : 3.25)) * 0.05;
@@ -1597,6 +1626,7 @@ export function iniciarRua3D(opcoes) {
     // treino congela onde esta, sem reiniciar a pose.
     setPausado: (p, reiniciarPose) => {
       pausado = !!p;
+      precisaQuadro = true;
       if (!pausado) poseCongelada = false;
       else if (reiniciarPose) congelarPoseNeutra();
       sincronizarAudio();

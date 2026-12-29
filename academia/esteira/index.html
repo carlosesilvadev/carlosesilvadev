@@ -107,7 +107,7 @@
   .round{margin:8px 0 0; font-size:16px; font-weight:600; color:var(--dim)}
   .next{margin:4px 0 0; font-size:14px; color:var(--dim)}
   .bar{margin-top:18px; height:12px; overflow:hidden; border-radius:999px; background:var(--surface-alt)}
-  .bar-fill{height:100%; width:0; border-radius:999px; background:var(--accent); transition:width .5s ease}
+  .bar-fill{height:100%; width:100%; border-radius:999px; background:var(--accent); transform:scaleX(0); transform-origin:left center; transition:transform .5s ease}
   .timer-card.fast .bar-fill{background:var(--terra)}
   .timer-card.slow .bar-fill{background:var(--blue)}
   .controls{display:flex; gap:10px; margin-top:20px}
@@ -167,16 +167,19 @@
     align-items:center; justify-content:center; font-size:min(17vw,68px)}
   .timer-card.immersive .ringbox{width:min(230px,52vh); margin-top:4px}
   .timer-card.immersive .ringbox .timer{font-size:min(11vh,56px)}
+  /* Pulso da borda (ultimos 5s): espessura fixa + opacity, que a GPU
+     compoe sem repintar. Animar border-width repintava a moldura
+     inteira sobre o video/canvas 3D a cada frame e engasgava no
+     iPhone (relato do Carlos). */
   @keyframes framePulse{
-    from{border-width:7px; opacity:1}
-    to{border-width:16px; opacity:.55}
+    from{opacity:1}
+    to{opacity:.45}
   }
-  .timer-card.pulsing::before{animation:framePulse .5s ease-in-out infinite alternate}
-  .timer-card.immersive.pulsing::before{animation-name:framePulseBig}
-  @keyframes framePulseBig{
-    from{border-width:10px; opacity:1}
-    to{border-width:22px; opacity:.55}
+  .timer-card.pulsing::before{
+    border-width:13px; will-change:opacity;
+    animation:framePulse .5s ease-in-out infinite alternate;
   }
+  .timer-card.immersive.pulsing::before{border-width:18px}
 
   .timer-card.immersive .timer-inner{padding:8px 20px}
   .timer-card.immersive .round{margin-top:4px; font-size:14px}
@@ -261,6 +264,16 @@
   .scene-3d{position:absolute; inset:0; display:none; overflow:hidden}
   .scene-3d canvas{display:block; width:100%; height:100%}
   .timer-card.scene-rua3d .scene-3d{display:block}
+  .timer-card.scene-rua3d .metricbar,
+  .timer-card.scene-rua3d .icon-btn,
+  .timer-card.scene-rua3d .btn-ghost,
+  .timer-card.scene-rua3d .fc-pill,
+  .timer-card.scene-rua3d .hr-btn,
+  .timer-card.scene-rua3d .metrics-toggle,
+  .timer-card.scene-rua3d .fs-btn{
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  .timer-card.scene-rua3d .metricbar{background:rgba(10,22,42,.78)}
   .timer-card.scene-rua3d .scene-video{display:none}
   .rua3d-loading{position:absolute; left:50%; bottom:18%; transform:translateX(-50%);
     z-index:5; background:rgba(8,18,36,.72); color:#fff; border-radius:999px;
@@ -1582,7 +1595,7 @@
       fcTargets().recLo + "–" + fcTargets().recHi + ", corrida " + fcTargets().runLo +
       "–" + fcTargets().runHi + ", teto ~" + fcTargets().teto + " bpm.";
     var pct = Math.round(Math.min(done, SERIES_WORKOUTS) / SERIES_WORKOUTS * 100);
-    document.getElementById("planProgressFill").style.width = pct + "%";
+    document.getElementById("planProgressFill").style.transform = "scaleX(" + (pct / 100) + ")";
     document.getElementById("planProgress").setAttribute("aria-valuenow", pct);
   }
   function syncSettingsInputs() {
@@ -1730,7 +1743,7 @@
     }
     updateMetrics();
     var pct = totalSeconds() ? Math.round(elapsedSeconds() / totalSeconds() * 100) : 0;
-    els.progressFill.style.width = pct + "%";
+    els.progressFill.style.transform = "scaleX(" + (pct / 100) + ")";
     els.progressBar.setAttribute("aria-valuenow", pct);
     els.mainBtn.innerHTML = state === "running" ? ICON_PAUSE : ICON_PLAY;
     els.resetBtn.disabled = state === "idle";
