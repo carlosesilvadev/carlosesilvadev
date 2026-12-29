@@ -1486,6 +1486,73 @@
       : "Tempo decorrido do treino");
   });
 
+
+  // rodinha-sem-arrastar-pagina-v1 (bug 2026-12-29: girando o HIIT, a tela
+  // subia ate o cenario). A roleta ja tem overscroll-behavior:contain, mas o
+  // Safari do iPhone vaza o gesto pra pagina quando a rodinha bate no
+  // inicio/fim (scroll chaining) -- e os valores do HIIT moram perto do
+  // inicio, entao o vazamento era frequente. Trava em duas camadas, sem
+  // tocar na rolagem nativa, na inercia nem no snap:
+  // 1) no extremo, o touchmove que vazaria pra pagina e cancelado;
+  // 2) enquanto o dedo esta na rodinha (e ate a inercia assentar), qualquer
+  //    rolagem da janela e desfeita na hora.
+  var wheelPageY = null, wheelPageTimer = null, wheelTouchCount = 0;
+  function wheelPageLock() {
+    if (wheelPageY === null) wheelPageY = window.scrollY;
+    if (wheelPageTimer) { clearTimeout(wheelPageTimer); wheelPageTimer = null; }
+  }
+  function wheelPageUnlockSoon() {
+    if (wheelTouchCount > 0) return;
+    if (wheelPageTimer) clearTimeout(wheelPageTimer);
+    wheelPageTimer = setTimeout(function () {
+      wheelPageTimer = null; wheelPageY = null;
+    }, 250);
+  }
+  window.addEventListener("scroll", function () {
+    if (wheelPageY !== null && Math.abs(window.scrollY - wheelPageY) > 0.5) {
+      window.scrollTo(0, wheelPageY);
+    }
+  }, { passive: true });
+  function guardWheel(wheel) {
+    if (!wheel || wheel.dataset.guarded) return;
+    wheel.dataset.guarded = "1";
+    var lastY = null;
+    wheel.addEventListener("touchstart", function (e) {
+      wheelTouchCount++; wheelPageLock();
+      lastY = e.touches[0].clientY;
+    }, { passive: true });
+    wheel.addEventListener("touchmove", function (e) {
+      if (lastY === null) return;
+      var y = e.touches[0].clientY, dy = y - lastY; lastY = y;
+      var max = wheel.scrollHeight - wheel.clientHeight;
+      if ((wheel.scrollTop <= 0 && dy > 0) || (wheel.scrollTop >= max - 1 && dy < 0)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+    function endTouch() {
+      wheelTouchCount = Math.max(0, wheelTouchCount - 1);
+      lastY = null; wheelPageUnlockSoon();
+    }
+    wheel.addEventListener("touchend", endTouch, { passive: true });
+    wheel.addEventListener("touchcancel", endTouch, { passive: true });
+    wheel.addEventListener("scroll", function () {
+      // inercia depois de soltar o dedo: mantem a trava ate a roleta assentar
+      if (wheelPageY !== null) wheelPageUnlockSoon();
+    }, { passive: true });
+    wheel.addEventListener("wheel", function (e) {
+      var max = wheel.scrollHeight - wheel.clientHeight;
+      if ((wheel.scrollTop <= 0 && e.deltaY < 0) || (wheel.scrollTop >= max - 1 && e.deltaY > 0)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+  function focusWheelInput(input) {
+    // digitar continua possivel, mas o foco nao pode puxar a pagina junto
+    try { input.focus({ preventScroll: true }); }
+    catch (e) { input.focus(); }
+    input.select();
+  }
+
   var WHEELS = [
     ["warmupInput", "warmup", 0, 30, 1],
     ["roundsInput", "rounds", 1, 40, 1],
@@ -1517,6 +1584,7 @@
       var wheel = document.getElementById(w[0] + "Wheel");
       if (!wheel || wheel.dataset.built) return;
       wheel.dataset.built = "1";
+      guardWheel(wheel);
       var vals = wheelValues(w[2], w[3], w[4]);
       wheel.innerHTML = '<div class="wheel-pad"></div>' + vals.map(function (v) {
         return '<div class="wheel-item">' + v + "</div>";
@@ -1526,20 +1594,32 @@
       // acompanha ao vivo enquanto gira; toque curto no centro abre pra digitar
       var wrap = wheel.parentElement;
       var input = document.getElementById(w[0]);
-      var startY = null, moved = false;
+      var startX = null, startY = null, moved = false;
       wrap.addEventListener("touchstart", function (e) {
-        startY = e.touches[0].clientY; moved = false;
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY; moved = false;
       }, { passive: true });
       wrap.addEventListener("touchmove", function (e) {
-        if (startY !== null && Math.abs(startY - e.touches[0].clientY) > 6) moved = true;
+        if (startY !== null && (Math.abs(startY - e.touches[0].clientY) > 6 ||
+            Math.abs(startX - e.touches[0].clientX) > 6)) moved = true;
       }, { passive: true });
-      wrap.addEventListener("touchend", function () {
-        if (!moved && input && !input.disabled) {
-          input.style.pointerEvents = "auto";
-          input.focus(); input.select();
-          setTimeout(function () { input.style.pointerEvents = "none"; }, 300);
+      wrap.addEventListener("touchend", function (e) {
+        if (!moved && input && !input.disabled && e.changedTouches.length) {
+          var r = wrap.getBoundingClientRect();
+          var t = e.changedTouches[0];
+          var noCentro = Math.abs(t.clientY - (r.top + r.height / 2)) <= 26 &&
+                         Math.abs(t.clientX - (r.left + r.width / 2)) <= 64;
+          if (noCentro) {
+            input.style.pointerEvents = "auto";
+            focusWheelInput(input);
+            setTimeout(function () { input.style.pointerEvents = "none"; }, 300);
+          }
         }
-        startY = null;
+        startX = null; startY = null;
+      });
+      var rotulo = document.querySelector('label[for="' + w[0] + '"]');
+      if (rotulo && input) rotulo.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (!input.disabled) focusWheelInput(input);
       });
       var timer = null, raf = null;
       wheel.addEventListener("scroll", function () {
@@ -2393,6 +2473,7 @@
       var html = '<div class="wheel-pad"></div>';
       for (var a = 10; a <= 120; a++) html += '<div class="wheel-item" data-v="' + a + '">' + a + '</div>';
       wheel.innerHTML = html + '<div class="wheel-pad"></div>';
+      guardWheel(wheel);
       function syncWheel() {
         wheel.scrollTop = (userAge - 10) * 44;
         wheel.querySelectorAll(".wheel-item").forEach(function (el) {
