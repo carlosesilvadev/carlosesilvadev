@@ -220,6 +220,9 @@
   .wheel-item.sel{color:var(--accent); font-size:23px; visibility:hidden}
   .wheel-pad{height:44px}
   .wheel.locked{opacity:.45; pointer-events:none}
+  /* rodinha-trava-pagina-v2: pagina congelada (body fixo na posicao atual)
+     enquanto o dedo ou a inercia esta numa rodinha -- ver guardWheel */
+  body.wheel-locked{position:fixed; left:0; right:0; width:100%; overflow:hidden}
 
   .wheelwrap{position:relative; margin-top:6px}
   .wheelwrap .wheel{margin-top:0; height:132px}
@@ -1501,43 +1504,74 @@
   });
 
 
-  // rodinha-sem-arrastar-pagina-v1 (bug 2026-12-29: girando o HIIT, a tela
-  // subia ate o cenario). A roleta ja tem overscroll-behavior:contain, mas o
-  // Safari do iPhone vaza o gesto pra pagina quando a rodinha bate no
-  // inicio/fim (scroll chaining) -- e os valores do HIIT moram perto do
-  // inicio, entao o vazamento era frequente. Trava em duas camadas, sem
-  // tocar na rolagem nativa, na inercia nem no snap:
-  // 1) no extremo, o touchmove que vazaria pra pagina e cancelado;
-  // 2) enquanto o dedo esta na rodinha (e ate a inercia assentar), qualquer
-  //    rolagem da janela e desfeita na hora.
-  var wheelPageY = null, wheelPageTimer = null, wheelTouchCount = 0;
-  function wheelPageLock() {
-    if (wheelPageY === null) wheelPageY = window.scrollY;
-    if (wheelPageTimer) { clearTimeout(wheelPageTimer); wheelPageTimer = null; }
+  // rodinha-trava-pagina-v2 (bug 2026-12-29, filmado pelo Carlos ja na v1:
+  // girando "Caminhando (km/h)" de 3 pra 5 -- meio da rodinha, nao extremo --
+  // a tela saltou de volta ate o cartao Cenario).
+  // Por que a v1 (rodinha-sem-arrastar-pagina-v1) nao segurou: ela so
+  // cancelava o touchmove nos extremos e tentava desfazer a rolagem da
+  // pagina com scrollTo no evento scroll da janela. No Safari/iOS o gesto
+  // vaza pra pagina tambem no meio da rodinha (touch-action:pan-y +
+  // scroll-snap mandatory: o navegador pode entregar o pan pra pagina), e
+  // o scrollTo perde pro momentum do iOS -- os eventos de scroll chegam
+  // atrasados/agrupados e o momentum continua depois que a trava de 250ms
+  // expira, terminando exatamente na posicao de onde a pagina saiu.
+  // Correcao robusta: enquanto o dedo esta numa rodinha e ate a inercia
+  // assentar, a PAGINA fica congelada de verdade -- body position:fixed
+  // com top=-scrollY (visual identico, sem salto) -- entao nao existe
+  // rolagem da janela pra vazar nem momentum pra brigar. A rodinha segue
+  // nativa (inercia, snap e numero ao vivo intactos; o scroll interno dela
+  // funciona com o body fixo). Ao assentar, destrava e restaura o scrollY
+  // no mesmo frame. Vale pra todas as rodinhas (HIIT, km/h e idade).
+  var wheelLockY = null, wheelLockTimer = null, wheelTouchCount = 0;
+  var wheelLastScrollAt = 0, wheelMoved = false;
+  function wheelLockPage() {
+    if (wheelLockTimer) { clearTimeout(wheelLockTimer); wheelLockTimer = null; }
+    if (wheelLockY !== null) return;
+    wheelLockY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    wheelMoved = false;
+    document.body.style.top = (-wheelLockY) + "px";
+    document.body.classList.add("wheel-locked");
   }
-  function wheelPageUnlockSoon() {
-    if (wheelTouchCount > 0) return;
-    if (wheelPageTimer) clearTimeout(wheelPageTimer);
-    wheelPageTimer = setTimeout(function () {
-      wheelPageTimer = null; wheelPageY = null;
-    }, 250);
+  function wheelUnlockPage() {
+    if (wheelLockTimer) { clearTimeout(wheelLockTimer); wheelLockTimer = null; }
+    if (wheelLockY === null) return;
+    var y = wheelLockY;
+    wheelLockY = null;
+    document.body.classList.remove("wheel-locked");
+    document.body.style.top = "";
+    window.scrollTo(0, y);
   }
-  window.addEventListener("scroll", function () {
-    if (wheelPageY !== null && Math.abs(window.scrollY - wheelPageY) > 0.5) {
-      window.scrollTo(0, wheelPageY);
-    }
-  }, { passive: true });
+  function wheelUnlockSoon() {
+    if (wheelTouchCount > 0 || wheelLockY === null) return;
+    if (wheelLockTimer) clearTimeout(wheelLockTimer);
+    // toque sem girar (ex.: tocar no centro pra digitar): solta rapido pra
+    // nao brigar com o teclado; girando, espera a inercia assentar de vez
+    // (sem scroll da rodinha por 350ms), com teto de seguranca de 5s.
+    var espera = wheelMoved ? 350 : 60;
+    var desdeScroll = Date.now() - wheelLastScrollAt;
+    if (wheelMoved && desdeScroll > 5000) espera = 0;
+    wheelLockTimer = setTimeout(wheelUnlockPage, espera);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { wheelTouchCount = 0; wheelUnlockPage(); }
+  });
+  window.addEventListener("blur", function () {
+    wheelTouchCount = 0; wheelUnlockPage();
+  });
   function guardWheel(wheel) {
     if (!wheel || wheel.dataset.guarded) return;
     wheel.dataset.guarded = "1";
-    var lastY = null;
+    var lastY = null, startTop = 0;
     wheel.addEventListener("touchstart", function (e) {
-      wheelTouchCount++; wheelPageLock();
+      wheelTouchCount++;
+      wheelLockPage();
       lastY = e.touches[0].clientY;
+      startTop = wheel.scrollTop;
     }, { passive: true });
     wheel.addEventListener("touchmove", function (e) {
       if (lastY === null) return;
       var y = e.touches[0].clientY, dy = y - lastY; lastY = y;
+      if (Math.abs(wheel.scrollTop - startTop) > 1) wheelMoved = true;
       var max = wheel.scrollHeight - wheel.clientHeight;
       if ((wheel.scrollTop <= 0 && dy > 0) || (wheel.scrollTop >= max - 1 && dy < 0)) {
         e.preventDefault();
@@ -1545,23 +1579,33 @@
     }, { passive: false });
     function endTouch() {
       wheelTouchCount = Math.max(0, wheelTouchCount - 1);
-      lastY = null; wheelPageUnlockSoon();
+      lastY = null;
+      if (Math.abs(wheel.scrollTop - startTop) > 1) wheelMoved = true;
+      wheelUnlockSoon();
     }
     wheel.addEventListener("touchend", endTouch, { passive: true });
     wheel.addEventListener("touchcancel", endTouch, { passive: true });
     wheel.addEventListener("scroll", function () {
-      // inercia depois de soltar o dedo: mantem a trava ate a roleta assentar
-      if (wheelPageY !== null) wheelPageUnlockSoon();
+      // inercia depois de soltar o dedo: mantem a pagina travada ate assentar
+      wheelLastScrollAt = Date.now();
+      if (wheelLockY !== null) { wheelMoved = true; wheelUnlockSoon(); }
     }, { passive: true });
     wheel.addEventListener("wheel", function (e) {
+      // mouse/trackpad: mesma trava enquanto gira sobre a rodinha
+      wheelLockPage();
+      wheelMoved = true;
+      wheelLastScrollAt = Date.now();
       var max = wheel.scrollHeight - wheel.clientHeight;
       if ((wheel.scrollTop <= 0 && e.deltaY < 0) || (wheel.scrollTop >= max - 1 && e.deltaY > 0)) {
         e.preventDefault();
       }
+      wheelUnlockSoon();
     }, { passive: false });
   }
   function focusWheelInput(input) {
-    // digitar continua possivel, mas o foco nao pode puxar a pagina junto
+    // digitar continua possivel: destrava a pagina antes do foco (teclado
+    // pode ajustar a tela) e o foco em si nao puxa a pagina junto
+    wheelUnlockPage();
     try { input.focus({ preventScroll: true }); }
     catch (e) { input.focus(); }
     input.select();
