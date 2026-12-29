@@ -210,19 +210,21 @@
   .timer-card.immersive .phase-toast{bottom:12%; font-size:26px; padding:14px 28px}
 
 
-  .wheel{height:88px; overflow-y:auto; scroll-snap-type:y mandatory; margin-top:6px;
+  /* rodinha-propria-v3: sem rolagem nativa -- o gesto e nosso (pointer events,
+     touch-action:none, valores desenhados por transform). Nao existe scroll
+     interno pra vazar pra pagina nem momentum do iOS pra brigar. */
+  .wheel{height:132px; overflow:hidden; margin-top:6px;
     border:1px solid var(--border); border-radius:12px; background:var(--surface-alt);
-    scrollbar-width:none; -webkit-overflow-scrolling:touch; position:relative;
-    overscroll-behavior:contain; touch-action:pan-y}
-  .wheel::-webkit-scrollbar{display:none}
+    position:relative; overscroll-behavior:none; touch-action:none;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+    cursor:grab; outline:none}
+  .wheel:active{cursor:grabbing}
+  .wheel:focus-visible{box-shadow:0 0 0 3px var(--accent)}
+  .wheel-track{will-change:transform; pointer-events:none}
   .wheel-item{height:44px; display:flex; align-items:center; justify-content:center;
-    scroll-snap-align:center; font-size:19px; font-weight:700; color:var(--dim)}
+    font-size:19px; font-weight:700; color:var(--dim); pointer-events:none}
   .wheel-item.sel{color:var(--accent); font-size:23px; visibility:hidden}
-  .wheel-pad{height:44px}
   .wheel.locked{opacity:.45; pointer-events:none}
-  /* rodinha-trava-pagina-v2: pagina congelada (body fixo na posicao atual)
-     enquanto o dedo ou a inercia esta numa rodinha -- ver guardWheel */
-  body.wheel-locked{position:fixed; left:0; right:0; width:100%; overflow:hidden}
 
   .wheelwrap{position:relative; margin-top:6px}
   .wheelwrap .wheel{margin-top:0; height:132px}
@@ -766,12 +768,12 @@
     <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span>HIIT</h2><p style="margin-top:-2px">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
     <p id="protocolSummary"></p>
     <div class="grid">
-      <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><input class="wheel-input" id="warmupInput" type="number" inputmode="numeric" min="0" max="30" step="1" aria-label="Valor"></div></div>
-      <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><input class="wheel-input" id="roundsInput" type="number" inputmode="numeric" min="1" max="40" step="1" aria-label="Valor"></div></div>
-      <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><input class="wheel-input" id="fastInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
-      <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><input class="wheel-input" id="slowInput" type="number" inputmode="numeric" min="10" max="900" step="5" aria-label="Valor"></div></div>
-      <div><label for="fastKmhInput">Correndo (km/h)</label><div class="wheelwrap"><div class="wheel" id="fastKmhInputWheel"></div><input class="wheel-input" id="fastKmhInput" type="number" inputmode="decimal" min="4" max="20" step="0.5" aria-label="Valor"></div></div>
-      <div><label for="walkKmhInput">Caminhando (km/h)</label><div class="wheelwrap"><div class="wheel" id="walkKmhInputWheel"></div><input class="wheel-input" id="walkKmhInput" type="number" inputmode="decimal" min="2" max="10" step="0.5" aria-label="Valor"></div></div>
+      <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><output class="wheel-input" id="warmupInput" aria-hidden="true"></output></div></div>
+      <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><output class="wheel-input" id="roundsInput" aria-hidden="true"></output></div></div>
+      <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><output class="wheel-input" id="fastInput" aria-hidden="true"></output></div></div>
+      <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><output class="wheel-input" id="slowInput" aria-hidden="true"></output></div></div>
+      <div><label for="fastKmhInput">Correndo (km/h)</label><div class="wheelwrap"><div class="wheel" id="fastKmhInputWheel"></div><output class="wheel-input" id="fastKmhInput" aria-hidden="true"></output></div></div>
+      <div><label for="walkKmhInput">Caminhando (km/h)</label><div class="wheelwrap"><div class="wheel" id="walkKmhInputWheel"></div><output class="wheel-input" id="walkKmhInput" aria-hidden="true"></output></div></div>
     </div>
   </section>
 
@@ -820,7 +822,7 @@
       <div class="bar-fill" id="planProgressFill"></div>
     </div>
     <div class="age-edit"><label for="ageInput">Sua idade (pras zonas de FC)</label>
-      <div class="wheelwrap age-wheelwrap"><div class="wheel" id="ageInputWheel"></div><input class="wheel-input" id="ageInput" type="number" inputmode="numeric" min="10" max="120" step="1" aria-label="Sua idade"></div>
+      <div class="wheelwrap age-wheelwrap"><div class="wheel" id="ageInputWheel"></div><output class="wheel-input" id="ageInput" aria-hidden="true"></output></div>
       <span id="ageZones"></span>
     </div>
     <div class="controls" style="margin-top:0">
@@ -857,6 +859,17 @@
   <button type="button" data-target="passaporteCard" aria-label="Ir para Passaporte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/></svg><span>Passaporte</span></button>
   <button type="button" data-target="serieCard" aria-label="Ir para Série"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Série</span></button>
 </nav>
+<div class="age-modal" id="wheelEditModal" hidden role="dialog" aria-modal="true" aria-labelledby="wheelEditTitle">
+  <div class="age-card">
+    <h2 id="wheelEditTitle">Valor</h2>
+    <p id="wheelEditHint"></p>
+    <input type="text" id="wheelEditInput" inputmode="decimal" aria-label="Valor">
+    <div class="age-row">
+      <button type="button" class="btn btn-ghost" id="wheelEditCancel">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="wheelEditSave">Salvar</button>
+    </div>
+  </div>
+</div>
 <div class="age-modal" id="ageModal" hidden role="dialog" aria-modal="true" aria-labelledby="ageTitle">
   <div class="age-card">
     <h2 id="ageTitle">Qual a sua idade?</h2>
@@ -1550,111 +1563,224 @@
   });
 
 
-  // rodinha-trava-pagina-v2 (bug 2026-12-29, filmado pelo Carlos ja na v1:
-  // girando "Caminhando (km/h)" de 3 pra 5 -- meio da rodinha, nao extremo --
-  // a tela saltou de volta ate o cartao Cenario).
-  // Por que a v1 (rodinha-sem-arrastar-pagina-v1) nao segurou: ela so
-  // cancelava o touchmove nos extremos e tentava desfazer a rolagem da
-  // pagina com scrollTo no evento scroll da janela. No Safari/iOS o gesto
-  // vaza pra pagina tambem no meio da rodinha (touch-action:pan-y +
-  // scroll-snap mandatory: o navegador pode entregar o pan pra pagina), e
-  // o scrollTo perde pro momentum do iOS -- os eventos de scroll chegam
-  // atrasados/agrupados e o momentum continua depois que a trava de 250ms
-  // expira, terminando exatamente na posicao de onde a pagina saiu.
-  // Correcao robusta: enquanto o dedo esta numa rodinha e ate a inercia
-  // assentar, a PAGINA fica congelada de verdade -- body position:fixed
-  // com top=-scrollY (visual identico, sem salto) -- entao nao existe
-  // rolagem da janela pra vazar nem momentum pra brigar. A rodinha segue
-  // nativa (inercia, snap e numero ao vivo intactos; o scroll interno dela
-  // funciona com o body fixo). Ao assentar, destrava e restaura o scrollY
-  // no mesmo frame. Vale pra todas as rodinhas (HIIT, km/h e idade).
-  var wheelLockY = null, wheelLockTimer = null, wheelTouchCount = 0;
-  var wheelLastScrollAt = 0, wheelMoved = false;
-  function wheelLockPage() {
-    if (wheelLockTimer) { clearTimeout(wheelLockTimer); wheelLockTimer = null; }
-    if (wheelLockY !== null) return;
-    wheelLockY = Math.max(0, window.scrollY || window.pageYOffset || 0);
-    wheelMoved = false;
-    document.body.style.top = (-wheelLockY) + "px";
-    document.body.classList.add("wheel-locked");
+  // rodinha-propria-v3 (bug 2026-12-29, filmado pelo Carlos 3x no iPhone).
+  // Por que v1 e v2 falharam: as duas mantinham a rolagem NATIVA da rodinha
+  // (overflow-y:auto + scroll-snap + touch-action:pan-y). No Safari/iOS esse
+  // gesto nao fica contido no elemento: o pan vaza pra pagina (scroll
+  // chaining) e o momentum continua depois que o dedo sai. A v1 tentava
+  // desfazer com scrollTo e perdia pro momentum; a v2 congelava a pagina com
+  // body position:fixed e restaurava o scrollY ao soltar -- a propria
+  // trava/destrava (fixed -> static + scrollTo) fazia a tela pular, e o
+  // campo central focavel ainda chamava o scrollIntoView do iOS.
+  // v3: nao existe rolagem nenhuma. A rodinha e um desenho: valores numa
+  // trilha movida por transform, gesto proprio com pointer events +
+  // touch-action:none + preventDefault em touchmove nao-passivo, inercia e
+  // snap calculados aqui. O numero central e um <output> (nao focavel);
+  // toque curto no centro abre um editor separado. A pagina nao se mexe
+  // durante o arrasto em nenhum ponto, extremos incluidos, e nao ha
+  // destrava pra pular ao soltar.
+  var WHEEL_ITEM_H = 44;
+  var wheelControllers = {};
+  var wheelEditState = null;
+  function wheelClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function wheelNearestIdx(vals, v) {
+    var best = 0;
+    for (var i = 1; i < vals.length; i++)
+      if (Math.abs(vals[i] - v) < Math.abs(vals[best] - v)) best = i;
+    return best;
   }
-  function wheelUnlockPage() {
-    if (wheelLockTimer) { clearTimeout(wheelLockTimer); wheelLockTimer = null; }
-    if (wheelLockY === null) return;
-    var y = wheelLockY;
-    wheelLockY = null;
-    document.body.classList.remove("wheel-locked");
-    document.body.style.top = "";
-    window.scrollTo(0, y);
+  function openWheelEditor(cfg) {
+    var modal = document.getElementById("wheelEditModal");
+    var inp = document.getElementById("wheelEditInput");
+    if (!modal || !inp) return;
+    wheelEditState = cfg;
+    document.getElementById("wheelEditTitle").textContent = cfg.label;
+    document.getElementById("wheelEditHint").textContent =
+      "De " + cfg.min + " a " + cfg.max + (cfg.step < 1 ? ", de " + cfg.step + " em " + cfg.step : "") + ".";
+    inp.setAttribute("inputmode", cfg.step < 1 ? "decimal" : "numeric");
+    inp.value = String(cfg.value).replace(".", ",");
+    modal.hidden = false;
+    try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+    inp.select();
   }
-  function wheelUnlockSoon() {
-    if (wheelTouchCount > 0 || wheelLockY === null) return;
-    if (wheelLockTimer) clearTimeout(wheelLockTimer);
-    // toque sem girar (ex.: tocar no centro pra digitar): solta rapido pra
-    // nao brigar com o teclado; girando, espera a inercia assentar de vez
-    // (sem scroll da rodinha por 350ms), com teto de seguranca de 5s.
-    var espera = wheelMoved ? 350 : 60;
-    var desdeScroll = Date.now() - wheelLastScrollAt;
-    if (wheelMoved && desdeScroll > 5000) espera = 0;
-    wheelLockTimer = setTimeout(wheelUnlockPage, espera);
+  function closeWheelEditor() {
+    var modal = document.getElementById("wheelEditModal");
+    if (modal) modal.hidden = true;
+    wheelEditState = null;
   }
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { wheelTouchCount = 0; wheelUnlockPage(); }
-  });
-  window.addEventListener("blur", function () {
-    wheelTouchCount = 0; wheelUnlockPage();
-  });
-  function guardWheel(wheel) {
-    if (!wheel || wheel.dataset.guarded) return;
-    wheel.dataset.guarded = "1";
-    var lastY = null, startTop = 0;
-    wheel.addEventListener("touchstart", function (e) {
-      wheelTouchCount++;
-      wheelLockPage();
-      lastY = e.touches[0].clientY;
-      startTop = wheel.scrollTop;
-    }, { passive: true });
-    wheel.addEventListener("touchmove", function (e) {
-      if (lastY === null) return;
-      var y = e.touches[0].clientY, dy = y - lastY; lastY = y;
-      if (Math.abs(wheel.scrollTop - startTop) > 1) wheelMoved = true;
-      var max = wheel.scrollHeight - wheel.clientHeight;
-      if ((wheel.scrollTop <= 0 && dy > 0) || (wheel.scrollTop >= max - 1 && dy < 0)) {
-        e.preventDefault();
-      }
-    }, { passive: false });
-    function endTouch() {
-      wheelTouchCount = Math.max(0, wheelTouchCount - 1);
-      lastY = null;
-      if (Math.abs(wheel.scrollTop - startTop) > 1) wheelMoved = true;
-      wheelUnlockSoon();
+  (function initWheelEditor() {
+    var modal = document.getElementById("wheelEditModal");
+    var inp = document.getElementById("wheelEditInput");
+    if (!modal || !inp) return;
+    function save() {
+      if (!wheelEditState) { closeWheelEditor(); return; }
+      var v = parseFloat(String(inp.value).replace(",", "."));
+      if (isNaN(v)) { inp.style.borderColor = "#dc2626"; return; }
+      inp.style.borderColor = "";
+      var cfg = wheelEditState;
+      closeWheelEditor();
+      cfg.onSave(wheelClamp(v, cfg.min, cfg.max));
     }
-    wheel.addEventListener("touchend", endTouch, { passive: true });
-    wheel.addEventListener("touchcancel", endTouch, { passive: true });
-    wheel.addEventListener("scroll", function () {
-      // inercia depois de soltar o dedo: mantem a pagina travada ate assentar
-      wheelLastScrollAt = Date.now();
-      if (wheelLockY !== null) { wheelMoved = true; wheelUnlockSoon(); }
-    }, { passive: true });
-    wheel.addEventListener("wheel", function (e) {
-      // mouse/trackpad: mesma trava enquanto gira sobre a rodinha
-      wheelLockPage();
-      wheelMoved = true;
-      wheelLastScrollAt = Date.now();
-      var max = wheel.scrollHeight - wheel.clientHeight;
-      if ((wheel.scrollTop <= 0 && e.deltaY < 0) || (wheel.scrollTop >= max - 1 && e.deltaY > 0)) {
-        e.preventDefault();
+    document.getElementById("wheelEditSave").addEventListener("click", save);
+    document.getElementById("wheelEditCancel").addEventListener("click", closeWheelEditor);
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
+    modal.addEventListener("click", function (e) { if (e.target === modal) closeWheelEditor(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !modal.hidden) closeWheelEditor();
+    });
+  })();
+
+  // Motor da rodinha. cfg: {vals, getValue, onLive(v), onCommit(v), isLocked(), onTapCenter()}
+  function createWheel(wheel, cfg) {
+    var vals = cfg.vals, maxIdx = vals.length - 1;
+    wheel.innerHTML = '<div class="wheel-track">' + vals.map(function (v) {
+      return '<div class="wheel-item">' + v + "</div>";
+    }).join("") + "</div>";
+    var track = wheel.firstChild;
+    var items = track.children;
+    wheel.setAttribute("tabindex", "0");
+    wheel.setAttribute("role", "spinbutton");
+    wheel.setAttribute("aria-valuemin", vals[0]);
+    wheel.setAttribute("aria-valuemax", vals[maxIdx]);
+
+    var pos = wheelNearestIdx(vals, cfg.getValue()); // posicao continua (indice)
+    var liveIdx = Math.round(pos);
+    var dragging = false, animId = null, wheelTimer = null;
+    var startY = 0, startX = 0, startPos = 0, startT = 0, moved = false;
+    var samples = []; // {t, pos} pra velocidade da inercia
+
+    function displayPos() { // borracha nos extremos, sem passar do limite
+      if (pos < 0) return pos * 0.35;
+      if (pos > maxIdx) return maxIdx + (pos - maxIdx) * 0.35;
+      return pos;
+    }
+    function render() {
+      track.style.transform = "translate3d(0," +
+        (WHEEL_ITEM_H - displayPos() * WHEEL_ITEM_H) + "px,0)";
+      var idx = wheelClamp(Math.round(pos), 0, maxIdx);
+      if (idx !== liveIdx) {
+        liveIdx = idx;
+        for (var i = 0; i < items.length; i++)
+          items[i].classList.toggle("sel", i === idx);
+        wheel.setAttribute("aria-valuenow", vals[idx]);
+        cfg.onLive(vals[idx]);
       }
-      wheelUnlockSoon();
+    }
+    function setPos(p) { pos = p; render(); }
+    function stopAnim() { if (animId) { cancelAnimationFrame(animId); animId = null; } }
+    function settle() {
+      var idx = wheelClamp(Math.round(pos), 0, maxIdx);
+      animateTo(idx, function () { cfg.onCommit(vals[idx]); });
+    }
+    function animateTo(target, done) {
+      stopAnim();
+      var from = pos, t0 = performance.now();
+      var dur = 140 + Math.min(220, Math.abs(target - from) * 90);
+      function frame(now) {
+        var k = Math.min(1, (now - t0) / dur);
+        var e = 1 - Math.pow(1 - k, 3);
+        setPos(from + (target - from) * e);
+        if (k < 1) { animId = requestAnimationFrame(frame); }
+        else { animId = null; setPos(target); if (done) done(); }
+      }
+      animId = requestAnimationFrame(frame);
+    }
+    function inertia(vel) { // vel em indices/segundo
+      stopAnim();
+      var last = performance.now();
+      function frame(now) {
+        var dt = Math.min(0.05, (now - last) / 1000); last = now;
+        vel *= Math.exp(-2.4 * dt); // atrito
+        setPos(pos + vel * dt);
+        if (pos <= 0 || pos >= maxIdx || Math.abs(vel) < 0.6) { animId = null; settle(); return; }
+        animId = requestAnimationFrame(frame);
+      }
+      animId = requestAnimationFrame(frame);
+    }
+    function locked() { return cfg.isLocked && cfg.isLocked(); }
+
+    wheel.addEventListener("pointerdown", function (e) {
+      if (locked()) return;
+      e.preventDefault(); // sem foco, sem selecao, sem pan da pagina
+      stopAnim();
+      if (wheelTimer) { clearTimeout(wheelTimer); wheelTimer = null; }
+      dragging = true; moved = false;
+      startY = e.clientY; startX = e.clientX; startPos = pos; startT = performance.now();
+      samples = [{ t: startT, pos: pos }];
+      try { wheel.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    wheel.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      e.preventDefault();
+      var dy = startY - e.clientY;
+      if (Math.abs(dy) > 6 || Math.abs(e.clientX - startX) > 6) moved = true;
+      setPos(startPos + dy / WHEEL_ITEM_H);
+      var now = performance.now();
+      samples.push({ t: now, pos: pos });
+      while (samples.length > 2 && now - samples[0].t > 120) samples.shift();
+    });
+    function endPointer(e) {
+      if (!dragging) return;
+      dragging = false;
+      var dur = performance.now() - startT;
+      if (!moved && dur < 350) { // toque curto: centro abre o editor
+        settle();
+        var r = wheel.getBoundingClientRect();
+        var noCentro = Math.abs(e.clientY - (r.top + r.height / 2)) <= 26 &&
+                       Math.abs(e.clientX - (r.left + r.width / 2)) <= 64;
+        if (noCentro && cfg.onTapCenter) cfg.onTapCenter();
+        return;
+      }
+      var vel = 0;
+      if (samples.length >= 2) {
+        var a = samples[0], b = samples[samples.length - 1];
+        // dedo parado antes de soltar nao e arremesso: so vale movimento recente
+        if (b.t > a.t && performance.now() - b.t < 90)
+          vel = (b.pos - a.pos) / ((b.t - a.t) / 1000);
+      }
+      vel = wheelClamp(vel, -28, 28);
+      if (Math.abs(vel) > 1.2 && pos > 0 && pos < maxIdx) inertia(vel);
+      else settle();
+    }
+    wheel.addEventListener("pointerup", endPointer);
+    wheel.addEventListener("pointercancel", endPointer);
+    // cinto e suspensorio no iOS: nenhum touchmove dentro da rodinha vira
+    // rolagem da pagina, mesmo se o pointer event falhar
+    wheel.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+    wheel.addEventListener("wheel", function (e) { // mouse/trackpad
+      if (locked()) return;
+      e.preventDefault();
+      stopAnim();
+      var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      setPos(wheelClamp(pos + d / WHEEL_ITEM_H, -0.6, maxIdx + 0.6));
+      if (wheelTimer) clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(settle, 130);
     }, { passive: false });
-  }
-  function focusWheelInput(input) {
-    // digitar continua possivel: destrava a pagina antes do foco (teclado
-    // pode ajustar a tela) e o foco em si nao puxa a pagina junto
-    wheelUnlockPage();
-    try { input.focus({ preventScroll: true }); }
-    catch (e) { input.focus(); }
-    input.select();
+    wheel.addEventListener("keydown", function (e) {
+      if (locked()) return;
+      var idx = wheelClamp(Math.round(pos), 0, maxIdx);
+      if (e.key === "ArrowUp" || e.key === "ArrowRight") idx = Math.min(maxIdx, idx + 1);
+      else if (e.key === "ArrowDown" || e.key === "ArrowLeft") idx = Math.max(0, idx - 1);
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (cfg.onTapCenter) cfg.onTapCenter(); return; }
+      else return;
+      e.preventDefault();
+      animateTo(idx, function () { cfg.onCommit(vals[idx]); });
+    });
+
+    liveIdx = -1; render(); // pinta selecao + numero central inicial
+    return {
+      setValue: function (v, animate) {
+        if (dragging) return;
+        var idx = wheelNearestIdx(vals, v);
+        if (animate) animateTo(idx, null);
+        else { stopAnim(); setPos(idx); }
+      },
+      commitValue: function (v) {
+        var idx = wheelNearestIdx(vals, v);
+        animateTo(idx, function () { cfg.onCommit(vals[idx]); });
+      },
+      isDragging: function () { return dragging; }
+    };
   }
 
   var WHEELS = [
@@ -1670,82 +1796,51 @@
     for (var v = min; v <= max + 1e-9; v += step) vals.push(Math.round(v * 10) / 10);
     return vals;
   }
-  function syncWheel(inputId, key, min, max, step) {
-    var wheel = document.getElementById(inputId + "Wheel");
-    if (!wheel) return;
-    var vals = wheelValues(min, max, step);
-    var idx = vals.indexOf(settings[key]);
-    if (idx < 0) idx = vals.reduce(function (best, v, i) {
-      return Math.abs(v - settings[key]) < Math.abs(vals[best] - settings[key]) ? i : best;
-    }, 0);
-    wheel.scrollTop = idx * 44;
-    wheel.querySelectorAll(".wheel-item").forEach(function (el, i) {
-      el.classList.toggle("sel", i === idx);
-    });
+  function syncWheel(inputId, key) {
+    var c = wheelControllers[inputId];
+    if (c && !c.isDragging()) c.setValue(settings[key], false);
   }
   function buildWheels() {
     WHEELS.forEach(function (w) {
       var wheel = document.getElementById(w[0] + "Wheel");
       if (!wheel || wheel.dataset.built) return;
       wheel.dataset.built = "1";
-      guardWheel(wheel);
-      var vals = wheelValues(w[2], w[3], w[4]);
-      wheel.innerHTML = '<div class="wheel-pad"></div>' + vals.map(function (v) {
-        return '<div class="wheel-item">' + v + "</div>";
-      }).join("") + '<div class="wheel-pad"></div>';
-
-      // roleta de verdade: rolagem nativa com inercia e snap; o numero central
-      // acompanha ao vivo enquanto gira; toque curto no centro abre pra digitar
-      var wrap = wheel.parentElement;
       var input = document.getElementById(w[0]);
-      var startX = null, startY = null, moved = false;
-      wrap.addEventListener("touchstart", function (e) {
-        startX = e.touches[0].clientX; startY = e.touches[0].clientY; moved = false;
-      }, { passive: true });
-      wrap.addEventListener("touchmove", function (e) {
-        if (startY !== null && (Math.abs(startY - e.touches[0].clientY) > 6 ||
-            Math.abs(startX - e.touches[0].clientX) > 6)) moved = true;
-      }, { passive: true });
-      wrap.addEventListener("touchend", function (e) {
-        if (!moved && input && !input.disabled && e.changedTouches.length) {
-          var r = wrap.getBoundingClientRect();
-          var t = e.changedTouches[0];
-          var noCentro = Math.abs(t.clientY - (r.top + r.height / 2)) <= 26 &&
-                         Math.abs(t.clientX - (r.left + r.width / 2)) <= 64;
-          if (noCentro) {
-            input.style.pointerEvents = "auto";
-            focusWheelInput(input);
-            setTimeout(function () { input.style.pointerEvents = "none"; }, 300);
-          }
-        }
-        startX = null; startY = null;
-      });
       var rotulo = document.querySelector('label[for="' + w[0] + '"]');
-      if (rotulo && input) rotulo.addEventListener("click", function (e) {
-        e.preventDefault();
-        if (!input.disabled) focusWheelInput(input);
-      });
-      var timer = null, raf = null;
-      wheel.addEventListener("scroll", function () {
-        if (!raf) raf = requestAnimationFrame(function () {
-          raf = null;
-          var idx = Math.max(0, Math.min(vals.length - 1, Math.round(wheel.scrollTop / 44)));
-          if (input && document.activeElement !== input) input.value = vals[idx];
-          wheel.querySelectorAll(".wheel-item").forEach(function (el, i) {
-            el.classList.toggle("sel", i === idx);
+      var label = rotulo ? rotulo.textContent.trim() : "Valor";
+      function commit(v) {
+        if (settings[w[1]] !== v) {
+          settings[w[1]] = v;
+          try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+          queueSync("settings");
+        }
+        syncSettingsInputs();
+        if (state === "idle" || state === "done") reset();
+      }
+      var controller = createWheel(wheel, {
+        vals: wheelValues(w[2], w[3], w[4]),
+        getValue: function () { return settings[w[1]]; },
+        onLive: function (v) { if (input) input.value = v; },
+        onCommit: commit,
+        isLocked: function () { return !!(input && input.disabled); },
+        onTapCenter: function () {
+          if (input && input.disabled) return;
+          openWheelEditor({
+            label: label, min: w[2], max: w[3], step: w[4], value: settings[w[1]],
+            onSave: function (v) { controller.commitValue(v); }
           });
-        });
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(function () {
-          var idx = Math.max(0, Math.min(vals.length - 1, Math.round(wheel.scrollTop / 44)));
-          if (settings[w[1]] !== vals[idx]) {
-            settings[w[1]] = vals[idx];
-            try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
-            queueSync("settings");
-            syncSettingsInputs();
-            if (state === "idle" || state === "done") reset();
-          }
-        }, 160);
+        }
+      });
+      wheelControllers[w[0]] = controller;
+      wheel.setAttribute("aria-label", label);
+      if (rotulo) rotulo.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (!(input && input.disabled)) {
+          openWheelEditor({
+            label: label, min: w[2], max: w[3], step: w[4], value: settings[w[1]],
+            onSave: function (v) { controller.commitValue(v); }
+          });
+        }
       });
     });
   }
@@ -1790,7 +1885,7 @@
     els.fastKmhInput.value = settings.fastKmh;
     els.walkKmhInput.value = settings.walkKmh;
     buildWheels();
-    WHEELS.forEach(function (w) { syncWheel(w[0], w[1], w[2], w[3], w[4]); });
+    WHEELS.forEach(function (w) { syncWheel(w[0], w[1]); });
     var total = settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow);
     els.protocolSummary.textContent =
       "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
@@ -2177,21 +2272,6 @@
   }
   els.resetBtn.addEventListener("click", reset);
 
-  [["warmupInput","warmup"],["roundsInput","rounds"],["fastInput","fast"],["slowInput","slow"]]
-  .forEach(function (pair) {
-    els[pair[0]].addEventListener("change", function () {
-      var v = parseFloat(String(els[pair[0]].value).replace(',', '.'));
-      if (!isNaN(v) && v >= 0) {
-        settings[pair[1]] = v;
-        try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
-        queueSync("settings");
-      }
-      syncSettingsInputs();
-      if (state === "idle" || state === "done") reset();
-    });
-  });
-
-
   // Cenarios longos: sequencias de clipes livres hospedados no GitHub,
   // tocando um atras do outro com som ambiente, sem anuncios
   var SCENE_KEY = "esteira:scene:v3";
@@ -2553,6 +2633,8 @@
   function syncAgeUi() {
     var inp = document.getElementById("ageInput");
     if (inp) inp.value = userAge;
+    var ac = wheelControllers.ageInput;
+    if (ac && !ac.isDragging()) ac.setValue(userAge, false);
     var z = document.getElementById("ageZones");
     if (z) z.textContent = "FCmáx ~" + fcMax() + " bpm";
   }
@@ -2574,33 +2656,32 @@
     var inp = document.getElementById("ageInput");
     var wheel = document.getElementById("ageInputWheel");
     if (wheel && inp) {
-      var html = '<div class="wheel-pad"></div>';
-      for (var a = 10; a <= 120; a++) html += '<div class="wheel-item" data-v="' + a + '">' + a + '</div>';
-      wheel.innerHTML = html + '<div class="wheel-pad"></div>';
-      guardWheel(wheel);
-      function syncWheel() {
-        wheel.scrollTop = (userAge - 10) * 44;
-        wheel.querySelectorAll(".wheel-item").forEach(function (el) {
-          el.classList.toggle("sel", parseInt(el.getAttribute("data-v"), 10) === userAge);
-        });
-      }
-      var raf = null, commit = null;
-      wheel.addEventListener("scroll", function () {
-        if (raf) return;
-        raf = requestAnimationFrame(function () {
-          raf = null;
-          var v = Math.max(10, Math.min(120, 10 + Math.round(wheel.scrollTop / 44)));
-          inp.value = v;
-          wheel.querySelectorAll(".wheel-item").forEach(function (el) {
-            el.classList.toggle("sel", parseInt(el.getAttribute("data-v"), 10) === v);
+      var vals = [];
+      for (var a = 10; a <= 120; a++) vals.push(a);
+      var controller = createWheel(wheel, {
+        vals: vals,
+        getValue: function () { return userAge; },
+        onLive: function (v) { inp.value = v; },
+        onCommit: function (v) { if (v !== userAge) setAge(v); else syncAgeUi(); },
+        isLocked: function () { return wheel.classList.contains("locked"); },
+        onTapCenter: function () {
+          openWheelEditor({
+            label: "Sua idade", min: 10, max: 120, step: 1, value: userAge,
+            onSave: function (v) { controller.commitValue(v); }
           });
-          clearTimeout(commit);
-          commit = setTimeout(function () { if (v !== userAge) setAge(v); }, 250);
+        }
+      });
+      wheelControllers.ageInput = controller;
+      wheel.setAttribute("aria-label", "Sua idade");
+      var rotulo = document.querySelector('label[for="ageInput"]');
+      if (rotulo) rotulo.addEventListener("click", function (e) {
+        e.preventDefault();
+        openWheelEditor({
+          label: "Sua idade", min: 10, max: 120, step: 1, value: userAge,
+          onSave: function (v) { controller.commitValue(v); }
         });
-      }, { passive: true });
-      syncWheel();
+      });
     }
-    if (inp) inp.addEventListener("change", function () { setAge(inp.value); syncAgeUi(); });
     var hasAge = false, skipped = false;
     try {
       hasAge = !!window.localStorage.getItem(AGE_KEY);
