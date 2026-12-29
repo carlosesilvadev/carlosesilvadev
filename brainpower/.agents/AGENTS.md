@@ -1,1 +1,0 @@
-#Instruções para o agente antigravity (Gemini) do Google e também para outros agentes - Local
