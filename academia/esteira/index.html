@@ -573,9 +573,15 @@
   .sync-status{margin:2px 12px 8px; font-size:12px; color:var(--dim); line-height:1.4}
   .auth-card{text-align:left}
   .auth-card label{display:block; margin-top:12px}
-  .auth-card input[type="email"],.auth-card input[type="password"]{width:100%; font:inherit; font-size:16px;
+  .auth-card input[type="email"],.auth-card input[type="password"],.auth-card .pwd-wrap input[type="text"]{width:100%; font:inherit; font-size:16px;
     font-weight:600; text-align:left; padding:12px; margin-top:6px; border-radius:14px;
     border:1px solid var(--border); background:var(--glass-soft); color:var(--text)}
+  .pwd-wrap{position:relative}
+  .pwd-wrap input{padding-right:52px !important}
+  .pwd-eye{position:absolute; right:4px; top:50%; transform:translateY(-50%); width:44px; height:44px;
+    display:flex; align-items:center; justify-content:center; border:0; border-radius:12px;
+    background:transparent; color:var(--dim); cursor:pointer; padding:0}
+  .pwd-eye:active{color:var(--accent)}
   .auth-msg{margin:12px 0 0; font-size:14px; line-height:1.45; min-height:0}
   .auth-msg.erro{color:#dc2626} .auth-msg.ok{color:var(--done)}
   .auth-links{display:flex; justify-content:space-between; gap:10px; margin-top:14px; flex-wrap:wrap}
@@ -896,7 +902,7 @@
       <label for="authEmail">E-mail</label>
       <input type="email" id="authEmail" name="username" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="voce@email.com">
       <label for="authPassword">Senha</label>
-      <input type="password" id="authPassword" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required placeholder="Sua senha">
+      <div class="pwd-wrap"><input type="password" id="authPassword" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required placeholder="Sua senha"><button type="button" class="pwd-eye" id="authEye" aria-label="Mostrar senha" aria-pressed="false" tabindex="-1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       <p class="auth-msg" id="authMsg" aria-live="polite"></p>
       <div class="age-row">
         <button type="button" class="btn btn-ghost" id="authCancel">Agora não</button>
@@ -3300,6 +3306,12 @@
     var menu = document.getElementById("settingsMenu");
     if (menu) menu.hidden = true;
     if (m) { m.hidden = false; setAuthMode(authMode); }
+    var pwd0 = document.getElementById("authPassword");
+    if (pwd0 && pwd0.type !== "password") {
+      pwd0.type = "password";
+      var eye0 = document.getElementById("authEye");
+      if (eye0) { eye0.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'; eye0.setAttribute("aria-label", "Mostrar senha"); eye0.setAttribute("aria-pressed", "false"); }
+    }
     var email = document.getElementById("authEmail");
     if (email) setTimeout(function () { email.focus(); }, 60);
   }
@@ -3341,6 +3353,16 @@
       setAuthMode(authMode === "criar" ? "entrar" : "criar");
     });
     document.getElementById("authCancel").addEventListener("click", closeAuth);
+    var authEye = document.getElementById("authEye");
+    if (authEye) authEye.addEventListener("click", function () {
+      var pwd = document.getElementById("authPassword");
+      var show = pwd.type === "password";
+      pwd.type = show ? "text" : "password";
+      authEye.innerHTML = show ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.9C3.6 8.8 2 12 2 12s3.5 7 10 7c1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      authEye.setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha");
+      authEye.setAttribute("aria-pressed", show ? "true" : "false");
+      pwd.focus();
+    });
     // login social (Google/Microsoft/Facebook via Supabase OAuth) login-social-v1
     document.querySelectorAll(".social-btn[data-provider]").forEach(function (b) {
       b.addEventListener("click", function () {
