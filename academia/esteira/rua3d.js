@@ -13,20 +13,31 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function iniciarRua3D(opcoes) {
   let precisaQuadro = true; // ver loop: pausado so redesenha se mudar
-  // Economia termica (Carlos: 2min30 ja esquentava o celular):
-  // sem antialias de hardware e GPU em modo economico. A resolucao
-  // contida abaixo segura a nitidez aceitavel na tela do treino.
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
-  // Resolucao contida pra nao esquentar: pixelRatio 1,25 corta ~61%
-  // dos pixels vs 2. Se o aparelho ainda sofrer, o loop baixa
-  // sozinho pra 1 (ver animar). Nao sobe de volta durante o treino.
-  let pixelRatioAtual = Math.min(devicePixelRatio, 1.25);
+  // Rebalanceamento qualidade x calor (Carlos: a rodada termica
+  // derrubou a nitidez demais). A economia que fica e a barata:
+  // teto de 30 fps (metade dos renders), sem folhas caindo, borda
+  // pulsante so em opacity, vidro sem backdrop-blur sobre o canvas
+  // e pausado = zero render. Com isso sobra folego pra devolver
+  // nitidez: antialias ligado e pixelRatio 1,75. Conta de pixels/s:
+  // antes do corte era 2,0 a 60 fps; agora 1,75 a 30 fps = ~62%
+  // menos pixels por segundo, mesmo com a imagem nitida de volta.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+  // Se o aparelho nao segurar 30 fps, o loop desce degrau a degrau
+  // (1,75 -> 1,5 -> 1,25 -> 1) em vez de despencar direto pra 1.
+  // Nao sobe de volta durante o treino.
+  let pixelRatioAtual = Math.min(devicePixelRatio, 1.75);
   renderer.setPixelRatio(pixelRatioAtual);
   const palco = opcoes.container;
   const larguraPalco = () => Math.max(1, palco.clientWidth || innerWidth);
   const alturaPalco = () => Math.max(1, palco.clientHeight || innerHeight);
   renderer.setSize(larguraPalco(), alturaPalco());
-  renderer.shadowMap.enabled = false; // sombra dinamica desligada (termico); fica a sombra de contato sob os pes
+  // Sombra dinamica de volta, mas barata: mapa 1024 (1/4 dos texels
+  // do 2048 original), PCF comum e atualizacao em quadro sim, quadro
+  // nao (ver loop) — sombra a 15 Hz nao se percebe correndo, e a
+  // sombra de contato sob os pes continua todo quadro.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // PCF comum: bem mais leve que o Soft no iPhone
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
@@ -61,7 +72,7 @@ export function iniciarRua3D(opcoes) {
   preenchimento.position.set(-12, 9, 14); scene.add(preenchimento);
   const sol = new THREE.DirectionalLight(0xffdfae, 3.0);
   sol.position.set(24, 13, -14); // sol baixo de fim de tarde: sombras longas e quentes
-  sol.castShadow = false; // sem mapa de sombra: era um segundo render da cena por quadro
+  sol.castShadow = true; // mapa 1024 atualizado em quadro sim, quadro nao (ver loop)
   sol.shadow.mapSize.set(1024, 1024); // 1/4 dos texels do 2048; sombra de fim de tarde continua legivel
   sol.shadow.camera.left = -19; sol.shadow.camera.right = 19;
   sol.shadow.camera.top = 20; sol.shadow.camera.bottom = -12;
@@ -95,7 +106,16 @@ export function iniciarRua3D(opcoes) {
   // Texturas procedurais em canvas: asfalto, concreto e tijolo. Nada de
   // assets de jogo; casas, carros e vegetação são primitivas mescladas por
   // material em cada quarteirão, pra manter poucos draw calls no iPhone.
-  const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy()); // de volta a 8: asfalto/grama de raspao nitidos
+  // Texturas dos GLBs nascem com anisotropia 1 (borradas de raspao);
+  // sobe pra mesma ANISO das procedurais. Custo baixo, ganho visivel
+  // na roupa/pele quando a camera olha de lado.
+  function aplicarAnisotropia(material) {
+    for (const chave of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+      const tex = material && material[chave];
+      if (tex) { tex.anisotropy = ANISO; tex.needsUpdate = true; }
+    }
+  }
   function texturaCanvas(largura, altura, desenhar, repX, repY) {
     const c = document.createElement('canvas'); c.width = largura; c.height = altura;
     desenhar(c.getContext('2d'), largura, altura);
@@ -1049,6 +1069,7 @@ export function iniciarRua3D(opcoes) {
       modeloMulher.traverse((o) => {
         if (o.isMesh || o.isSkinnedMesh) {
           prepararMaterialPele(o.material, 'mulher');
+          aplicarAnisotropia(o.material);
           o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.84;
           o.material.envMapIntensity = 0.38;
           o.castShadow = true; o.frustumCulled = false;
@@ -1087,6 +1108,7 @@ export function iniciarRua3D(opcoes) {
     modeloHomem.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'homem');
+        aplicarAnisotropia(o.material);
         o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.84;
           o.material.envMapIntensity = 0.38;
         o.castShadow = true; o.frustumCulled = false;
@@ -1488,6 +1510,7 @@ export function iniciarRua3D(opcoes) {
   // borda pulsante. So redesenha quando algo muda (camera, troca de
   // personagem/tom, resize, modelo carregado) — ver precisaQuadro.
   let quadrosLentos = 0;
+  let quadrosRenderizados = 0; // alterna a atualizacao do mapa de sombra
   let dtAcumulado = 0; // teto de 30 fps: metade dos renders, metade do calor
   let tempoTotal = 0, inclinacao = 0, inclinacaoCurva = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
   function animar() {
@@ -1555,10 +1578,12 @@ export function iniciarRua3D(opcoes) {
     fovAtual += ((fovBase + (correndoAgora ? 7 : 0)) - fovAtual) * Math.min(1, dt * 1.8);
     if (Math.abs(camera.fov - fovAtual) > 0.01) { camera.fov = fovAtual; camera.updateProjectionMatrix(); }
     // adaptativo: se nem 30 fps o aparelho segura (dt estourando o
-    // teto), baixa a resolucao pra 1 (nunca sobe de volta no treino)
+    // teto), desce um degrau de resolucao por vez (1,75 -> 1,5 ->
+    // 1,25 -> 1) e reavalia; nunca sobe de volta no treino
     if (!pausado && dt >= 0.049) {
       if (++quadrosLentos > 60 && pixelRatioAtual > 1) {
-        pixelRatioAtual = 1;
+        pixelRatioAtual = pixelRatioAtual > 1.5 ? 1.5
+          : pixelRatioAtual > 1.25 ? 1.25 : 1;
         renderer.setPixelRatio(pixelRatioAtual);
         redimensionar();
         quadrosLentos = 0;
@@ -1586,6 +1611,11 @@ export function iniciarRua3D(opcoes) {
       alvo.x + (adiante.x - alvo.x) * 0.3 * pesoFrente,
       alvo.y - 0.3 + balanco * 0.6,
       alvo.z + (adiante.z - alvo.z) * 0.3 * pesoFrente);
+    // sombra dinamica em quadro sim, quadro nao (15 Hz a 30 fps):
+    // metade do custo do mapa, sem perda visivel correndo. Pausado,
+    // todo redesenho (raro) atualiza a sombra pra nao congelar errada.
+    if (pausado || (quadrosRenderizados++ % 2 === 0))
+      renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
   document.addEventListener('visibilitychange', () => {
