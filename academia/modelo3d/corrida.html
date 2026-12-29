@@ -211,7 +211,10 @@ const texAsfalto = texturaCanvas(512, 512, (g, w, h) => {
   g.fillStyle = '#e8b93e';
   g.fillRect(w / 2 - 13, 22, 7, 178); g.fillRect(w / 2 + 6, 22, 7, 178);
   g.fillRect(w / 2 - 13, 330, 7, 150); g.fillRect(w / 2 + 6, 330, 7, 150);
-}, 1, 1);
+}, 1, 30);
+const rua = mesh(new THREE.PlaneGeometry(7.6, 180),
+  new THREE.MeshStandardMaterial({ map: texAsfalto, roughness: 0.72, metalness: 0.06 }), 0, 0, 58);
+rua.rotation.x = -Math.PI / 2; rua.castShadow = false; scene.add(rua);
 
 const texConcreto = texturaCanvas(256, 256, (g, w, h) => {
   g.fillStyle = '#b8b4aa'; g.fillRect(0, 0, w, h);
@@ -225,7 +228,7 @@ const texConcreto = texturaCanvas(256, 256, (g, w, h) => {
   g.strokeStyle = 'rgba(72,70,64,.72)'; g.lineWidth = 4;
   g.strokeRect(1, 1, w - 2, h - 2);
   g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-}, 1, 1);
+}, 1, 60);
 const texTijolo = texturaCanvas(256, 256, (g, w, h) => {
   g.fillStyle = '#c9bda9'; g.fillRect(0, 0, w, h); // argamassa clara
   const cores = ['#9c4f38', '#a85a3e', '#8f4632', '#b06444'];
@@ -246,7 +249,7 @@ const texGrama = texturaCanvas(256, 256, (g, w, h) => {
     g.strokeStyle = ['rgba(30,90,32,.5)', 'rgba(150,215,95,.45)', 'rgba(95,160,60,.5)'][i % 3];
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() * 4 - 2), y - 3 - Math.random() * 5); g.stroke();
   }
-}, 1, 1);
+}, 12, 60);
 
 const texTelha = texturaCanvas(256, 256, (g, w, h) => {
   g.fillStyle = '#7e4232'; g.fillRect(0, 0, w, h);
@@ -285,171 +288,25 @@ const texPlaca = texturaTexto('RUA DAS PALMEIRAS', '#14663c', '#ffffff', 512, 72
 const texNumeros = ['96', '128', '142', '210', '37', '305'].map((n) =>
   texturaTexto(n, '#f4f1e8', '#26334d', 128, 80, 46));
 
-// ---------- rota com viradas aleatórias esquerda/direita ----------
-// A rua não é mais reta infinita: a linha de centro é definida pela
-// curvatura kappa(s) ao longo da distância percorrida. Trechos retos
-// alternam com curvas suaves (kappa em sino sin^2, sem tranco na
-// entrada/saída), sinal sorteado a cada curva — nunca três seguidas
-// pro mesmo lado. Raio mínimo ~55 m: virada confortável de corrida,
-// ângulo total de 18° a 33° por curva. Tudo (fitas do chão,
-// quarteirões, trânsito, câmera) é posicionado a partir da linha de
-// centro no referencial do personagem: ele fica na origem, na faixa
-// dele (x = -1,0), e a rua dobra à frente e atrás.
-let distanciaPercorrida = 0;
-const trechosRota = [];
-let cursorRota = -80, ultimoSinal = 0, mesmoLadoSeguidos = 0, proximaCurva = true;
-function gerarTrechosRota(ate) {
-  while (cursorRota < ate) {
-    if (proximaCurva && cursorRota >= 50) {
-      const comprimento = 52 + Math.random() * 30;      // 52–82 m de arco
-      // 18°–33° no total, com teto pra raio mínimo nunca abaixo de 55 m
-      const angulo = Math.min(0.32 + Math.random() * 0.26, comprimento / 110);
-      let sinal = Math.random() < 0.5 ? -1 : 1;         // esquerda ou direita
-      if (sinal === ultimoSinal && mesmoLadoSeguidos >= 2) sinal = -sinal;
-      mesmoLadoSeguidos = sinal === ultimoSinal ? mesmoLadoSeguidos + 1 : 1;
-      ultimoSinal = sinal;
-      trechosRota.push({ inicio: cursorRota, fim: cursorRota + comprimento,
-        curva: true, sinal, kmax: 2 * angulo / comprimento });
-      cursorRota += comprimento;
-      proximaCurva = false;
-    } else {
-      const comprimento = cursorRota < 50 ? 50 - cursorRota : 32 + Math.random() * 36;
-      trechosRota.push({ inicio: cursorRota, fim: cursorRota + comprimento, curva: false });
-      cursorRota += comprimento;
-      proximaCurva = true;
-    }
-  }
-  while (trechosRota.length > 2 && trechosRota[1].fim < distanciaPercorrida - 90)
-    trechosRota.shift();
+function planoLongo(material, largura, x, y) {
+  const p = mesh(new THREE.PlaneGeometry(largura, 180), material, x, y, 58);
+  p.rotation.x = -Math.PI / 2; p.castShadow = false; scene.add(p); return p;
 }
-function curvaturaEm(sAbs) {
-  for (const t of trechosRota) {
-    if (sAbs < t.inicio) return 0;
-    if (sAbs <= t.fim) {
-      if (!t.curva) return 0;
-      const u = (sAbs - t.inicio) / (t.fim - t.inicio);
-      const sino = Math.sin(Math.PI * u);
-      return t.sinal * t.kmax * sino * sino;
-    }
-  }
-  return 0;
-}
-// amostras da linha de centro no referencial do personagem (s = 0 nele)
-const ROTA_S_MIN = -34, ROTA_S_MAX = 154, ROTA_PASSO = 2;
-const ROTA_N = Math.round((ROTA_S_MAX - ROTA_S_MIN) / ROTA_PASSO) + 1;
-const rotaX = new Float64Array(ROTA_N), rotaZ = new Float64Array(ROTA_N);
-const rotaTheta = new Float64Array(ROTA_N);
-let curvaturaAtual = 0;
-function atualizarLinhaDeCentro() {
-  gerarTrechosRota(distanciaPercorrida + 220);
-  const i0 = Math.round((0 - ROTA_S_MIN) / ROTA_PASSO);
-  rotaX[i0] = 0; rotaZ[i0] = 0; rotaTheta[i0] = 0;
-  for (let i = i0; i < ROTA_N - 1; i++) {
-    const sMid = ROTA_S_MIN + (i + 0.5) * ROTA_PASSO;
-    rotaTheta[i + 1] = rotaTheta[i] +
-      curvaturaEm(distanciaPercorrida + sMid) * ROTA_PASSO;
-    const thMid = (rotaTheta[i] + rotaTheta[i + 1]) / 2;
-    rotaX[i + 1] = rotaX[i] + Math.sin(thMid) * ROTA_PASSO;
-    rotaZ[i + 1] = rotaZ[i] + Math.cos(thMid) * ROTA_PASSO;
-  }
-  for (let i = i0; i > 0; i--) {
-    const sMid = ROTA_S_MIN + (i - 0.5) * ROTA_PASSO;
-    rotaTheta[i - 1] = rotaTheta[i] -
-      curvaturaEm(distanciaPercorrida + sMid) * ROTA_PASSO;
-    const thMid = (rotaTheta[i] + rotaTheta[i - 1]) / 2;
-    rotaX[i - 1] = rotaX[i] - Math.sin(thMid) * ROTA_PASSO;
-    rotaZ[i - 1] = rotaZ[i] - Math.cos(thMid) * ROTA_PASSO;
-  }
-  curvaturaAtual = curvaturaEm(distanciaPercorrida);
-}
-// ponto da rua a s metros do personagem, deslocado lateralmente de a
-// (a = -1 é a faixa dele; a = +1 a contramão; |a| >= 2,01 estacionado)
-function pontoRota(s, a = 0) {
-  const f = THREE.MathUtils.clamp((s - ROTA_S_MIN) / ROTA_PASSO, 0, ROTA_N - 1.001);
-  const i = Math.floor(f), u = f - i;
-  const x = rotaX[i] + (rotaX[i + 1] - rotaX[i]) * u;
-  const z = rotaZ[i] + (rotaZ[i + 1] - rotaZ[i]) * u;
-  const theta = rotaTheta[i] + (rotaTheta[i + 1] - rotaTheta[i]) * u;
-  return { x: x + a * Math.cos(theta), z: z - a * Math.sin(theta), theta };
-}
-
-// Fitas do chão seguindo a linha de centro: asfalto com as faixas
-// pintadas na textura, calçadas com meio-fio e gramado dos lotes.
-// UV v anda com a distância percorrida (offset da textura), então a
-// pintura fica fixa no mundo enquanto a rua dobra.
-const fitas = [];
-function criarFita(perfil, material, repeteV, textura) {
-  const linhas = ROTA_N, colunas = perfil.length;
-  const posicoes = new Float32Array(linhas * colunas * 3);
-  const uvs = new Float32Array(linhas * colunas * 2);
-  const indices = [];
-  for (let i = 0; i < linhas; i++) {
-    const s = ROTA_S_MIN + i * ROTA_PASSO;
-    for (let j = 0; j < colunas; j++) {
-      uvs[(i * colunas + j) * 2] = perfil[j].u;
-      uvs[(i * colunas + j) * 2 + 1] = s / repeteV;
-    }
-    if (i < linhas - 1) for (let j = 0; j < colunas - 1; j++) {
-      const a = i * colunas + j, b = a + colunas;
-      indices.push(a, b, a + 1, a + 1, b, b + 1);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(posicoes, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  const m = new THREE.Mesh(geo, material);
-  m.receiveShadow = true; m.frustumCulled = false;
-  scene.add(m);
-  fitas.push({ geo, perfil, repeteV, textura });
-  return m;
-}
-criarFita(
-  [{ a: -3.8, y: 0, u: 0 }, { a: 3.8, y: 0, u: 1 }],
-  new THREE.MeshStandardMaterial({ map: texAsfalto, roughness: 0.72, metalness: 0.06 }),
-  6, texAsfalto);
-const texConcretoCalcada = texConcreto.clone();
-texConcretoCalcada.needsUpdate = true;
 for (const lado of [-1, 1]) {
-  // perfil sempre com a crescente, senão a normal da fita vira pra baixo
-  const calcada = [{ a: lado * 3.76, y: 0, u: 0 }, { a: lado * 3.88, y: 0.16, u: 0.08 },
-     { a: lado * 6.18, y: 0.16, u: 1.6 }, { a: lado * 6.3, y: 0, u: 1.68 }];
-  const grama = [{ a: lado * 6.18, y: -0.015, u: 0 }, { a: lado * 12, y: -0.015, u: 2.8 },
-     { a: lado * 20, y: -0.015, u: 6.6 }, { a: lado * 31, y: -0.015, u: 11.8 }];
-  if (lado < 0) { calcada.reverse(); grama.reverse(); }
-  criarFita(calcada,
-    new THREE.MeshStandardMaterial({ map: texConcretoCalcada, roughness: 1 }),
-    3, texConcretoCalcada);
-  criarFita(grama,
-    new THREE.MeshStandardMaterial({ map: texGrama, roughness: 1 }),
-    3, texGrama);
-}
-function atualizarFitas() {
-  for (const fita of fitas) {
-    const pos = fita.geo.attributes.position;
-    const colunas = fita.perfil.length;
-    for (let i = 0; i < ROTA_N; i++) {
-      const cos = Math.cos(rotaTheta[i]), sin = Math.sin(rotaTheta[i]);
-      for (let j = 0; j < colunas; j++) {
-        const p = fita.perfil[j], k = (i * colunas + j) * 3;
-        pos.array[k] = rotaX[i] + p.a * cos;
-        pos.array[k + 1] = p.y;
-        pos.array[k + 2] = rotaZ[i] - p.a * sin;
-      }
-    }
-    pos.needsUpdate = true;
-    fita.geo.computeVertexNormals();
-    fita.textura.offset.y = (distanciaPercorrida / fita.repeteV) % 1;
-  }
+  // calçada elevada, meio-fio e gramado dos lotes
+  const calcada = mesh(new THREE.BoxGeometry(2.35, 0.16, 180),
+    new THREE.MeshStandardMaterial({ map: texConcreto, roughness: 1 }), lado * 5.0, 0.08, 58);
+  calcada.castShadow = false; scene.add(calcada);
+  const meioFio = mesh(new THREE.BoxGeometry(0.28, 0.2, 180), mat(0x9b978e, 1), lado * 3.92, 0.1, 58);
+  meioFio.castShadow = false; scene.add(meioFio);
+  planoLongo(new THREE.MeshStandardMaterial({ map: texGrama, roughness: 1 }), 25, lado * 18.6, -0.015);
 }
 
-// morros gramados fechando o fundo, acompanhando a direção da rua
-const grupoMorros = new THREE.Group();
-for (const [x, z, sx, sy] of [[-38, -10, 58, 17], [34, -2, 66, 21], [0, 17, 82, 25]]) {
+// morros gramados fechando o fundo da rua
+for (const [x, z, sx, sy] of [[-38, 118, 58, 17], [34, 126, 66, 21], [0, 145, 82, 25]]) {
   const morro = mesh(new THREE.SphereGeometry(1, 24, 14), mat(0x6fa653, 1), x, -2.5, z);
-  morro.scale.set(sx, sy, 24); morro.castShadow = false; grupoMorros.add(morro);
+  morro.scale.set(sx, sy, 24); morro.castShadow = false; scene.add(morro);
 }
-scene.add(grupoMorros);
 
 // ---------- quarteirões reciclados ----------
 const passantes = [];
@@ -694,7 +551,7 @@ function luminaria(coleta, z) {
 
 for (let i = 0; i < BLOCOS; i++) {
   const grupo = new THREE.Group();
-  grupo.userData.estacao = -14 + i * BLOCO; // posição absoluta na rota
+  grupo.position.z = -14 + i * BLOCO;
   const coleta = novoColetor();
   casa(coleta, -1, 0, i);
   casa(coleta, 1, 0, i + 2);
@@ -705,20 +562,11 @@ for (let i = 0; i < BLOCOS; i++) {
   luminaria(coleta, 0);
   if (i % 3 === 0) carro(coleta, i % 2 ? 1 : -1, 2.4, i);
   if (i % 3 === 2) carro(coleta, i % 2 ? -1 : 1, -3.4, i + 1);
-  // faixa de pedestre ocasional, em mesh separado: só aparece em
-  // trecho reto (visibilidade decidida pela curvatura na estação dela)
+  // faixa de pedestre ocasional atravessando a rua
   if (i % 3 === 1) {
-    const coletaFaixa = novoColetor();
     for (let f = 0; f < 7; f++)
-      caixa(coletaFaixa, MATS.branco, 0.62, 0.02, 2.5, -3.05 + f * 1.02, 0.011, -6.2);
-    caixa(coletaFaixa, MATS.branco, 7.3, 0.02, 0.34, 0, 0.011, -4.55); // linha de retenção
-    for (const [material, geos] of coletaFaixa) {
-      const faixa = new THREE.Mesh(mergeGeometries(geos, false), material);
-      faixa.receiveShadow = true;
-      grupo.add(faixa);
-      grupo.userData.faixaPedestre = faixa;
-      geos.forEach((g) => g.dispose());
-    }
+      caixa(coleta, MATS.branco, 0.62, 0.02, 2.5, -3.05 + f * 1.02, 0.011, -6.2);
+    caixa(coleta, MATS.branco, 7.3, 0.02, 0.34, 0, 0.011, -4.55); // linha de retenção
   }
   // arbustos e tufos ao longo da calçada, dos dois lados
   for (const ladoArbusto of [-1, 1]) {
@@ -799,14 +647,14 @@ function criarCarroTransito(cor, frenteNegativa) {
     g.add(mesh(new THREE.BoxGeometry(0.12, 0.11, 0.24), pintura, dx * 1.48, 1.1, dir * 0.8));
   }
   g.add(mesh(new THREE.BoxGeometry(0.52, 0.15, 0.04), MATS.branco, 0, 0.45, -dir * 2.18));
-  g.position.set(X_CONTRAMAO, 0, 400); // reposicionado pela rota ao ativar
+  g.position.set(X_CONTRAMAO, 0, 400);
   g.visible = false;
   scene.add(g);
   return g;
 }
 const carroContramao = criarCarroTransito(0x315f9e, true);
 const carroUltrapassa = criarCarroTransito(0xb83a32, false);
-const transito = { ativo: null, espera: 2.5, somTocou: false, s: 400 }; // s = estação relativa ao personagem
+const transito = { ativo: null, espera: 2.5, somTocou: false };
 function atualizarTransito(dt, velocidade) {
   if (!transito.ativo) {
     transito.espera -= dt;
@@ -817,27 +665,23 @@ function atualizarTransito(dt, velocidade) {
       transito.somTocou = false;
       const carro = ultrapassa ? carroUltrapassa : carroContramao;
       carro.visible = true;
-      transito.s = ultrapassa ? -34 : 108; // atrás da câmera / longe à frente
+      carro.position.z = ultrapassa ? -34 : 108; // atrás da câmera / longe à frente
     }
     return;
   }
   const ultrapassa = transito.ativo === 'ultrapassa';
   const carro = ultrapassa ? carroUltrapassa : carroContramao;
   // contramão: fecha a distância; ultrapassagem: ~6 m/s mais rápido
-  transito.s += (ultrapassa ? 6.2 : -(velocidade + 7.5)) * dt;
-  // segue a linha de centro na faixa dele (x = +1,0), virando junto
-  const ponto = pontoRota(transito.s, X_CONTRAMAO);
-  carro.position.set(ponto.x, 0, ponto.z);
-  carro.rotation.y = ponto.theta;
+  carro.position.z += (ultrapassa ? 6.2 : -(velocidade + 7.5)) * dt;
   // som casado com a passagem: dispara quando o carro está chegando
   const chegando = ultrapassa
-    ? transito.s > -16 && transito.s < 2
-    : transito.s < 34 && transito.s > 2;
+    ? carro.position.z > -16 && carro.position.z < 2
+    : carro.position.z < 34 && carro.position.z > 2;
   if (chegando && !transito.somTocou) {
     transito.somTocou = true;
     passarCarro();
   }
-  const saiu = ultrapassa ? transito.s > 112 : transito.s < -30;
+  const saiu = ultrapassa ? carro.position.z > 112 : carro.position.z < -30;
   if (saiu) {
     carro.visible = false;
     transito.ativo = null;
@@ -892,22 +736,7 @@ for (let i = 0; i < 7; i++) {
   g.userData.asas = asas;
   scene.add(g); passaros.push(g);
 }
-// folhas/poeira leve flutuando perto da câmera
-const FOLHAS = 130;
-const folhaPos = new Float32Array(FOLHAS * 3);
-for (let i = 0; i < FOLHAS; i++) {
-  folhaPos[i * 3] = (Math.random() - 0.5) * 15;
-  folhaPos[i * 3 + 1] = Math.random() * 4.5 + 0.2;
-  folhaPos[i * 3 + 2] = Math.random() * 34 - 6;
-}
-const folhaGeo = new THREE.BufferGeometry();
-folhaGeo.setAttribute('position', new THREE.BufferAttribute(folhaPos, 3));
-const folhaBaseX = new Float32Array(FOLHAS);
-for (let i = 0; i < FOLHAS; i++) folhaBaseX[i] = folhaPos[i * 3];
-const folhas = new THREE.Points(folhaGeo, new THREE.PointsMaterial({
-  color: 0xf3e2a8, size: 0.055, transparent: true, opacity: 0.75, depthWrite: false
-}));
-scene.add(folhas);
+  // (folhas caindo removidas a pedido do Carlos: menos processamento)
 // Sombra de contato suave sob os pés, somando com a sombra real do
 // sol: plano DEITADO (rotation.x = -PI/2) com gradiente radial,
 // pulsa de leve com a passada. (A antiga "vara" era overflow de
@@ -1115,31 +944,63 @@ function atualizarTom(qual) {
 }
 function atualizarTomHomem() { atualizarTom('homem'); }
 function atualizarTomMulher() { atualizarTom('mulher'); }
-// Animação ORIGINAL intacta nos dois personagens. A rodada anterior
-// encurtava a passada mexendo nos quaternions de coxa/joelho
-// (0,55/0,65) e o Carlos viu o personagem mancando — revertido.
-// A animação run de origem é de tiro: ciclo de 0,625 s = 192
-// passos/min, pé em apoio a ~4,66 m/s (homem) / ~4,49 m/s (mulher),
-// passada longa de velocista. Casar o chão a 2,5 m/s (9 km/h) sem
-// deformar a passada exigiria timeScale ~0,54 = câmera lenta
-// (~104 passos/min), que foi a queixa original. Priorizamos
-// naturalidade: relógio levemente desacelerado pra cadência viva de
-// corrida leve e chão casado com a velocidade do pé em apoio, sem
-// deslize e sem mancar:
-//   homem run:  timeScale 0,86 -> ~165 passos/min, apoio/chão ~4,0 m/s
-//   mulher run: timeScale 0,88 -> ~169 passos/min, apoio/chão ~3,95 m/s
-//   homem walk: timeScale 1,14 -> ~137 passos/min, apoio/chão 1,667 m/s (6 km/h)
-//   mulher walk: timeScale 1,18 -> ~142 passos/min, apoio/chão 1,667 m/s (6 km/h)
-// O HUD continua marcando a fase do treino (6/9 km/h); o cenário
-// rola na velocidade que a passada original pede pra não deslizar.
+// A animação run original é de tiro: 192 passos/min com o pé em apoio
+// a ~4,7 m/s (homem) / 4,55 m/s (mulher). Só baixar o timeScale pra
+// caber em 9 km/h deixava a cadência lenta. Encurtamos a passada nas
+// pernas (coxa/joelho) e mantemos a cadência viva:
+//   homem:  apoio 2,930 m/s x 0,853 = 2,499 m/s, ~164 passos/min
+//   mulher: apoio 2,817 m/s x 0,888 = 2,501 m/s, ~170 passos/min
+// Na caminhada, passada um fio mais longa e cadência natural:
+//   homem:  apoio 1,606 m/s x 1,038 = 1,667 m/s, ~125 passos/min
+//   mulher: apoio 1,556 m/s x 1,071 = 1,667 m/s, ~129 passos/min
+// Assim o chão anda exatamente kmh/3,6 e o pé em apoio não desliza.
+const AJUSTE_PASSADA = {
+  walk: { coxa: 1.08, joelho: 0.98, braco: 1.00 },
+  run: { coxa: 0.55, joelho: 0.65, braco: 0.84 }
+};
 const CADENCIA = {
-  homem: { walk: 1.14, run: 0.86 },
-  mulher: { walk: 1.18, run: 0.88 }
+  homem: { walk: 1.038, run: 0.853 },
+  mulher: { walk: 1.071, run: 0.888 }
 };
-const VELOCIDADE_CHAO = {
-  homem: { walk: 6 / 3.6, run: 4.0 },
-  mulher: { walk: 6 / 3.6, run: 3.95 }
-};
+function slerpQuatManual(a, b, t, destino) {
+  let bx = b.x, by = b.y, bz = b.z, bw = b.w;
+  let dot = a.x * bx + a.y * by + a.z * bz + a.w * bw;
+  if (dot < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; dot = -dot; }
+  dot = Math.min(1, Math.max(-1, dot));
+  const theta = Math.acos(dot);
+  if (theta < 1e-6) return destino.copy(b);
+  const seno = Math.sin(theta);
+  const ca = Math.sin((1 - t) * theta) / seno;
+  const cb = Math.sin(t * theta) / seno;
+  return destino.set(
+    a.x * ca + bx * cb, a.y * ca + by * cb,
+    a.z * ca + bz * cb, a.w * ca + bw * cb).normalize();
+}
+function ajustarPassada(clips, ossosPersonagem) {
+  const atual = new THREE.Quaternion();
+  const resultado = new THREE.Quaternion();
+  for (const clip of clips) {
+    const ajuste = AJUSTE_PASSADA[clip.name];
+    if (!ajuste) continue;
+    for (const track of clip.tracks) {
+      const corte = track.name.lastIndexOf('.');
+      if (track.name.slice(corte + 1) !== 'quaternion') continue;
+      const nomeOsso = track.name.slice(0, corte);
+      let fator = 1;
+      if (/UpLeg$/.test(nomeOsso)) fator = ajuste.coxa;
+      else if (/Leg$/.test(nomeOsso)) fator = ajuste.joelho;
+      else if (/(Arm|ForeArm|Shoulder)$/.test(nomeOsso)) fator = ajuste.braco;
+      const osso = ossosPersonagem[nomeOsso];
+      if (fator === 1 || !osso) continue;
+      const repouso = osso.quaternion.clone();
+      for (let i = 0; i < track.values.length; i += 4) {
+        atual.fromArray(track.values, i);
+        slerpQuatManual(repouso, atual, fator, resultado);
+        resultado.toArray(track.values, i);
+      }
+    }
+  }
+}
 function carregarMulher() {
   if (personagens.mulher || carregandoMulher) return;
   carregandoMulher = true;
@@ -1163,6 +1024,7 @@ function carregarMulher() {
     scene.add(modeloMulher);
     const ossosMulher = {};
     modeloMulher.traverse((o) => { if (o.isBone) ossosMulher[o.name] = o; });
+    ajustarPassada(gltf.animations, ossosMulher);
     const mixerMulher = new THREE.AnimationMixer(modeloMulher);
     const acoesMulher = {};
     for (const clip of gltf.animations)
@@ -1201,6 +1063,7 @@ loader.load('assets/man-base-web.glb', (gltf) => {
   scene.add(modeloHomem);
   const ossosHomem = {};
   modeloHomem.traverse((o) => { if (o.isBone) ossosHomem[o.name] = o; });
+  ajustarPassada(gltf.animations, ossosHomem);
   const mixerHomem = new THREE.AnimationMixer(modeloHomem);
   const acoesHomem = {};
   for (const clip of gltf.animations)
@@ -1562,39 +1425,9 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// Posiciona fitas, quarteirões e morros a partir da linha de centro.
-// Quarteirão é rígido (14 m) e gira pelo ângulo da rua no centro dele;
-// com raio >= 55 m as emendas ficam dentro dos vãos entre casas, e o
-// chão (fitas) é contínuo, sem emenda visível.
-function atualizarCenario() {
-  atualizarLinhaDeCentro();
-  atualizarFitas();
-  for (const grupo of passantes) {
-    let sRel = grupo.userData.estacao - distanciaPercorrida;
-    while (sRel < -21) { // recicla pra frente, na mesma ordem
-      grupo.userData.estacao += CICLO;
-      sRel += CICLO;
-      if (grupo.userData.faixaPedestre)
-        grupo.userData.faixaPedestre.visible =
-          Math.abs(curvaturaEm(grupo.userData.estacao - 6.2)) < 0.0015;
-    }
-    const ponto = pontoRota(sRel, 0);
-    grupo.position.set(ponto.x, 0, ponto.z);
-    grupo.rotation.y = ponto.theta;
-  }
-  const fundo = pontoRota(128, 0);
-  grupoMorros.position.set(fundo.x, 0, fundo.z);
-  grupoMorros.rotation.y = fundo.theta;
-}
-atualizarCenario();
-for (const grupo of passantes)
-  if (grupo.userData.faixaPedestre)
-    grupo.userData.faixaPedestre.visible =
-      Math.abs(curvaturaEm(grupo.userData.estacao - 6.2)) < 0.0015;
-
 // ---------- loop ----------
 const relogio = new THREE.Clock();
-let tempoTotal = 0, inclinacao = 0, inclinacaoCurva = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
+let tempoTotal = 0, inclinacao = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
 function animar() {
   requestAnimationFrame(animar);
   const dt = Math.min(relogio.getDelta(), 0.05);
@@ -1609,14 +1442,20 @@ function animar() {
         if (modo === 'walk') definirRitmo('run', 9); else definirRitmo('walk', 6);
       }
     }
-    // Chão casado com o pé em apoio da animação original (ver
-    // CADENCIA/VELOCIDADE_CHAO): sem deslize e sem deformar a passada.
-    const alvoVelocidade = VELOCIDADE_CHAO[personagemAtivo][modo];
+    // Chão exatamente na velocidade do HUD: 6 km/h = 1,667 m/s e
+    // 9 km/h = 2,500 m/s. A passada encurtada (AJUSTE_PASSADA) faz o
+    // pé em apoio acompanhar esse chão sem deslizar, com cadência viva.
+    const alvoVelocidade = kmh / 3.6;
     velocidadeAtual += (alvoVelocidade - velocidadeAtual) * Math.min(1, dt * 2.0);
     const velocidade = velocidadeAtual;
-    distanciaPercorrida += velocidade * dt;
-    atualizarCenario();
     atualizarTransito(dt, velocidade);
+    texAsfalto.offset.y -= velocidade * dt / 6; // textura repete a cada 6 m
+    texConcreto.offset.y -= velocidade * dt / 3;
+    texGrama.offset.y -= velocidade * dt / 3;
+    for (const obj of passantes) {
+      obj.position.z -= velocidade * dt;
+      if (obj.position.z < -21) obj.position.z += CICLO;
+    }
     for (const nuvem of nuvens) {
       nuvem.position.z -= velocidade * dt * 0.25;
       nuvem.position.x += dt * 0.35; // deriva lateral lenta
@@ -1634,20 +1473,6 @@ function animar() {
       for (const pivo of passaro.userData.asas)
         pivo.rotation.x = -pivo.userData.lado * (0.15 + batida);
     }
-    // folhas flutuando com o vento do deslocamento
-    const fp = folhaGeo.attributes.position;
-    for (let i = 0; i < FOLHAS; i++) {
-      let y = fp.getY(i) - dt * (0.22 + (i % 5) * 0.05);
-      let z = fp.getZ(i) - velocidade * dt * 0.92;
-      if (y < 0.05) y = 4.4;
-      if (z < -7) z += 36;
-      fp.setY(i, y); fp.setZ(i, z);
-      folhaBaseX[i] += Math.sin(tempoTotal * 1.7 + i) * dt * 0.35;
-      if (folhaBaseX[i] > 8) folhaBaseX[i] = -8;
-      if (folhaBaseX[i] < -8) folhaBaseX[i] = 8;
-      fp.setX(i, folhaBaseX[i] + pontoRota(z, 0).x);
-    }
-    fp.needsUpdate = true;
     if (mixer) {
       // timeScale e inclinação do corpo suaves na troca de ritmo
       escalaTempo += (CADENCIA[personagemAtivo][modo] - escalaTempo) * Math.min(1, dt * 2.0);
@@ -1656,15 +1481,7 @@ function animar() {
     }
     atualizarSom(dt);
     inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
-    // inclina o corpo pra dentro da virada, proporcional à curvatura
-    // e ao quadrado da velocidade (exagerado um fio pra ler na tela)
-    const alvoCurva = THREE.MathUtils.clamp(
-      curvaturaAtual * velocidade * velocidade * 0.28, -0.11, 0.11);
-    inclinacaoCurva += (alvoCurva - inclinacaoCurva) * Math.min(1, dt * 2.2);
-    if (modelo) {
-      modelo.rotation.x = inclinacao;
-      modelo.rotation.z = -inclinacaoCurva;
-    }
+    if (modelo) modelo.rotation.x = inclinacao;
     const pulsoSombra = 1 + Math.sin(tempoTotal * (modo === 'run' ? 17.2 : 13.0)) * 0.05;
     sombraContato.scale.set(pulsoSombra, pulsoSombra, 1);
     sombraContato.material.opacity = modo === 'run' ? 0.82 : 0.95;
@@ -1686,14 +1503,7 @@ function animar() {
     alvo.y + distEfetiva * Math.cos(polar) + balanco,
     alvo.z + distEfetiva * Math.sin(polar) * Math.cos(azimute)
   );
-  // na vista de trás, o olhar acompanha a rua dobrando à frente;
-  // de lado/frente, fica no personagem
-  const pesoFrente = Math.pow(THREE.MathUtils.clamp(-Math.cos(azimute), 0, 1), 2);
-  const adiante = pontoRota(16, X_PERSONAGEM);
-  camera.lookAt(
-    alvo.x + (adiante.x - alvo.x) * 0.5 * pesoFrente,
-    alvo.y + balanco * 0.6,
-    alvo.z + (adiante.z - alvo.z) * 0.5 * pesoFrente);
+  camera.lookAt(alvo.x, alvo.y + balanco * 0.6, alvo.z);
   renderer.render(scene, camera);
 }
 animar();

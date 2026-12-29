@@ -13,18 +13,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function iniciarRua3D(opcoes) {
   let precisaQuadro = true; // ver loop: pausado so redesenha se mudar
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  // Resolucao contida: em tela cheia no iPhone, pixelRatio 2 + sombra
-  // 2048 + blur de vidro por cima engasgava (relato do Carlos). 1,5
-  // mantem nitidez boa e corta ~44% dos pixels; se o aparelho ainda
-  // sofrer, o loop baixa sozinho pra 1,25 e depois 1 (ver animar).
-  let pixelRatioAtual = Math.min(devicePixelRatio, 1.5);
+  // Economia termica (Carlos: 2min30 ja esquentava o celular):
+  // sem antialias de hardware e GPU em modo economico. A resolucao
+  // contida abaixo segura a nitidez aceitavel na tela do treino.
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+  // Resolucao contida pra nao esquentar: pixelRatio 1,25 corta ~61%
+  // dos pixels vs 2. Se o aparelho ainda sofrer, o loop baixa
+  // sozinho pra 1 (ver animar). Nao sobe de volta durante o treino.
+  let pixelRatioAtual = Math.min(devicePixelRatio, 1.25);
   renderer.setPixelRatio(pixelRatioAtual);
   const palco = opcoes.container;
   const larguraPalco = () => Math.max(1, palco.clientWidth || innerWidth);
   const alturaPalco = () => Math.max(1, palco.clientHeight || innerHeight);
   renderer.setSize(larguraPalco(), alturaPalco());
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = false; // sombra dinamica desligada (termico); fica a sombra de contato sob os pes
   renderer.shadowMap.type = THREE.PCFShadowMap; // PCF comum: bem mais leve que o Soft no iPhone
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
@@ -59,7 +61,7 @@ export function iniciarRua3D(opcoes) {
   preenchimento.position.set(-12, 9, 14); scene.add(preenchimento);
   const sol = new THREE.DirectionalLight(0xffdfae, 3.0);
   sol.position.set(24, 13, -14); // sol baixo de fim de tarde: sombras longas e quentes
-  sol.castShadow = true; // sombra real (antes estava dentro do comentário!)
+  sol.castShadow = false; // sem mapa de sombra: era um segundo render da cena por quadro
   sol.shadow.mapSize.set(1024, 1024); // 1/4 dos texels do 2048; sombra de fim de tarde continua legivel
   sol.shadow.camera.left = -19; sol.shadow.camera.right = 19;
   sol.shadow.camera.top = 20; sol.shadow.camera.bottom = -12;
@@ -93,7 +95,7 @@ export function iniciarRua3D(opcoes) {
   // Texturas procedurais em canvas: asfalto, concreto e tijolo. Nada de
   // assets de jogo; casas, carros e vegetação são primitivas mescladas por
   // material em cada quarteirão, pra manter poucos draw calls no iPhone.
-  const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   function texturaCanvas(largura, altura, desenhar, repX, repY) {
     const c = document.createElement('canvas'); c.width = largura; c.height = altura;
     desenhar(c.getContext('2d'), largura, altura);
@@ -816,22 +818,7 @@ export function iniciarRua3D(opcoes) {
     g.userData.asas = asas;
     scene.add(g); passaros.push(g);
   }
-  // folhas/poeira leve flutuando perto da câmera
-  const FOLHAS = 130;
-  const folhaPos = new Float32Array(FOLHAS * 3);
-  for (let i = 0; i < FOLHAS; i++) {
-    folhaPos[i * 3] = (Math.random() - 0.5) * 15;
-    folhaPos[i * 3 + 1] = Math.random() * 4.5 + 0.2;
-    folhaPos[i * 3 + 2] = Math.random() * 34 - 6;
-  }
-  const folhaGeo = new THREE.BufferGeometry();
-  folhaGeo.setAttribute('position', new THREE.BufferAttribute(folhaPos, 3));
-  const folhaBaseX = new Float32Array(FOLHAS);
-  for (let i = 0; i < FOLHAS; i++) folhaBaseX[i] = folhaPos[i * 3];
-  const folhas = new THREE.Points(folhaGeo, new THREE.PointsMaterial({
-    color: 0xf3e2a8, size: 0.055, transparent: true, opacity: 0.75, depthWrite: false
-  }));
-  scene.add(folhas);
+  // (folhas caindo removidas a pedido do Carlos: menos processamento)
   // Sombra de contato suave sob os pés, somando com a sombra real do
   // sol: plano DEITADO (rotation.x = -PI/2) com gradiente radial,
   // pulsa de leve com a passada. (A antiga "vara" era overflow de
@@ -1501,12 +1488,16 @@ export function iniciarRua3D(opcoes) {
   // borda pulsante. So redesenha quando algo muda (camera, troca de
   // personagem/tom, resize, modelo carregado) — ver precisaQuadro.
   let quadrosLentos = 0;
+  let dtAcumulado = 0; // teto de 30 fps: metade dos renders, metade do calor
   let tempoTotal = 0, inclinacao = 0, inclinacaoCurva = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
   function animar() {
     rafId = null;
     if (!ativo || document.hidden) return;
     rafId = requestAnimationFrame(animar);
-    const dt = Math.min(relogio.getDelta(), 0.05);
+    dtAcumulado += relogio.getDelta();
+    if (!pausado && dtAcumulado < 1 / 30) return; // espera o proximo tick
+    const dt = Math.min(dtAcumulado, 0.05);
+    dtAcumulado = 0;
     if (!pausado) {
       tempoTotal += dt;
       // Chão casado com o pé em apoio da animação original (ver
@@ -1534,20 +1525,6 @@ export function iniciarRua3D(opcoes) {
         for (const pivo of passaro.userData.asas)
           pivo.rotation.x = -pivo.userData.lado * (0.15 + batida);
       }
-      // folhas flutuando com o vento do deslocamento
-      const fp = folhaGeo.attributes.position;
-      for (let i = 0; i < FOLHAS; i++) {
-        let y = fp.getY(i) - dt * (0.22 + (i % 5) * 0.05);
-        let z = fp.getZ(i) - velocidade * dt * 0.92;
-        if (y < 0.05) y = 4.4;
-        if (z < -7) z += 36;
-        fp.setY(i, y); fp.setZ(i, z);
-        folhaBaseX[i] += Math.sin(tempoTotal * 1.7 + i) * dt * 0.35;
-        if (folhaBaseX[i] > 8) folhaBaseX[i] = -8;
-        if (folhaBaseX[i] < -8) folhaBaseX[i] = 8;
-        fp.setX(i, folhaBaseX[i] + pontoRota(z, 0).x);
-      }
-      fp.needsUpdate = true;
       if (mixer) {
         // timeScale e inclinação do corpo suaves na troca de ritmo
         escalaTempo += (CADENCIA[personagemAtivo][modo] * fatorRitmo - escalaTempo) * Math.min(1, dt * 2.0);
@@ -1577,11 +1554,11 @@ export function iniciarRua3D(opcoes) {
     const fovBase = larguraPalco() < alturaPalco() ? 62 : 50;
     fovAtual += ((fovBase + (correndoAgora ? 7 : 0)) - fovAtual) * Math.min(1, dt * 1.8);
     if (Math.abs(camera.fov - fovAtual) > 0.01) { camera.fov = fovAtual; camera.updateProjectionMatrix(); }
-    // adaptativo: se o aparelho nao segura ~45fps rodando, baixa a
-    // resolucao em degraus ate fluir (nunca sobe de volta no treino)
-    if (!pausado && dt > 0.022) {
-      if (++quadrosLentos > 90 && pixelRatioAtual > 1) {
-        pixelRatioAtual = pixelRatioAtual > 1.25 ? 1.25 : 1;
+    // adaptativo: se nem 30 fps o aparelho segura (dt estourando o
+    // teto), baixa a resolucao pra 1 (nunca sobe de volta no treino)
+    if (!pausado && dt >= 0.049) {
+      if (++quadrosLentos > 60 && pixelRatioAtual > 1) {
+        pixelRatioAtual = 1;
         renderer.setPixelRatio(pixelRatioAtual);
         redimensionar();
         quadrosLentos = 0;
