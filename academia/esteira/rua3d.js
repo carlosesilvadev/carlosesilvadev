@@ -1384,11 +1384,13 @@ export function iniciarRua3D(opcoes) {
   document.addEventListener('visibilitychange', sincronizarAudio);
 
   // ---------- câmera orbitável simples, com balanço leve ----------
-  let azimute = Math.PI - 0.06, polar = 1.18, distancia = 6.3, alvoAzimute = Math.PI - 0.06;
-  let alvoPolar = 1.18, alvoDistancia = 6.3;
-  const alvo = new THREE.Vector3(X_PERSONAGEM, 1.02, 1.25); // personagem na faixa dele, rua aberta à frente
+  let azimute = Math.PI - 0.06, polar = 1.32, distancia = 7.4, alvoAzimute = Math.PI - 0.06;
+  let alvoPolar = 1.32, alvoDistancia = 7.4;
+  // alvo no personagem (z=0): com a mira antiga (z=1,25 + olhar 8 m a
+  // frente) os pes caiam a ~91% da altura do cartao, atras dos controles
+  const alvo = new THREE.Vector3(X_PERSONAGEM, 0.95, 0.3);
   const VISTAS = {
-    atras:  { azimute: Math.PI - 0.06, polar: 1.18, distancia: 6.3 },
+    atras:  { azimute: Math.PI - 0.06, polar: 1.32, distancia: 7.4 },
     lado:   { azimute: Math.PI / 2,    polar: 1.24, distancia: 5.1 },
     frente: { azimute: 0,              polar: 1.22, distancia: 5.5 }
   };
@@ -1545,11 +1547,11 @@ export function iniciarRua3D(opcoes) {
     // na vista de trás, o olhar acompanha a rua dobrando à frente;
     // de lado/frente, fica no personagem
     const pesoFrente = Math.pow(THREE.MathUtils.clamp(-Math.cos(azimute), 0, 1), 2);
-    const adiante = pontoRota(16, X_PERSONAGEM);
+    const adiante = pontoRota(8, X_PERSONAGEM);
     camera.lookAt(
-      alvo.x + (adiante.x - alvo.x) * 0.5 * pesoFrente,
-      alvo.y + balanco * 0.6,
-      alvo.z + (adiante.z - alvo.z) * 0.5 * pesoFrente);
+      alvo.x + (adiante.x - alvo.x) * 0.3 * pesoFrente,
+      alvo.y - 0.3 + balanco * 0.6,
+      alvo.z + (adiante.z - alvo.z) * 0.3 * pesoFrente);
     renderer.render(scene, camera);
   }
   document.addEventListener('visibilitychange', () => {
