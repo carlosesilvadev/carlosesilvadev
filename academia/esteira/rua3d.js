@@ -905,7 +905,12 @@ export function iniciarRua3D(opcoes) {
       if (personagens[k]) personagens[k].modelo.visible = k === qual;
     modelo = p.modelo; mixer = p.mixer; acoes = p.acoes; ossos = p.ossos;
     for (const nome in acoes) acoes[nome].stop();
-    if (acoes[modo]) acoes[modo].reset().fadeIn(0.3).play();
+    if (pausado) {
+      // treino parado: troca o personagem e continua parado, numa pose
+      // congelada bonita (sem fade pendente nem T-pose)
+      poseCongelada = false;
+      congelarPoseNeutra();
+    } else if (acoes[modo]) acoes[modo].reset().fadeIn(0.3).play();
   }
   function sincronizarPersonagem() {
     if (personagemMulher) {
@@ -1123,16 +1128,39 @@ export function iniciarRua3D(opcoes) {
   // run na velocidade configurada. A cadencia viva do prototipo (base
   // 6 km/h walk, 9 km/h run) escala proporcional ao km/h configurado,
   // e o chao acompanha na mesma proporcao: sem mancar, sem deslizar.
-  let modo = 'walk', kmh = 6, pausado = false;
+  // nasce pausado: personagem e cenario parados ate o treino comecar
+  // (pedido do Carlos; igual aos videos, que so rodam com treino rodando)
+  let modo = 'walk', kmh = 6, pausado = true;
   let fatorRitmo = 1;
+  let poseCongelada = false;
+  // Frame congelado bonito pro estado parado: acao do modo atual parada
+  // num ponto natural do ciclo, peso cheio, aplicada na hora com
+  // update(0) — sem depender do loop (que nao avanca pausado).
+  function congelarPoseNeutra() {
+    if (poseCongelada || !mixer || !acoes[modo]) return;
+    for (const nome in acoes) if (nome !== modo) acoes[nome].stop();
+    const acao = acoes[modo];
+    acao.reset().play();
+    acao.time = acao.getClip().duration * 0.3;
+    acao.setEffectiveWeight(1);
+    mixer.update(0);
+    if (modelo) { modelo.rotation.x = 0.018; modelo.rotation.z = 0; }
+    poseCongelada = true;
+  }
   function definirRitmo(novoModo, novoKmh) {
     const anterior = acoes[modo];
     const trocou = novoModo !== modo;
     modo = novoModo; kmh = novoKmh;
     fatorRitmo = Math.max(0.55, Math.min(1.9, kmh / (modo === 'run' ? 9 : 6)));
     if (mixer && acoes[modo] && trocou) {
-      acoes[modo].reset().fadeIn(0.7).play();
-      if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.7);
+      if (pausado) {
+        // parado nao tem fade: congela direto na pose do novo modo
+        poseCongelada = false;
+        congelarPoseNeutra();
+      } else {
+        acoes[modo].reset().fadeIn(0.7).play();
+        if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.7);
+      }
     }
   }
 
@@ -1564,7 +1592,15 @@ export function iniciarRua3D(opcoes) {
   // personagem/tom e liga/desliga do render (bateria).
   return {
     setRitmo: definirRitmo,
-    setPausado: (p) => { pausado = !!p; sincronizarAudio(); },
+    // p=true congela personagem/cenario; reiniciarPose volta pra pose
+    // neutra congelada (idle/contagem/concluido). Pausa no meio do
+    // treino congela onde esta, sem reiniciar a pose.
+    setPausado: (p, reiniciarPose) => {
+      pausado = !!p;
+      if (!pausado) poseCongelada = false;
+      else if (reiniciarPose) congelarPoseNeutra();
+      sincronizarAudio();
+    },
     setSom: definirSom,
     setAtivo: (a) => {
       ativo = !!a;

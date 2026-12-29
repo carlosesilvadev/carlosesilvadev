@@ -2123,8 +2123,10 @@
     var correndo = state === "running" && phase && phase.kind === "fast";
     rua3d.setRitmo(correndo ? "run" : "walk",
       correndo ? (settings.fastKmh || 9) : (settings.walkKmh || 6));
-    // pausa/concluiu: personagem para; idle/contagem: previa caminhando
-    rua3d.setPausado(state === "paused" || state === "done");
+    // so anda com o treino rodando (igual aos videos): idle/contagem/
+    // concluido = pose neutra congelada; pausa = congela onde esta
+    rua3d.setPausado(state !== "running",
+      state === "idle" || state === "countdown" || state === "done");
     rua3d.setSom(!!(soundOn && state === "running"));
   }
   function syncScene() {
