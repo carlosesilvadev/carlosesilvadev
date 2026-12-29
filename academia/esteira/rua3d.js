@@ -13,27 +13,39 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function iniciarRua3D(opcoes) {
   let precisaQuadro = true; // ver loop: pausado so redesenha se mudar
-  // Rebalanceamento qualidade x calor (Carlos: a rodada termica
-  // derrubou a nitidez demais). A economia que fica e a barata:
-  // teto de 30 fps (metade dos renders), sem folhas caindo, borda
-  // pulsante so em opacity, vidro sem backdrop-blur sobre o canvas
-  // e pausado = zero render. Com isso sobra folego pra devolver
-  // nitidez: antialias ligado e pixelRatio 1,75. Conta de pixels/s:
-  // antes do corte era 2,0 a 60 fps; agora 1,75 a 30 fps = ~62%
-  // menos pixels por segundo, mesmo com a imagem nitida de volta.
+  // Qualidade x calor (Carlos: 30 fps ficou ruim). O render volta
+  // pra 60 fps e quem controla o calor e a resolucao adaptativa:
+  // comeca em pixelRatio ~1,5 e sobe/desce em degraus conforme o
+  // FPS real medido no loop (ver adaptativo). Nao volta ao forno
+  // original (2,0 fixo a 60 sem adaptativo): 2,0 so e alcancado se
+  // o aparelho segurar ~60 fps estavel nos degraus anteriores.
+  // Economia barata mantida: sem folhas caindo, borda pulsante so
+  // em opacity, vidro sem backdrop-blur sobre o canvas e pausado =
+  // zero render. Antialias ligado.
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-  // Se o aparelho nao segurar 30 fps, o loop desce degrau a degrau
-  // (1,75 -> 1,5 -> 1,25 -> 1) em vez de despencar direto pra 1.
-  // Nao sobe de volta durante o treino.
-  let pixelRatioAtual = Math.min(devicePixelRatio, 1.75);
+  const DEGRAUS_PIXEL_RATIO = [1, 1.25, 1.5, 1.75, 2]
+    .filter((d) => d <= Math.min(devicePixelRatio || 1, 2));
+  if (!DEGRAUS_PIXEL_RATIO.length) DEGRAUS_PIXEL_RATIO.push(Math.min(devicePixelRatio || 1, 2));
+  let degrauPixelRatio = DEGRAUS_PIXEL_RATIO.reduce(
+    (melhor, d, i) => (d <= 1.5 ? i : melhor), 0);
+  let pixelRatioAtual = DEGRAUS_PIXEL_RATIO[degrauPixelRatio];
   renderer.setPixelRatio(pixelRatioAtual);
+  function mudarDegrauPixelRatio(delta) {
+    const novo = Math.max(0, Math.min(DEGRAUS_PIXEL_RATIO.length - 1, degrauPixelRatio + delta));
+    if (novo === degrauPixelRatio) return false;
+    degrauPixelRatio = novo;
+    pixelRatioAtual = DEGRAUS_PIXEL_RATIO[degrauPixelRatio];
+    renderer.setPixelRatio(pixelRatioAtual);
+    redimensionar();
+    return true;
+  }
   const palco = opcoes.container;
   const larguraPalco = () => Math.max(1, palco.clientWidth || innerWidth);
   const alturaPalco = () => Math.max(1, palco.clientHeight || innerHeight);
   renderer.setSize(larguraPalco(), alturaPalco());
   // Sombra dinamica de volta, mas barata: mapa 1024 (1/4 dos texels
   // do 2048 original), PCF comum e atualizacao em quadro sim, quadro
-  // nao (ver loop) — sombra a 15 Hz nao se percebe correndo, e a
+  // nao (ver loop) — sombra a 30 Hz nao se percebe correndo, e a
   // sombra de contato sob os pes continua todo quadro.
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
@@ -1509,16 +1521,22 @@ export function iniciarRua3D(opcoes) {
   // renderizar 60x/s a toa gastava bateria/GPU e competia com a
   // borda pulsante. So redesenha quando algo muda (camera, troca de
   // personagem/tom, resize, modelo carregado) — ver precisaQuadro.
-  let quadrosLentos = 0;
+  // Adaptativo de resolucao: mede o FPS real em janelas de 2 s.
+  // Abaixo de ~55 fps sustentado desce um degrau; estavel perto de
+  // 60 por 4 janelas seguidas (~8 s) sobe um degrau (teto 2,0).
+  let quadrosJanela = 0, tempoJanela = 0, janelasEstaveis = 0, tempoRodando = 0;
   let quadrosRenderizados = 0; // alterna a atualizacao do mapa de sombra
-  let dtAcumulado = 0; // teto de 30 fps: metade dos renders, metade do calor
+  let dtAcumulado = 0; // teto de 60 fps (tela de 120 Hz renderiza quadro sim, nao)
   let tempoTotal = 0, inclinacao = 0, inclinacaoCurva = 0, escalaTempo = personagemMulher ? CADENCIA.mulher.walk : CADENCIA.homem.walk, fovAtual = 62, velocidadeAtual = 6 / 3.6;
   function animar() {
     rafId = null;
     if (!ativo || document.hidden) return;
     rafId = requestAnimationFrame(animar);
     dtAcumulado += relogio.getDelta();
-    if (!pausado && dtAcumulado < 1 / 30) return; // espera o proximo tick
+    // 60 fps com tolerancia de 1,5 ms: numa tela de 60 Hz todo tick
+    // renderiza (sem pular pra 30 por jitter); numa de 120 Hz,
+    // renderiza um tick sim, um nao.
+    if (!pausado && dtAcumulado < 1 / 60 - 0.0015) return;
     const dt = Math.min(dtAcumulado, 0.05);
     dtAcumulado = 0;
     if (!pausado) {
@@ -1577,18 +1595,31 @@ export function iniciarRua3D(opcoes) {
     const fovBase = larguraPalco() < alturaPalco() ? 62 : 50;
     fovAtual += ((fovBase + (correndoAgora ? 7 : 0)) - fovAtual) * Math.min(1, dt * 1.8);
     if (Math.abs(camera.fov - fovAtual) > 0.01) { camera.fov = fovAtual; camera.updateProjectionMatrix(); }
-    // adaptativo: se nem 30 fps o aparelho segura (dt estourando o
-    // teto), desce um degrau de resolucao por vez (1,75 -> 1,5 ->
-    // 1,25 -> 1) e reavalia; nunca sobe de volta no treino
-    if (!pausado && dt >= 0.049) {
-      if (++quadrosLentos > 60 && pixelRatioAtual > 1) {
-        pixelRatioAtual = pixelRatioAtual > 1.5 ? 1.5
-          : pixelRatioAtual > 1.25 ? 1.25 : 1;
-        renderer.setPixelRatio(pixelRatioAtual);
-        redimensionar();
-        quadrosLentos = 0;
+    // Adaptativo: FPS real em janelas de 2 s, so com treino rodando.
+    // <55 fps sustentado desce um degrau de resolucao; >=58 fps por
+    // 4 janelas seguidas sobe um degrau. Os primeiros 4 s rodando
+    // sao aquecimento (carga do modelo/primeira curva) e nao contam.
+    if (pausado) {
+      quadrosJanela = 0; tempoJanela = 0; janelasEstaveis = 0;
+    } else {
+      tempoRodando += dt;
+      quadrosJanela++; tempoJanela += dt;
+      if (tempoJanela >= 2) {
+        const fps = quadrosJanela / tempoJanela;
+        quadrosJanela = 0; tempoJanela = 0;
+        if (tempoRodando >= 4) {
+          if (fps < 55) {
+            mudarDegrauPixelRatio(-1);
+            janelasEstaveis = 0;
+          } else if (fps >= 58) {
+            if (++janelasEstaveis >= 4) {
+              mudarDegrauPixelRatio(1);
+              janelasEstaveis = 0;
+            }
+          } else janelasEstaveis = 0;
+        }
       }
-    } else if (quadrosLentos > 0) quadrosLentos--;
+    }
     const cameraMexendo = Math.abs(alvoAzimute - azimute) > 0.0005 ||
       Math.abs(alvoPolar - polar) > 0.0005 ||
       Math.abs(alvoDistancia - distancia) > 0.005 || !!arrastando;
@@ -1611,7 +1642,7 @@ export function iniciarRua3D(opcoes) {
       alvo.x + (adiante.x - alvo.x) * 0.3 * pesoFrente,
       alvo.y - 0.3 + balanco * 0.6,
       alvo.z + (adiante.z - alvo.z) * 0.3 * pesoFrente);
-    // sombra dinamica em quadro sim, quadro nao (15 Hz a 30 fps):
+    // sombra dinamica em quadro sim, quadro nao (30 Hz a 60 fps):
     // metade do custo do mapa, sem perda visivel correndo. Pausado,
     // todo redesenho (raro) atualiza a sombra pra nao congelar errada.
     if (pausado || (quadrosRenderizados++ % 2 === 0))
