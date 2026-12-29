@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Esteira</title>
 <meta name="description" content="Treino intervalado na esteira com avisos nas trocas entre caminhar e correr.">
@@ -256,6 +257,25 @@
   }
 
   .scene-video{transition:opacity .35s ease}
+  /* Rua suburbana 3D (rua-3d-v1): palco canvas no lugar do video */
+  .scene-3d{position:absolute; inset:0; display:none; overflow:hidden}
+  .scene-3d canvas{display:block; width:100%; height:100%}
+  .timer-card.scene-rua3d .scene-3d{display:block}
+  .timer-card.scene-rua3d .scene-video{display:none}
+  .rua3d-loading{position:absolute; left:50%; bottom:18%; transform:translateX(-50%);
+    z-index:5; background:rgba(8,18,36,.72); color:#fff; border-radius:999px;
+    padding:10px 18px; font-size:14px; font-weight:700; white-space:nowrap;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px)}
+  .rua3d-loading[hidden]{display:none}
+  .rua3d-person{display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap}
+  .rua3d-person[hidden]{display:none}
+  .rua3d-person .rp-label{font-size:13px; font-weight:700; color:var(--dim)}
+  .rua3d-person .rp-btn{border:1px solid var(--border); background:var(--surface-alt);
+    color:var(--text); border-radius:999px; padding:8px 14px; font-size:13px; font-weight:700; cursor:pointer}
+  .rua3d-person .rp-btn[aria-pressed="true"]{background:var(--accent); color:var(--on-accent); border-color:transparent}
+  .rua3d-person .rp-tom{width:30px; height:30px; border-radius:50%; padding:0; cursor:pointer;
+    border:2px solid rgba(255,255,255,.6); box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)}
+  .rua3d-person .rp-tom[aria-pressed="true"]{outline:2px solid var(--accent); outline-offset:2px}
   .scene-video.standby{opacity:0; pointer-events:none}
   .scenes{margin-top:16px; padding:18px}
   .scenes h2{margin:0 0 4px; font-size:17px; font-weight:800}
@@ -621,6 +641,8 @@
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
     <video class="scene-video" id="sceneVideo" playsinline preload="auto" aria-hidden="true"></video>
     <video class="scene-video standby" id="sceneVideoNext" playsinline preload="auto" muted aria-hidden="true"></video>
+    <div class="scene-3d" id="rua3dStage" aria-hidden="true"></div>
+    <div class="rua3d-loading" id="rua3dLoading" hidden>Carregando a Rua 3D…</div>
     <div class="metricbar" id="metricBar" aria-label="Métricas do treino">
       <button type="button" class="metric" id="metricCal" aria-label="Alternar calorias total e por hora">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3-2 4.5-2 7a2 2 0 0 0 4 0c0-1-.5-1.8-.5-1.8S16 9 16 12a4.5 4.5 0 0 1-9 0C7 7 11 5 12 2z" transform="translate(1.5 1) scale(.92)"/></svg>
@@ -676,6 +698,16 @@
       <button type="button" class="scene-btn" data-scene="cidade" aria-pressed="false"><img src="videos/cidade.jpg" alt=""><span>Cidade</span></button>
       <button type="button" class="scene-btn" data-scene="praia" aria-pressed="false"><img src="videos/praia.jpg?v=2" alt=""><span>Praia</span></button>
       <button type="button" class="scene-btn" data-scene="mata" aria-pressed="false"><img src="videos/mata.jpg" alt=""><span>Mata</span></button>
+      <button type="button" class="scene-btn" data-scene="rua3d" aria-pressed="false"><img src="videos/rua3d.svg" alt=""><span>Rua 3D</span></button>
+    </div>
+    <div class="rua3d-person" id="rua3dPerson" hidden>
+      <span class="rp-label">Personagem</span>
+      <button type="button" class="rp-btn" id="rua3dHomem" aria-pressed="true">♂ Homem</button>
+      <button type="button" class="rp-btn" id="rua3dMulher" aria-pressed="false">♀ Mulher</button>
+      <span class="rp-label">Pele</span>
+      <button type="button" class="rp-tom" data-tom="2" aria-label="Tom de pele médio" aria-pressed="true" style="background:#d99e67"></button>
+      <button type="button" class="rp-tom" data-tom="3" aria-label="Tom de pele médio escuro" aria-pressed="false" style="background:#b97a4b"></button>
+      <button type="button" class="rp-tom" data-tom="4" aria-label="Tom de pele escuro" aria-pressed="false" style="background:#7c4a2d"></button>
     </div>
   </section>
 
@@ -747,7 +779,7 @@
   </section>
 
 
-  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, a voz anuncia cada troca. Cenários: vídeos únicos hospedados no GitHub, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. <a href="ajuda.html">Guia de uso e instalação 📖</a></p>
+  <p class="foot">Com o sino ativado, cada troca chega como notificação mesmo com a tela bloqueada. Com o app aberto, a voz anuncia cada troca. Cenários: vídeos únicos hospedados no GitHub e a Rua suburbana 3D, com som ambiente e sem anúncios. Parte da sua rotina no <a href="https://carlosesilvadev.github.io/projetos/">Meu Dia</a>. <a href="ajuda.html">Guia de uso e instalação 📖</a></p>
 </main>
 <nav class="bottom-nav" id="bottomNav" aria-label="Navegação do app">
   <button type="button" data-target="timerCard" aria-label="Ir para Treino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4"/><path d="M12 6v4l2.5 2.5"/><circle cx="12" cy="14" r="8"/></svg><span>Treino</span></button>
@@ -952,7 +984,8 @@
   var PASS_SCENES = [
     { key: "cidade", name: "Cidade", place: "Alicante, Espanha", img: "videos/cidade.jpg" },
     { key: "praia", name: "Praia", place: "Funchal, Madeira", img: "videos/praia.jpg?v=2" },
-    { key: "mata", name: "Mata", place: "Floresta na Eslovênia", img: "videos/mata.jpg" }
+    { key: "mata", name: "Mata", place: "Floresta na Eslovênia", img: "videos/mata.jpg" },
+    { key: "rua3d", name: "Rua 3D", place: "Rua das Palmeiras", img: "videos/rua3d.svg" }
   ];
   function passFmtDate(iso) {
     return new Date(iso).toLocaleDateString("pt-BR",
@@ -1060,7 +1093,7 @@
     var gotAchs = achs.filter(function (a) { return a.date; }).length;
     var txt = document.getElementById("passText");
     if (txt) txt.textContent = history.length
-      ? gotStamps + " de 3 carimbos · " + gotAchs + " de " + achs.length +
+      ? gotStamps + " de " + stamps.length + " carimbos · " + gotAchs + " de " + achs.length +
         " conquistas. Cada treino concluído conta."
       : "Conclua um treino num cenário pra ganhar o primeiro carimbo.";
     stampsEl.innerHTML = stamps.map(function (st) {
@@ -1618,6 +1651,7 @@
     els.timerCard.className = "card timer-card" +
       (state === "done" ? " done" : phase ? " " + phase.kind : "") +
       (scene ? " has-scene" : "") +
+      (scene === "rua3d" ? " scene-rua3d" : "") +
       (immersiveOn ? " immersive" : "") +
       (uiVisible ? " show-ui" : "") +
       (state === "running" && remaining <= 5 && remaining > 0 ? " pulsing" : "") +
@@ -1907,6 +1941,7 @@
 
   els.mainBtn.addEventListener("click", function () {
     unlockVoice();
+    if (scene === "rua3d") { ensureRua3d(); if (rua3d && soundOn) rua3d.setSom(true); }
     if (state === "countdown") {
       cancelCountdown();
       state = "idle";
@@ -1963,7 +1998,8 @@
   var SCENE_RATES = {
     cidade: { idle: 0.9, warmup: 1.0, slow: 1.25, fast: 2.2 },
     praia:  { idle: 0.8, warmup: 0.9, slow: 1.1,  fast: 2.0 },
-    mata:   { idle: 0.9, warmup: 1.0, slow: 1.25, fast: 2.2 }
+    mata:   { idle: 0.9, warmup: 1.0, slow: 1.25, fast: 2.2 },
+    rua3d:  { idle: 1, warmup: 1, slow: 1, fast: 1 }
   };
   var scene = "";
   try { scene = window.localStorage.getItem(SCENE_KEY) || ""; } catch (e) {}
@@ -2003,7 +2039,86 @@
     preloadNext();
   }
   function sceneRate() { return 1; }
+  // --- Rua suburbana 3D (rua-3d-v1): motor sob demanda ---
+  var rua3d = null, rua3dCarregando = false, rua3dFalhou = false;
+  function rua3dPrefs() {
+    var personagem = "homem", tom = 2;
+    try {
+      personagem = window.localStorage.getItem("esteira:rua3d:personagem") ||
+        window.localStorage.getItem("corrida:personagem") || "homem";
+      tom = parseInt(window.localStorage.getItem("esteira:rua3d:tom") ||
+        window.localStorage.getItem("corrida:tomPele") || "2", 10);
+    } catch (e) {}
+    if (personagem !== "mulher") personagem = "homem";
+    if (!(tom >= 2 && tom <= 4)) tom = 2;
+    return { personagem: personagem, tom: tom };
+  }
+  function syncRua3dPersonUi() {
+    var panel = document.getElementById("rua3dPerson");
+    if (!panel) return;
+    panel.hidden = scene !== "rua3d";
+    var prefs = rua3dPrefs();
+    document.getElementById("rua3dHomem").setAttribute("aria-pressed", String(prefs.personagem === "homem"));
+    document.getElementById("rua3dMulher").setAttribute("aria-pressed", String(prefs.personagem === "mulher"));
+    panel.querySelectorAll(".rp-tom").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-tom")) === prefs.tom));
+    });
+  }
+  function rua3dFallback() {
+    // 3D nao carregou: volta pro video sem quebrar o treino
+    rua3dFalhou = true;
+    var loading = document.getElementById("rua3dLoading");
+    if (loading) loading.hidden = true;
+    if (scene === "rua3d") {
+      scene = "cidade";
+      try { window.localStorage.setItem(SCENE_KEY, scene); } catch (e) {}
+      showToast("A Rua 3D não carregou — voltei pra Cidade. Confira a conexão e tente de novo.");
+      applyScene();
+    }
+  }
+  function ensureRua3d() {
+    if (rua3d || rua3dCarregando || rua3dFalhou) { syncRua3d(); return; }
+    rua3dCarregando = true;
+    var loading = document.getElementById("rua3dLoading");
+    if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
+    import("./rua3d.js").then(function (mod) {
+      rua3d = mod.iniciarRua3D({
+        container: document.getElementById("rua3dStage"),
+        onProgresso: function (f) {
+          if (loading && scene === "rua3d") {
+            loading.hidden = false;
+            loading.textContent = "Carregando a Rua 3D… " + Math.round(f * 100) + "%";
+          }
+        },
+        onPronto: function () { if (loading) loading.hidden = true; syncRua3d(); },
+        onErro: function () { rua3dCarregando = false; rua3dFallback(); },
+        onPersonalizacao: function () { syncRua3dPersonUi(); }
+      });
+      rua3dCarregando = false;
+      syncRua3d();
+    }).catch(function () { rua3dCarregando = false; rua3dFallback(); });
+  }
+  function syncRua3d() {
+    syncRua3dPersonUi();
+    if (!rua3d) return;
+    var ativa = scene === "rua3d";
+    rua3d.setAtivo(ativa);
+    if (!ativa) { rua3d.setSom(false); return; }
+    var phase = phases[phaseIdx];
+    var correndo = state === "running" && phase && phase.kind === "fast";
+    rua3d.setRitmo(correndo ? "run" : "walk",
+      correndo ? (settings.fastKmh || 9) : (settings.walkKmh || 6));
+    // pausa/concluiu: personagem para; idle/contagem: previa caminhando
+    rua3d.setPausado(state === "paused" || state === "done");
+    rua3d.setSom(!!(soundOn && state === "running"));
+  }
   function syncScene() {
+    if (scene === "rua3d") {
+      if (!sceneVideo.paused) sceneVideo.pause();
+      ensureRua3d();
+      return;
+    }
+    if (rua3d) syncRua3d();
     if (!scene) { if (!sceneVideo.paused) sceneVideo.pause(); return; }
     sceneVideo.playbackRate = sceneRate();
     sceneVideo.muted = !soundOn || state !== "running";
@@ -2031,7 +2146,8 @@
     "": ["Sem vídeo", "Só a cor da fase na tela", ""],
     cidade: ["Cidade", "Alicante, Espanha · 40 min", "videos/cidade.jpg"],
     praia: ["Praia", "Funchal, Madeira · 40 min", "videos/praia.jpg?v=2"],
-    mata: ["Mata", "Floresta na Eslovênia · 40 min", "videos/mata.jpg"]
+    mata: ["Mata", "Floresta na Eslovênia · 40 min", "videos/mata.jpg"],
+    rua3d: ["Rua suburbana 3D", "Rua das Palmeiras · personagem acompanha seu ritmo", "videos/rua3d.svg"]
   };
   function applyScene() {
     document.querySelectorAll(".scene-btn[data-scene]").forEach(function (b) {
@@ -2046,7 +2162,15 @@
     if (info[2]) { heroImg.src = info[2]; heroImg.style.display = ""; }
     else heroImg.style.display = "none";
     playlist = [];
-    if (scene && SCENE_SINGLE[scene]) {
+    els.timerCard.classList.toggle("scene-rua3d", scene === "rua3d");
+    if (scene === "rua3d") {
+      if (standbyVideo) { standbyVideo.pause(); standbyVideo.removeAttribute("src"); standbyVideo.load(); }
+      sceneVideo.pause();
+      sceneVideo.removeAttribute("src");
+      sceneVideo.load();
+      rua3dFalhou = false;
+      syncScene();
+    } else if (scene && SCENE_SINGLE[scene]) {
       if (standbyVideo) { standbyVideo.pause(); standbyVideo.removeAttribute("src"); standbyVideo.load(); }
       sceneVideo.loop = true;
       if (sceneVideo.getAttribute("src") !== SCENE_SINGLE[scene]) {
@@ -2080,10 +2204,27 @@
     queueSync("profile");
     applyScene();
   });
+  document.getElementById("rua3dPerson").addEventListener("click", function (e) {
+    var tomBtn = e.target.closest ? e.target.closest(".rp-tom") : null;
+    if (e.target.id === "rua3dHomem" || e.target.id === "rua3dMulher") {
+      var qual = e.target.id === "rua3dMulher" ? "mulher" : "homem";
+      try { window.localStorage.setItem("esteira:rua3d:personagem", qual); } catch (err) {}
+      if (rua3d) rua3d.setPersonagem(qual);
+      queueSync("settings");
+      syncRua3dPersonUi();
+    } else if (tomBtn) {
+      var tom = Number(tomBtn.getAttribute("data-tom"));
+      try { window.localStorage.setItem("esteira:rua3d:tom", String(tom)); } catch (err) {}
+      if (rua3d) rua3d.setTom(tom);
+      queueSync("settings");
+      syncRua3dPersonUi();
+    }
+  });
   var soundBtn = document.getElementById("soundBtn");
   function syncSoundBtn() { soundBtn.innerHTML = soundOn ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>' : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>'; }
   soundBtn.addEventListener("click", function () {
     unlockVoice();
+    if (scene === "rua3d" && rua3d && !soundOn) rua3d.setSom(true);
     soundOn = !soundOn;
     voiceOn = soundOn;
     try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
@@ -2549,6 +2690,7 @@
     var d = {};
     Object.keys(settings).forEach(function (k) { d[k] = settings[k]; });
     d._sound = soundOn; d._metricsVisible = metricsVisible; d._metricPrefs = metricPrefs;
+    var rp = rua3dPrefs(); d._rua3dPersonagem = rp.personagem; d._rua3dTom = rp.tom;
     return d;
   }
   function applyRemoteProfile(p) {
@@ -2603,6 +2745,15 @@
         metricPrefs = Object.assign(metricPrefs, d._metricPrefs);
         try { window.localStorage.setItem(METRICS_KEY, JSON.stringify(metricPrefs)); } catch (e) {}
       }
+      if (d._rua3dPersonagem === "homem" || d._rua3dPersonagem === "mulher") {
+        try { window.localStorage.setItem("esteira:rua3d:personagem", d._rua3dPersonagem); } catch (e) {}
+        if (rua3d) rua3d.setPersonagem(d._rua3dPersonagem);
+      }
+      if (d._rua3dTom >= 2 && d._rua3dTom <= 4) {
+        try { window.localStorage.setItem("esteira:rua3d:tom", String(d._rua3dTom)); } catch (e) {}
+        if (rua3d) rua3d.setTom(d._rua3dTom);
+      }
+      syncRua3dPersonUi();
       syncSettingsInputs();
       if (state === "idle" || state === "done") reset();
       render(true);
