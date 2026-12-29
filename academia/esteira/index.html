@@ -538,14 +538,21 @@
 
   /* Grafico de historico (padrao Meu Dia: expandir + deslizar) */
   .hist-chart{margin-top:12px}
-  .hist-tools{display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between}
-  .hist-seg{display:flex; gap:4px; padding:4px; border-radius:999px; border:1px solid var(--border);
+  /* historico-velocidade-v1: 3-4 abas + expandir (icone) numa linha so.
+     Conta em 390px: conteudo 322 - expandir 44 - gap 6 = seletor 272;
+     rotulos a 12px somam ~255 com gaps/padding, cabe sem estourar. */
+  .hist-tools{display:flex; gap:6px; flex-wrap:nowrap; align-items:center}
+  .hist-seg{flex:1 1 auto; min-width:0; display:flex; gap:4px; padding:4px; border-radius:999px; border:1px solid var(--border);
     background:var(--surface-alt); backdrop-filter:blur(10px)}
-  .hist-seg button{min-height:36px; padding:6px 12px; border:0; border-radius:999px; background:transparent;
-    color:var(--dim); font-weight:700; font-size:13px}
+  .hist-seg button{flex:1 1 auto; min-width:0; min-height:44px; padding:6px 4px; border:0; border-radius:999px; background:transparent;
+    color:var(--dim); font-weight:700; font-size:13px; white-space:nowrap}
+  @media (max-width:430px){.hist-seg button{font-size:12px}}
   .hist-seg button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent)}
-  .hist-expand{min-height:36px; padding:6px 12px; border-radius:999px; border:1px solid var(--border);
-    background:var(--surface-alt); color:var(--text); font-weight:700; font-size:13px}
+  .hist-expand{flex:0 0 44px; width:44px; height:44px; min-height:44px; padding:0;
+    display:inline-flex; align-items:center; justify-content:center;
+    border-radius:50%; border:1px solid var(--border);
+    background:var(--surface-alt); color:var(--text)}
+  .hist-expand svg{width:19px; height:19px}
   .hist-svg{width:100%; height:auto; display:block; margin-top:8px; touch-action:pan-y; cursor:pointer}
   .hist-detail{margin-top:8px; padding:12px 14px; border-radius:16px; border:1px solid var(--border);
     background:var(--surface-alt); backdrop-filter:blur(10px); font-size:14px; line-height:1.5}
@@ -753,7 +760,7 @@
     <div class="hist-chart" id="histChart" hidden>
       <div class="hist-tools">
         <div class="hist-seg" id="histSeg" role="group" aria-label="Métrica do gráfico"></div>
-        <button type="button" class="hist-expand" id="histExpand" aria-expanded="false">Expandir</button>
+        <button type="button" class="hist-expand" id="histExpand" aria-expanded="false" aria-label="Expandir gráfico" title="Expandir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="M9 21H3v-6"/><path d="m3 21 7-7"/></svg></button>
       </div>
       <svg class="hist-svg" id="histSvg" role="img" aria-label="Gráfico de evolução dos treinos"></svg>
       <p class="hist-hint">Deslize o dedo pelo gráfico para navegar entre os treinos.</p>
@@ -1142,6 +1149,9 @@
       fmt: function (v) { return v.toFixed(2).replace(".", ","); } },
     { key: "totalMin", label: "Tempo", unit: "min", get: function (h) { return h.totalMin; },
       fmt: function (v) { return String(Math.round(v)); } },
+    // historico-velocidade-v1: velocidade de corrida do treino (evolucao 9 -> 10 -> 11)
+    { key: "fastKmh", label: "Velocidade", unit: "km/h", get: function (h) { return h.fastKmh; },
+      fmt: function (v) { return String(Math.round(v * 10) / 10).replace(".", ","); } },
     { key: "fcMax", label: "FC máx", unit: "bpm", get: function (h) { return h.fcMax; },
       fmt: function (v) { return String(Math.round(v)); } }
   ];
@@ -1169,8 +1179,12 @@
       b.addEventListener("click", function () { histMetric = b.getAttribute("data-metric"); renderHistChart(); });
     });
     var expBtn = document.getElementById("histExpand");
-    expBtn.textContent = histExpanded ? "Reduzir" : "Expandir";
     expBtn.setAttribute("aria-expanded", String(histExpanded));
+    expBtn.setAttribute("aria-label", histExpanded ? "Reduzir gráfico" : "Expandir gráfico");
+    expBtn.setAttribute("title", histExpanded ? "Reduzir" : "Expandir");
+    expBtn.innerHTML = histExpanded
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5H3"/><path d="m3 3 7 7"/><path d="M16 21v-5h5"/><path d="m21 21-7-7"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="M9 21H3v-6"/><path d="m3 21 7-7"/></svg>';
 
     var pts = data.map(function (h, i) {
       return { h: h, i: i, t: new Date(h.date).getTime(), v: metric.get(h) };
