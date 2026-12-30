@@ -698,6 +698,7 @@
         <button type="button" class="settings-item" id="logoutBtn" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Sair da conta</button>
         <button type="button" class="settings-item" id="pushBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> <span id="pushLabel">Notificações</span></button>
         <button type="button" class="settings-item" id="appShareBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg> Compartilhar o app</button>
+        <button type="button" class="settings-item" id="hrForgetBtn" hidden><span aria-hidden="true">♥</span> <span class="acc-label" id="hrForgetLabel">Esquecer acessório de FC</span></button>
       </div>
     </div>
     <p class="push-status" id="pushStatus" aria-live="polite"></p>
@@ -2570,14 +2571,73 @@
   });
   syncMetricsToggle();
 
-  // Cinta de FC via Web Bluetooth (Bluefy no iPhone; Safari nao suporta)
-  function hrSetBtn(txt) {
-    var b = document.getElementById("hrBtn");
-    if (b) { b.textContent = txt; b.style.display = ""; }
+  // Acessorio de FC via Web Bluetooth (Bluefy no iPhone; Safari nao suporta)
+  // Lembra o ultimo acessorio conectado e tenta reconectar sozinho ao abrir
+  // o app / voltar pra tela, quando o navegador permite (getDevices +
+  // watchAdvertisements no Chrome/Android; onde nao permite, botao manual).
+  var HR_DEVICE_KEY = "esteira:hr-device:v1";
+  var hrRemembered = null, hrDeviceKnown = false;
+  try {
+    var _hrSaved = JSON.parse(window.localStorage.getItem(HR_DEVICE_KEY) || "null");
+    if (_hrSaved && (_hrSaved.id || _hrSaved.name)) {
+      hrRemembered = { id: _hrSaved.id || "", name: _hrSaved.name || "" };
+      hrDeviceKnown = true;
+    } else if (_hrSaved && _hrSaved.forgotten) {
+      hrDeviceKnown = true;
+    }
+  } catch (e) {}
+  var hrConnecting = false, hrSearching = false, hrManualOff = false;
+  var hrGen = 0, hrRetryTimer = null;
+  function hrDisplayName() {
+    return (hrDevice && hrDevice.name) || (hrRemembered && hrRemembered.name) || "acessório de FC";
   }
-  function hrHideBtn() {
+  function hrConnected() {
+    return !!(hrDevice && hrDevice.gatt && hrDevice.gatt.connected);
+  }
+  function hrSyncUi() {
     var b = document.getElementById("hrBtn");
-    if (b) b.style.display = "none";
+    var forget = document.getElementById("hrForgetBtn");
+    var forgetLabel = document.getElementById("hrForgetLabel");
+    if (forget) forget.hidden = !(navigator.bluetooth && hrRemembered);
+    if (forgetLabel && hrRemembered) {
+      forgetLabel.textContent = "Esquecer " + (hrRemembered.name || "acessório de FC");
+    }
+    if (!b) return;
+    if (!navigator.bluetooth) { b.style.display = "none"; return; }
+    if (hrConnected()) { b.style.display = "none"; return; }
+    b.style.display = state === "running" ? "none" : "";
+    b.textContent = hrSearching || hrConnecting
+      ? "♥ Procurando seu acessório…"
+      : hrRemembered
+        ? "♥ Conectar " + (hrRemembered.name || "acessório de FC")
+        : "♥ Conectar acessório de FC";
+    b.setAttribute("aria-label", hrRemembered
+      ? "Conectar " + (hrRemembered.name || "acessório de FC") + " ou escolher outro acessório"
+      : "Conectar acessório de frequência cardíaca");
+  }
+  function hrRemember(device) {
+    if (!device || (!device.id && !device.name)) return;
+    hrRemembered = { id: device.id || "", name: device.name || "" };
+    hrDeviceKnown = true;
+    try { window.localStorage.setItem(HR_DEVICE_KEY, JSON.stringify(hrRemembered)); } catch (e) {}
+    queueSync("settings");
+    hrSyncUi();
+  }
+  function hrForget() {
+    hrGen++;
+    hrRemembered = null;
+    hrDeviceKnown = true;
+    hrManualOff = true;
+    hrSearching = false;
+    if (hrRetryTimer) { clearTimeout(hrRetryTimer); hrRetryTimer = null; }
+    try {
+      window.localStorage.setItem(HR_DEVICE_KEY, JSON.stringify({ forgotten: true }));
+    } catch (e) {}
+    if (hrConnected()) { try { hrDevice.gatt.disconnect(); } catch (e) {} }
+    hrBpm = null;
+    queueSync("settings");
+    hrSyncUi();
+    render(true);
   }
   function onHrValue(e) {
     var v = e.target.value;
@@ -2593,15 +2653,132 @@
     }
     render(true);
   }
-  // iPhone sem Bluefy nao tem Bluetooth web: esconde o botao (pedido de Carlos)
-  if (!navigator.bluetooth) {
-    var _hrB = document.getElementById("hrBtn");
-    if (_hrB) _hrB.style.display = "none";
+  function hrScheduleRetry(ms) {
+    if (hrRetryTimer) clearTimeout(hrRetryTimer);
+    hrRetryTimer = setTimeout(function () {
+      hrRetryTimer = null;
+      hrAutoReconnect();
+    }, ms || 15000);
+  }
+  function hrAttach(device) {
+    hrDevice = device;
+    if (device && !device.__esteiraHrBound) {
+      device.__esteiraHrBound = true;
+      device.addEventListener("gattserverdisconnected", function () {
+        if (hrDevice !== device) return;
+        hrBpm = null;
+        hrConnecting = false;
+        if (hrManualOff || !hrRemembered) {
+          hrSearching = false;
+          hrSyncUi();
+          render(true);
+          return;
+        }
+        // caiu no meio do treino ou fora dele: tenta voltar sozinho
+        hrSearching = true;
+        hrSyncUi();
+        showToast("Acessório de FC desconectou — procurando de novo…");
+        render(true);
+        hrScheduleRetry(2000);
+      });
+      device.addEventListener("advertisementreceived", function () {
+        if (!hrManualOff && hrRemembered && !hrConnected()) hrConnect(device, true);
+      });
+    }
+  }
+  function hrConnect(device, auto) {
+    if (!device || hrConnecting || hrConnected()) return Promise.resolve(false);
+    var gen = ++hrGen;
+    hrAttach(device);
+    hrConnecting = true;
+    hrSearching = true;
+    hrSyncUi();
+    return device.gatt.connect()
+      .then(function (server) { return server.getPrimaryService("heart_rate"); })
+      .then(function (svc) { return svc.getCharacteristic("heart_rate_measurement"); })
+      .then(function (ch) {
+        if (!ch.__esteiraHrBound) {
+          ch.__esteiraHrBound = true;
+          ch.addEventListener("characteristicvaluechanged", onHrValue);
+        }
+        return ch.startNotifications();
+      })
+      .then(function () {
+        if (gen !== hrGen) { // esquecido/trocado no meio do caminho
+          try { device.gatt.disconnect(); } catch (e) {}
+          return false;
+        }
+        hrConnecting = false;
+        hrSearching = false;
+        hrManualOff = false;
+        hrRemember(device);
+        hrSyncUi();
+        showToast("♥ " + hrDisplayName() + " conectado");
+        render(true);
+        return true;
+      })
+      .catch(function (err) {
+        if (gen !== hrGen) return false;
+        hrConnecting = false;
+        if (auto && hrRemembered && !hrManualOff) {
+          hrSearching = true;
+          hrSyncUi();
+          hrScheduleRetry(15000);
+        } else {
+          hrSearching = false;
+          hrSyncUi();
+          showToast("Acessório de FC não conectou (" + (err && err.name ? err.name : "erro") + ")");
+        }
+        return false;
+      });
+  }
+  function hrAutoReconnect() {
+    if (!navigator.bluetooth || !hrRemembered || hrManualOff) return;
+    if (hrConnected() || hrConnecting) { hrSyncUi(); return; }
+    hrSearching = true;
+    hrSyncUi();
+    // aparelho ja conhecido nesta sessao da pagina: conecta direto
+    if (hrDevice && ((hrRemembered.id && hrDevice.id === hrRemembered.id) ||
+        (hrRemembered.name && hrDevice.name === hrRemembered.name))) {
+      hrConnect(hrDevice, true);
+      return;
+    }
+    if (!navigator.bluetooth.getDevices) {
+      // navegador sem memoria de permissao (ex.: Bluefy): um toque no botao
+      hrSearching = false;
+      hrSyncUi();
+      return;
+    }
+    navigator.bluetooth.getDevices().then(function (devices) {
+      var found = null;
+      (devices || []).forEach(function (d) {
+        if (found) return;
+        if ((hrRemembered.id && d.id === hrRemembered.id) ||
+            (hrRemembered.name && d.name === hrRemembered.name)) found = d;
+      });
+      if (!found) {
+        // permissao ainda nao concedida neste aparelho: botao manual resolve
+        hrSearching = false;
+        hrSyncUi();
+        return;
+      }
+      hrAttach(found);
+      if (found.watchAdvertisements) {
+        try {
+          var wp = found.watchAdvertisements();
+          if (wp && wp.catch) wp.catch(function () {});
+        } catch (e) {}
+      }
+      hrConnect(found, true);
+    }).catch(function () {
+      hrSearching = false;
+      hrSyncUi();
+    });
   }
   document.getElementById("metricHr").addEventListener("click", function (e) {
     e.stopPropagation();
     showToast("F.C. alvo " + (window.__fcTarget || "") + " bpm");
-    if (!(typeof hrBpm !== "undefined" && hrBpm) && navigator.bluetooth) {
+    if (!(typeof hrBpm !== "undefined" && hrBpm) && navigator.bluetooth && !hrRemembered) {
       document.getElementById("hrBtn").click();
     }
   });
@@ -2612,37 +2789,45 @@
       showToast("Acessório de FC só no Bluefy: abra este app lá pra conectar");
       return;
     }
-    if (hrDevice && hrDevice.gatt && hrDevice.gatt.connected) {
+    if (hrConnected()) {
+      hrManualOff = true;
       hrDevice.gatt.disconnect();
       return;
     }
-    hrSetBtn("♥ Procurando…");
+    hrManualOff = false;
+    hrGen++; // cancela tentativa automatica em andamento
+    hrConnecting = false;
+    hrSearching = true;
+    hrSyncUi();
     showToast("Procurando o acessório de FC…");
     navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] })
       .then(function (device) {
-        hrDevice = device;
-        device.addEventListener("gattserverdisconnected", function () {
-          hrBpm = null;
-          hrSetBtn("♥ Reconectar acessório de FC");
-          showToast("Acessório de FC desconectou");
-          render(true);
-        });
-        return device.gatt.connect();
-      })
-      .then(function (server) { return server.getPrimaryService("heart_rate"); })
-      .then(function (svc) { return svc.getCharacteristic("heart_rate_measurement"); })
-      .then(function (ch) {
-        ch.addEventListener("characteristicvaluechanged", onHrValue);
-        return ch.startNotifications();
-      })
-      .then(function () {
-        hrHideBtn();
+        hrRemember(device);
+        return hrConnect(device, false);
       })
       .catch(function (err) {
-        hrSetBtn("♥ Conectar acessório de FC");
-        showToast("Acessório de FC não conectou (" + (err && err.name ? err.name : "erro") + ")");
+        hrSearching = false;
+        hrSyncUi();
+        if (!err || err.name !== "NotFoundError") {
+          showToast("Acessório de FC não conectou (" + (err && err.name ? err.name : "erro") + ")");
+        }
       });
   });
+  var hrForgetBtnEl = document.getElementById("hrForgetBtn");
+  if (hrForgetBtnEl) hrForgetBtnEl.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var nome = hrRemembered && hrRemembered.name ? hrRemembered.name : "acessório de FC";
+    hrForget();
+    var menu = document.getElementById("settingsMenu");
+    if (menu) menu.hidden = true;
+    showToast(nome + " esquecido — não conecta mais sozinho");
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") hrAutoReconnect();
+  });
+  window.addEventListener("pageshow", function () { hrAutoReconnect(); });
+  hrSyncUi();
+  hrAutoReconnect();
   // Idade: pede no primeiro acesso, editavel no cartao da serie
   function syncAgeUi() {
     var inp = document.getElementById("ageInput");
@@ -3003,6 +3188,9 @@
     Object.keys(settings).forEach(function (k) { d[k] = settings[k]; });
     d._sound = soundOn; d._metricsVisible = metricsVisible; d._metricPrefs = metricPrefs;
     var rp = rua3dPrefs(); d._rua3dPersonagem = rp.personagem; d._rua3dTom = rp.tom;
+    if (typeof hrDeviceKnown !== "undefined" && hrDeviceKnown) {
+      d._hrDevice = hrRemembered ? { id: hrRemembered.id, name: hrRemembered.name } : null;
+    }
     return d;
   }
   function applyRemoteProfile(p) {
@@ -3064,6 +3252,22 @@
       if (d._rua3dTom >= 2 && d._rua3dTom <= 4) {
         try { window.localStorage.setItem("esteira:rua3d:tom", String(d._rua3dTom)); } catch (e) {}
         if (rua3d) rua3d.setTom(d._rua3dTom);
+      }
+      if ("_hrDevice" in d) {
+        hrDeviceKnown = true;
+        if (d._hrDevice && (d._hrDevice.id || d._hrDevice.name)) {
+          hrRemembered = { id: d._hrDevice.id || "", name: d._hrDevice.name || "" };
+          try {
+            window.localStorage.setItem(HR_DEVICE_KEY, JSON.stringify(hrRemembered));
+          } catch (e) {}
+        } else {
+          hrRemembered = null;
+          try {
+            window.localStorage.setItem(HR_DEVICE_KEY, JSON.stringify({ forgotten: true }));
+          } catch (e) {}
+        }
+        hrSyncUi();
+        hrAutoReconnect();
       }
       syncRua3dPersonUi();
       syncSettingsInputs();
