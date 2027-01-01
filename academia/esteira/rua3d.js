@@ -1213,16 +1213,21 @@ export function iniciarRua3D(opcoes) {
             vec3 pLocal = vec3(vPosicaoLocal.x * 0.900,
                                (vPosicaoLocal.y + 1.0) * 0.900,
                                vPosicaoLocal.z * 0.900);
-            // listras v6: juntas dos membros. A roupa corrigiu, mas
-            // ficaram tracos/pontinhos escuros em cotovelos, joelhos
-            // e tornozelos: costura do atlas na pele (alfa intermediario
-            // nos mips escapava da mascara estreita) + luminancia da
-            // textura ainda modulando a cor achatada. Agora a pele dos
-            // membros e cor CONSTANTE do tom (a luz da cena ja da o
-            // volume), sem ler a textura: mascara dilatada (alfa<0,82)
-            // abaixo do queixo + zonas fortes de antebraco/mao e
-            // perna abaixo do shorts, onde nao ha roupa. Rosto
-            // (y>1,42) e cabelo intactos; tenis repinta depois.
+            // listras v7: precedencia unica pele x roupa. A v6
+            // resolveu as juntas (pele dos membros em cor constante
+            // do tom), mas a mascara dilatada (alfa<0,82) capturava
+            // os pixels de costura da roupa — alfa intermediario nos
+            // mips — e o bloco de roupa exigia peleMembro<0,5, entao
+            // os risquinhos voltaram pra camiseta/shorts. Agora e
+            // uma cadeia so, com fronteiras medidas no modelo (pose
+            // base): torso |x|<=0,20, manga |x|<=0,32 em y 1,25-1,45,
+            // shorts |x|<=0,22 em y 0,55-0,95, bracos/maos |x|>=0,27.
+            // 1) pele forte (alfa~128) sempre pele; 2) nucleo da
+            // roupa vence o alfa ambiguo de costura; 3) pele de
+            // membro constante fora do nucleo; 4) cor de roupa fora
+            // do nucleo (bordas de manga/shorts). Rosto/cabelo fora
+            // das zonas; tenis repinta depois.
+            float peleForte = step(0.5, mascaraPele);
             float zonaAntebraco = step(0.62, pLocal.y) *
               (1.0 - step(1.18, pLocal.y)) *
               step(0.27, abs(pLocal.x));
@@ -1234,47 +1239,42 @@ export function iniciarRua3D(opcoes) {
             peleMembro = max(peleMembro,
               (1.0 - step(0.82, diffuseColor.a)) *
               (1.0 - step(1.42, pLocal.y)));
-            if (peleMembro > 0.5) {
+            float zonaShorts = step(0.54, pLocal.y) *
+              (1.0 - step(0.97, pLocal.y)) *
+              (1.0 - step(0.25, abs(pLocal.x)));
+            float zonaCamiseta = step(0.96, pLocal.y) *
+              (1.0 - step(1.48, pLocal.y)) *
+              (1.0 - step(0.24, abs(pLocal.x)));
+            float zonaManga = step(1.22, pLocal.y) *
+              (1.0 - step(1.48, pLocal.y)) *
+              step(0.24, abs(pLocal.x)) *
+              (1.0 - step(0.34, abs(pLocal.x)));
+            vec3 azulCamiseta = vec3(0.004, 0.095, 0.630);
+            vec3 marinhoShorts = vec3(0.007, 0.012, 0.043);
+            float ehAzul = step(0.25, c.b) * step(c.r * 3.0, c.b);
+            float ehMarinho = step(0.015, c.b) * (1.0 - step(0.25, c.b)) *
+                              step(c.r * 1.6, c.b);
+            float riscoClaro = step(0.35, c.r) *
+              (1.0 - step(0.35, abs(c.r - c.b))) *
+              step(0.45, pLocal.y) * (1.0 - step(1.48, pLocal.y)) *
+              (1.0 - step(0.34, abs(pLocal.x)));
+            float sombraSuave = clamp(0.92 + c.b * 0.12, 0.92, 1.05);
+            if (peleForte > 0.5) {
+              diffuseColor.rgb = peleMembro > 0.5
+                ? vec3(0.71, 0.39, 0.25) * tomPele
+                : c * tomPele;
+            } else if (zonaCamiseta > 0.5 || zonaManga > 0.5) {
+              diffuseColor.rgb = azulCamiseta * sombraSuave;
+            } else if (zonaShorts > 0.5) {
+              diffuseColor.rgb = marinhoShorts * clamp(sombraSuave, 0.92, 1.0);
+            } else if (peleMembro > 0.5) {
               diffuseColor.rgb = vec3(0.71, 0.39, 0.25) * tomPele;
+            } else if (ehAzul > 0.5 || (riscoClaro > 0.5 && pLocal.y > 0.92)) {
+              diffuseColor.rgb = azulCamiseta * sombraSuave;
+            } else if (ehMarinho > 0.5 || riscoClaro > 0.5) {
+              diffuseColor.rgb = marinhoShorts * clamp(sombraSuave, 0.92, 1.0);
             } else {
               diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
-            }
-            // listras v4: roupa achatada NO SHADER. Os risquinhos
-            // claros sao costura do atlas sobrevivendo na textura;
-            // classificar por cor+posicao e pintar cor solida mata
-            // o salpicado independente da textura. Pele (alfa 128)
-            // protegida pela mascara; cabelo acima de 1,45 fora.
-            if (mascaraPele < 0.5 && peleMembro < 0.5) {
-              vec3 azulCamiseta = vec3(0.004, 0.095, 0.630);
-              vec3 marinhoShorts = vec3(0.007, 0.012, 0.043);
-              float ehAzul = step(0.25, c.b) * step(c.r * 3.0, c.b);
-              float ehMarinho = step(0.015, c.b) * (1.0 - step(0.25, c.b)) *
-                                step(c.r * 1.6, c.b);
-              // risco claro de costura no tronco/pernas: claro e
-              // dessaturado, fora da pele -> repinta pela altura
-              float riscoClaro = step(0.35, c.r) *
-                (1.0 - step(0.35, abs(c.r - c.b))) *
-                step(0.45, pLocal.y) * (1.0 - step(1.45, pLocal.y)) *
-                (1.0 - step(0.38, abs(pLocal.x)));
-              float sombraSuave = clamp(0.92 + c.b * 0.12, 0.92, 1.05);
-              // listras v5: zonas por posicao vencem a cor amostrada.
-              // Os tracos restantes no shorts sao mistura de mip nas
-              // costuras do atlas (cor intermediaria que nenhuma
-              // classe por cor pega). Nao-pele na faixa do shorts e
-              // marinho, na faixa da camiseta e azul — independente
-              // da cor. Pele protegida pela mascara (maos ao lado do
-              // shorts, bracos ao lado da camiseta), cabelo y>1,45 fora.
-              float zonaShorts = step(0.48, pLocal.y) *
-                (1.0 - step(0.96, pLocal.y)) *
-                (1.0 - step(0.36, abs(pLocal.x)));
-              float zonaCamiseta = step(0.96, pLocal.y) *
-                (1.0 - step(1.45, pLocal.y)) *
-                (1.0 - step(0.42, abs(pLocal.x)));
-              if (zonaCamiseta > 0.5 || ehAzul > 0.5 ||
-                  (riscoClaro > 0.5 && pLocal.y > 0.92))
-                diffuseColor.rgb = azulCamiseta * sombraSuave;
-              else if (zonaShorts > 0.5 || ehMarinho > 0.5 || riscoClaro > 0.5)
-                diffuseColor.rgb = marinhoShorts * clamp(sombraSuave, 0.92, 1.0);
             }
             // Tênis dele por posição na pose base.
             // Laranja vivo no cabedal, laterais, calcanhar e biqueira;
