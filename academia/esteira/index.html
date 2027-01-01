@@ -2582,7 +2582,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=10").then(function (mod) {
+    import("./rua3d.js?v=11").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {

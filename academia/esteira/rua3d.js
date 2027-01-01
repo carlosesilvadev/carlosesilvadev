@@ -1,4 +1,5 @@
 // Rua suburbana 3D — quarto cenario da Esteira (rua-3d-v2-visual).
+// ladeira-v2: camera acima do plano inclinado, sola/sombra assentadas.
 // modos-v1: modo Inclinada vira ladeira — chao, quarteiroes e transito
 // sobem proporcional a inclinacao (y = distancia a frente x grade,
 // grade visual exagerada 1,35x, teto 0,20) e o personagem inclina o
@@ -1117,6 +1118,25 @@ export function iniciarRua3D(opcoes) {
 
   // ---------- personagem vestido ----------
   let modelo = null, mixer = null, acoes = {}, ossos = {};
+  // ladeira-v2 (video do Carlos): o pitch antigo era +0,75*atan(grade),
+  // ou seja, a ponta do pe apontava pra BAIXO enquanto a rua sobe pra
+  // frente — pe afundando no asfalto e corpo andando reto. A sola tem
+  // que acompanhar o plano y = grade*z: rotation.x = -atan(grade),
+  // mais um fio de inclinacao pra frente em relacao a rua. A altura
+  // sobe so 8 mm na grade maxima pra sola nao raspar no asfalto
+  // durante o ciclo, sem parecer flutuando. A sombra de contato
+  // deita no mesmo plano inclinado.
+  function aplicarPosturaPersonagem(inclinacaoExtra = 0.018) {
+    const grade = gradeVisual();
+    const pitchRua = Math.atan(grade);
+    if (modelo) {
+      modelo.rotation.x = -pitchRua + inclinacaoExtra;
+      modelo.position.y = (personagemAtivo === 'mulher' ? -0.025 : 0) +
+        Math.min(0.008, grade * 0.045);
+    }
+    sombraContato.rotation.x = -Math.PI / 2 + pitchRua;
+    sombraContato.position.y = 0.015 + grade * 0.1;
+  }
 
   // ---------- personalização: tom de pele + homem/mulher ----------
   // Só os 3 tons mais escuros (pedido do Carlos); os índices 2/3/4 são
@@ -1172,6 +1192,7 @@ export function iniciarRua3D(opcoes) {
     for (const k in personagens)
       if (personagens[k]) personagens[k].modelo.visible = k === qual;
     modelo = p.modelo; mixer = p.mixer; acoes = p.acoes; ossos = p.ossos;
+    aplicarPosturaPersonagem(0.018);
     for (const nome in acoes) acoes[nome].stop();
     if (pausado) {
       // treino parado: troca o personagem e continua parado, numa pose
@@ -1488,7 +1509,7 @@ export function iniciarRua3D(opcoes) {
     acao.time = acao.getClip().duration * 0.3;
     acao.setEffectiveWeight(1);
     mixer.update(0);
-    if (modelo) { modelo.rotation.x = 0.018; modelo.rotation.z = 0; }
+    aplicarPosturaPersonagem(0.018); if (modelo) modelo.rotation.z = 0;
     poseCongelada = true;
   }
   function definirRitmo(novoModo, novoKmh) {
@@ -1877,8 +1898,7 @@ export function iniciarRua3D(opcoes) {
         Math.min(1, dt * 2.0);
       mixer.timeScale = escalaTempo;
       mixer.update(dt);
-      if (modelo) modelo.rotation.x = 0.018 + Math.atan(gradeVisual()) * 0.75 +
-        (modo === 'run' ? 0.06 : 0);
+      aplicarPosturaPersonagem(0.018 + (modo === 'run' ? 0.06 : 0));
       precisaQuadro = true;
     }
     if (!pausado) {
@@ -1915,17 +1935,14 @@ export function iniciarRua3D(opcoes) {
         mixer.update(dt);
       }
       atualizarSom(dt);
-      inclinacao += ((modo === 'run' ? 0.105 : 0.018) +
-        Math.atan(gradeVisual()) * 0.75 - inclinacao) * Math.min(1, dt * 2.4);
+      inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
       // inclina o corpo pra dentro da virada, proporcional à curvatura
       // e ao quadrado da velocidade (exagerado um fio pra ler na tela)
       const alvoCurva = THREE.MathUtils.clamp(
         curvaturaAtual * velocidade * velocidade * 0.28, -0.11, 0.11);
       inclinacaoCurva += (alvoCurva - inclinacaoCurva) * Math.min(1, dt * 2.2);
-      if (modelo) {
-        modelo.rotation.x = inclinacao;
-        modelo.rotation.z = -inclinacaoCurva;
-      }
+      aplicarPosturaPersonagem(inclinacao);
+      if (modelo) modelo.rotation.z = -inclinacaoCurva;
       const pulsoSombra = 1 + Math.sin(tempoTotal * (modo === 'run' ? 17.2 : 13.0)) * 0.05;
       sombraContato.scale.set(pulsoSombra, pulsoSombra, 1);
       sombraContato.material.opacity = modo === 'run' ? 0.82 : 0.95;
@@ -1942,7 +1959,7 @@ export function iniciarRua3D(opcoes) {
         inclinacaoPctAtual = inclinacaoPctAlvo;
       atualizarCenario();
       precisaQuadro = true;
-      if (modelo) modelo.rotation.x = 0.018 + Math.atan(gradeVisual()) * 0.75;
+      aplicarPosturaPersonagem(0.018);
     }
     const suaviza = 1 - Math.exp(-dt * 16);
     azimute += (alvoAzimute - azimute) * suaviza;
@@ -1992,6 +2009,17 @@ export function iniciarRua3D(opcoes) {
       alvo.y + distEfetiva * Math.cos(polar) + balanco,
       alvo.z + distEfetiva * Math.sin(polar) * Math.cos(azimute)
     );
+    // ladeira-v2: girando pra frente/lado, a camera entrava no plano
+    // inclinado do terreno (y = grade*z) e a fita de calcada/grama
+    // atravessava a tela como uma laje solta (video do Carlos).
+    // Levanta a camera so o bastante pra ficar acima do plano onde
+    // ela esta; a linha camera->personagem fica acima da rua inteira.
+    // Sem grade (plano) nao muda nada; giro suave intacto.
+    const gradeCam = gradeVisual();
+    if (gradeCam > 0 && camera.position.z > 0) {
+      const alturaMinima = gradeCam * camera.position.z + 0.85;
+      if (camera.position.y < alturaMinima) camera.position.y = alturaMinima;
+    }
     // na vista de trás, o olhar acompanha a rua dobrando à frente;
     // de lado/frente, fica no personagem
     const pesoFrente = Math.pow(THREE.MathUtils.clamp(-Math.cos(azimute), 0, 1), 2);
