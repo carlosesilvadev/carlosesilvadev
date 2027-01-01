@@ -1049,7 +1049,7 @@ function carregarMulher() {
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
-loader.load('assets/man-base-web.glb?v=2', (gltf) => {
+loader.load('assets/man-base-web.glb?v=3', (gltf) => {
   const modeloHomem = gltf.scene;
   modeloHomem.position.x = X_PERSONAGEM; // faixa livre dele, câmera atrás estilo GTA
   modeloHomem.traverse((o) => {

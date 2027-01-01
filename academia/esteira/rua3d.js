@@ -164,7 +164,7 @@ export function iniciarRua3D(opcoes) {
   // + normal mais suave: ataca o aliasing sem subir a resolucao
   // da cena inteira nem esquentar.
   const ANISO_PERSONAGEM = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  function aplicarTexturaPersonagem(material) {
+  function aplicarTexturaPersonagem(material, qual) {
     for (const chave of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
       const tex = material && material[chave];
       if (tex) {
@@ -174,7 +174,10 @@ export function iniciarRua3D(opcoes) {
         tex.needsUpdate = true;
       }
     }
-    if (material.normalScale) material.normalScale.set(0.9, 0.9);
+    // homem: normal mais suave (0,5) — a 0,9 o relevo cintilava
+    // em pontinhos claros na camiseta/shorts no iPhone (listras v3);
+    // mulher intacta a 0,9, ela ja estava limpa no aparelho dele.
+    if (material.normalScale) { const ns = qual === 'homem' ? 0.5 : 0.9; material.normalScale.set(ns, ns); }
     material.roughnessMap = null; material.metalnessMap = null;
     material.metalness = 0;
     material.roughness = 0.88;
@@ -1175,7 +1178,10 @@ export function iniciarRua3D(opcoes) {
       shader.vertexShader = 'varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n vPosicaoLocal = position; vNormalLocal = normal;');
-      // listras-personagem-v2: a causa era trama halftone de
+      // listras-personagem-v3: roupa do homem achatada de vez
+      // (cor solida + sombra suave, webp lossless — o lossy
+      // reintroduzia pontinhos nas bordas das ilhas). v2: a
+      // causa era trama halftone de
       // pontinhos assada na textura dos dois GLBs (salpicado na
       // camiseta/shorts no iPhone). Textura limpa offline por
       // categoria de cor; sem mip bias (ele agucava os pontos).
@@ -1296,7 +1302,7 @@ export function iniciarRua3D(opcoes) {
       modeloMulher.traverse((o) => {
         if (o.isMesh || o.isSkinnedMesh) {
           prepararMaterialPele(o.material, 'mulher');
-          aplicarTexturaPersonagem(o.material);
+          aplicarTexturaPersonagem(o.material, 'mulher');
           o.castShadow = true; o.frustumCulled = false;
         }
       });
@@ -1327,13 +1333,13 @@ export function iniciarRua3D(opcoes) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  loader.load('../modelo3d/assets/man-base-web.glb?v=2', (gltf) => {
+  loader.load('../modelo3d/assets/man-base-web.glb?v=3', (gltf) => {
     const modeloHomem = gltf.scene;
     modeloHomem.position.x = X_PERSONAGEM; // faixa livre dele, câmera atrás estilo GTA
     modeloHomem.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'homem');
-        aplicarTexturaPersonagem(o.material);
+        aplicarTexturaPersonagem(o.material, 'homem');
         o.castShadow = true; o.frustumCulled = false;
       }
     });
