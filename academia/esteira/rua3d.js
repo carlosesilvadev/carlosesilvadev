@@ -159,11 +159,11 @@ export function iniciarRua3D(opcoes) {
   }
   // Personagem sem listras (listras-personagem-v1): a trama fina da
   // textura (tecido/pele em atlas 1024) em pixelRatio baixo gera
-  // moire no iPhone. Anisotropia maxima so nele (area pequena da
+  // moire no iPhone. Anisotropia moderada so nele (area pequena da
   // tela, custo baixo) + mip bias no shader (prepararMaterialPele)
   // + normal mais suave: ataca o aliasing sem subir a resolucao
   // da cena inteira nem esquentar.
-  const ANISO_PERSONAGEM = renderer.capabilities.getMaxAnisotropy();
+  const ANISO_PERSONAGEM = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   function aplicarTexturaPersonagem(material) {
     for (const chave of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
       const tex = material && material[chave];
@@ -944,6 +944,19 @@ export function iniciarRua3D(opcoes) {
     spray.frustumCulled = false; spray.renderOrder = 4;
     g.add(spray);
     g.userData.matSpray = matSpray;
+    // materiais proprios pra poder desvanecer quando o carro passa
+    // entre a camera (girada de lado) e o personagem, em vez de
+    // atravessar a tela/clipar (video do Carlos, carro vermelho)
+    const materiaisFade = [];
+    g.traverse((o) => {
+      if (o.isMesh) {
+        o.material = o.material.clone();
+        o.material.transparent = true;
+        materiaisFade.push(o.material);
+      }
+    });
+    g.userData.materiaisFade = materiaisFade;
+    g.userData.spray = spray;
     g.position.set(X_CONTRAMAO, 0, 400); // reposicionado pela rota ao ativar
     g.visible = false;
     scene.add(g);
@@ -974,6 +987,14 @@ export function iniciarRua3D(opcoes) {
     const ponto = pontoRota(transito.s, X_CONTRAMAO);
     carro.position.set(ponto.x, 0, ponto.z);
     carro.rotation.y = ponto.theta;
+    // desvanecer perto da camera: nao atravessa a tela nem clipa
+    const distCamera = camera.position.distanceTo(carro.position);
+    const opacidade = Math.max(0.1, Math.min(1, (distCamera - 2.4) / 2.4));
+    for (const m of carro.userData.materiaisFade) {
+      m.opacity = opacidade;
+      m.depthWrite = opacidade > 0.9;
+    }
+    if (carro.userData.spray) carro.userData.spray.visible = opacidade > 0.5;
     if (carro.userData.matSpray) carro.userData.matSpray.uniforms.tempo.value += dt;
     // som casado com a passagem: dispara quando o carro está chegando
     const chegando = ultrapassa
@@ -1152,12 +1173,14 @@ export function iniciarRua3D(opcoes) {
       shader.vertexShader = 'varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n vPosicaoLocal = position; vNormalLocal = normal;');
-      // mip bias +0,6: amostra um nivel mais borrado da textura do
-      // personagem, matando o moire/listras em pixelRatio baixo sem
-      // custo de resolucao (listras-personagem-v1)
+      // mip bias -0,5: amostra um nivel mais nitido da textura do
+      // personagem. O atlas e apertado (ilhas coladas): mip borrado
+      // mistura a cor da ilha vizinha e salpica manchas claras na
+      // roupa/pernas (video do Carlos); nitido reduz esse vazamento
+      // sem custo de resolucao (listras-personagem-v1)
       shader.fragmentShader = shader.fragmentShader
-        .replace(/texture2D\(\s*map,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv, 0.6)')
-        .replace(/texture2D\(\s*normalMap,\s*vNormalMapUv\s*\)/, 'texture2D(normalMap, vNormalMapUv, 0.6)');
+        .replace(/texture2D\(\s*map,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv, -0.5)')
+        .replace(/texture2D\(\s*normalMap,\s*vNormalMapUv\s*\)/, 'texture2D(normalMap, vNormalMapUv, -0.5)');
       shader.fragmentShader = 'uniform vec3 tomPele; varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
