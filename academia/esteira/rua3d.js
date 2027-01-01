@@ -1476,6 +1476,7 @@ export function iniciarRua3D(opcoes) {
   let modo = 'walk', kmh = 6, pausado = true;
   let fatorRitmo = 1;
   let poseCongelada = false;
+  let transicaoPausada = 0; // crossfade walk<->run mesmo parado (modos-v1)
   // Frame congelado bonito pro estado parado: acao do modo atual parada
   // num ponto natural do ciclo, peso cheio, aplicada na hora com
   // update(0) — sem depender do loop (que nao avanca pausado).
@@ -1496,14 +1497,13 @@ export function iniciarRua3D(opcoes) {
     modo = novoModo; kmh = novoKmh;
     fatorRitmo = Math.max(0.55, Math.min(1.9, kmh / (modo === 'run' ? 9 : 6)));
     if (mixer && acoes[modo] && trocou) {
-      if (pausado) {
-        // parado nao tem fade: congela direto na pose do novo modo
-        poseCongelada = false;
-        congelarPoseNeutra();
-      } else {
-        acoes[modo].reset().fadeIn(0.7).play();
-        if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.7);
-      }
+      // crossfade suave walk<->run (modos-v1: mudar a velocidade do
+      // Continuo cruzando 7,5 km/h troca a animacao sem corte).
+      // Parado, o loop avanca o mixer so durante a transicao.
+      acoes[modo].reset().fadeIn(0.7).play();
+      if (anterior && anterior !== acoes[modo]) anterior.fadeOut(0.7);
+      poseCongelada = false;
+      if (pausado) { transicaoPausada = 0.75; precisaQuadro = true; }
     }
   }
 
@@ -1870,6 +1870,17 @@ export function iniciarRua3D(opcoes) {
     if (!pausado && dtAcumulado < 1 / 60 - 0.0015) return;
     const dt = Math.min(dtAcumulado, 0.05);
     dtAcumulado = 0;
+    if (pausado && transicaoPausada > 0 && mixer) {
+      // so a transicao de animacao anda parado; cenario segue congelado
+      transicaoPausada -= dt;
+      escalaTempo += (CADENCIA[personagemAtivo][modo] * fatorRitmo - escalaTempo) *
+        Math.min(1, dt * 2.0);
+      mixer.timeScale = escalaTempo;
+      mixer.update(dt);
+      if (modelo) modelo.rotation.x = 0.018 + Math.atan(gradeVisual()) * 0.75 +
+        (modo === 'run' ? 0.06 : 0);
+      precisaQuadro = true;
+    }
     if (!pausado) {
       tempoTotal += dt;
       // Chão casado com o pé em apoio da animação original (ver
