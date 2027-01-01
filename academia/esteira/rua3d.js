@@ -175,6 +175,8 @@ export function iniciarRua3D(opcoes) {
       }
     }
     if (material.normalScale) material.normalScale.set(0.9, 0.9);
+    material.roughnessMap = null; material.metalnessMap = null;
+    material.metalness = 0;
     material.roughness = 0.88;
     material.envMapIntensity = 0.35;
   }
@@ -1173,14 +1175,10 @@ export function iniciarRua3D(opcoes) {
       shader.vertexShader = 'varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n vPosicaoLocal = position; vNormalLocal = normal;');
-      // mip bias -0,5: amostra um nivel mais nitido da textura do
-      // personagem. O atlas e apertado (ilhas coladas): mip borrado
-      // mistura a cor da ilha vizinha e salpica manchas claras na
-      // roupa/pernas (video do Carlos); nitido reduz esse vazamento
-      // sem custo de resolucao (listras-personagem-v1)
-      shader.fragmentShader = shader.fragmentShader
-        .replace(/texture2D\(\s*map,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv, -0.5)')
-        .replace(/texture2D\(\s*normalMap,\s*vNormalMapUv\s*\)/, 'texture2D(normalMap, vNormalMapUv, -0.5)');
+      // listras-personagem-v2: a causa era trama halftone de
+      // pontinhos assada na textura dos dois GLBs (salpicado na
+      // camiseta/shorts no iPhone). Textura limpa offline por
+      // categoria de cor; sem mip bias (ele agucava os pontos).
       shader.fragmentShader = 'uniform vec3 tomPele; varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
@@ -1290,7 +1288,7 @@ export function iniciarRua3D(opcoes) {
     if (personagens.mulher || carregandoMulher) return;
     carregandoMulher = true;
     if (opcoes.onProgresso) opcoes.onProgresso(0);
-    loader.load('../modelo3d/assets/female-athlete-web.glb', (gltf) => {
+    loader.load('../modelo3d/assets/female-athlete-web.glb?v=2', (gltf) => {
       carregandoMulher = false;
       const modeloMulher = gltf.scene;
       // na animação dela os pés ficam ~2-4 cm acima do chão; desce um fio
@@ -1329,7 +1327,7 @@ export function iniciarRua3D(opcoes) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  loader.load('../modelo3d/assets/man-base-web.glb', (gltf) => {
+  loader.load('../modelo3d/assets/man-base-web.glb?v=2', (gltf) => {
     const modeloHomem = gltf.scene;
     modeloHomem.position.x = X_PERSONAGEM; // faixa livre dele, câmera atrás estilo GTA
     modeloHomem.traverse((o) => {

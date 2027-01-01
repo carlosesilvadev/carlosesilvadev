@@ -1007,7 +1007,7 @@ function carregarMulher() {
   const btn = document.getElementById('btnPersonagem');
   btn.disabled = true;
   btn.textContent = 'Carregando…';
-  loader.load('assets/female-athlete-web.glb', (gltf) => {
+  loader.load('assets/female-athlete-web.glb?v=2', (gltf) => {
     carregandoMulher = false;
     btn.disabled = false;
     const modeloMulher = gltf.scene;
@@ -1049,7 +1049,7 @@ function carregarMulher() {
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
-loader.load('assets/man-base-web.glb', (gltf) => {
+loader.load('assets/man-base-web.glb?v=2', (gltf) => {
   const modeloHomem = gltf.scene;
   modeloHomem.position.x = X_PERSONAGEM; // faixa livre dele, câmera atrás estilo GTA
   modeloHomem.traverse((o) => {
