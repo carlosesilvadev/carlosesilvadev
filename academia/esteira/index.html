@@ -270,6 +270,9 @@
   .scene-3d{position:absolute; inset:0; display:none; overflow:hidden}
   .scene-3d canvas{display:block; width:100%; height:100%}
   .timer-card.scene-rua3d .scene-3d{display:block}
+  /* giro-suave-v1: em tela cheia nao ha rolagem pra preservar, entao
+     o navegador nao rouba o arrasto diagonal da camera (pan-y) */
+  .timer-card.immersive .scene-3d canvas{touch-action:none !important}
   .timer-card.scene-rua3d .metricbar,
   .timer-card.scene-rua3d .icon-btn,
   .timer-card.scene-rua3d .btn-ghost,
@@ -2416,7 +2419,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=7").then(function (mod) {
+    import("./rua3d.js?v=8").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {

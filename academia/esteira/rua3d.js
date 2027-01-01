@@ -132,7 +132,12 @@ export function iniciarRua3D(opcoes) {
     const brilho = new THREE.Sprite(new THREE.SpriteMaterial({
       map: new THREE.CanvasTexture(c), transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    brilho.position.set(72, 34, -105); brilho.scale.setScalar(62);
+    brilho.position.set(72, 34, -105);
+    // giro-suave-v1: halo menor (62 -> 40). Sprite aditivo gigante e
+    // fill-rate puro: ao girar a camera pro lado do sol ele cobria a
+    // tela inteira e o iPhone engasgava so nesse sentido. O disco do
+    // shader do ceu continua dando o brilho do sol.
+    brilho.scale.setScalar(40);
     scene.add(brilho);
   }
 
@@ -1753,14 +1758,29 @@ export function iniciarRua3D(opcoes) {
   let arrastando = null, pinca = null;
   const el = renderer.domElement;
   el.style.touchAction = 'pan-y';
-  el.addEventListener('pointerdown', (e) => { arrastando = { x: e.clientX, y: e.clientY }; });
-  addEventListener('pointermove', (e) => {
-    if (!arrastando) return;
-    azimute = alvoAzimute -= (e.clientX - arrastando.x) * 0.008;
-    polar = alvoPolar = THREE.MathUtils.clamp(polar - (e.clientY - arrastando.y) * 0.005, 0.7, 1.45);
-    arrastando = { x: e.clientX, y: e.clientY };
+  // giro-suave-v1: o arrasto so move o ALVO; quem move a camera e o
+  // loop, com suavizacao por tempo (ver animar). Antes o pointermove
+  // gravava azimute = alvoAzimute direto, anulando a suavizacao: a
+  // camera andava no ritmo irregular dos eventos de toque do iOS e
+  // o giro parecia engasgar, pior no sentido em que o halo do sol
+  // entra na tela (fill-rate). Pointer capture + cancel evitam o
+  // gesto morrer no meio; segundo dedo (pinca) nao gira a camera.
+  el.addEventListener('pointerdown', (e) => {
+    if (arrastando) return;
+    arrastando = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { el.setPointerCapture(e.pointerId); } catch (erro) { /* iOS antigo */ }
   });
-  addEventListener('pointerup', () => { arrastando = null; });
+  addEventListener('pointermove', (e) => {
+    if (!arrastando || e.pointerId !== arrastando.id) return;
+    alvoAzimute -= (e.clientX - arrastando.x) * 0.008;
+    alvoPolar = THREE.MathUtils.clamp(alvoPolar - (e.clientY - arrastando.y) * 0.005, 0.7, 1.45);
+    arrastando = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  const soltarArrasto = (e) => {
+    if (arrastando && e.pointerId === arrastando.id) arrastando = null;
+  };
+  addEventListener('pointerup', soltarArrasto);
+  addEventListener('pointercancel', soltarArrasto);
   el.addEventListener('wheel', (e) => {
     distancia = alvoDistancia = THREE.MathUtils.clamp(distancia + e.deltaY * 0.01, 4, 13);
   }, { passive: true });
@@ -1886,9 +1906,14 @@ export function iniciarRua3D(opcoes) {
       sombraContato.scale.set(pulsoSombra, pulsoSombra, 1);
       sombraContato.material.opacity = modo === 'run' ? 0.82 : 0.95;
     }
-    azimute += (alvoAzimute - azimute) * Math.min(1, dt * 5);
-    polar += (alvoPolar - polar) * Math.min(1, dt * 4);
-    distancia += (alvoDistancia - distancia) * Math.min(1, dt * 4);
+    // Suavizacao exponencial por tempo (giro-suave-v1): mesma
+    // resposta a 30/60/120 Hz e sem degrau quando o toque entrega
+    // eventos agrupados. Constante alta = acompanha o dedo de
+    // perto, so aparando o jitter entre eventos.
+    const suaviza = 1 - Math.exp(-dt * 16);
+    azimute += (alvoAzimute - azimute) * suaviza;
+    polar += (alvoPolar - polar) * suaviza;
+    distancia += (alvoDistancia - distancia) * suaviza;
     const correndoAgora = modo === 'run' && !pausado;
     // FOV abre na corrida: sensação de velocidade estilo jogo
     const fovBase = larguraPalco() < alturaPalco() ? 62 : 50;
