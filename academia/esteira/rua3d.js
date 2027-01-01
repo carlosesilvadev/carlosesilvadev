@@ -1,4 +1,11 @@
-// Rua suburbana 3D — quarto cenario da Esteira (rua-3d-v1).
+// Rua suburbana 3D — quarto cenario da Esteira (rua-3d-v2-visual).
+// v2 visual (pedido do Carlos, com teto de performance): IBL de por
+// do sol em canvas, carroceria com verniz/cromo, folhas recortadas
+// por mapa alfa com sombra alfa, emissivos nas janelas/luzes, pista
+// molhada via roughnessMap (sem reflexo planar), spray de pneu na
+// GPU (160 pontos), raios de sol fake aditivos e sol HDR no shader
+// do ceu com ACES. Sem pos-processamento/bloom/volumetria real:
+// 60 fps, resolucao adaptativa e pausado sem render seguem iguais.
 // Motor extraido do prototipo academia/modelo3d/corrida.html (rua com
 // viradas aleatorias, transito coerente, personagens CC0 do Grab3D:
 // Man Base Mesh + Female Athlete, licenca em ../modelo3d/assets/).
@@ -9,7 +16,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function iniciarRua3D(opcoes) {
   let precisaQuadro = true; // ver loop: pausado so redesenha se mudar
@@ -52,13 +58,32 @@ export function iniciarRua3D(opcoes) {
   renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // PCF comum: bem mais leve que o Soft no iPhone
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.14;
+  renderer.toneMappingExposure = 1.18;
   palco.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  { // reflexo ambiente leve: pele/roupa com vida, sem brilho plástico
+  { // Luz baseada em imagem: equiretangular 256x128 pintada em canvas
+    // (ceu azul, horizonte quente, sol baixo, chao esverdeado) virando
+    // environment via PMREM uma unica vez. Custo por quadro: zero alem
+    // da amostragem que os materiais PBR ja faziam com o RoomEnvironment.
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#2a5fa8'); grad.addColorStop(0.42, '#7fb0dd');
+    grad.addColorStop(0.55, '#f7d9a8'); grad.addColorStop(0.62, '#e8b57e');
+    grad.addColorStop(0.68, '#7d8f57'); grad.addColorStop(1, '#4c5c38');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 128);
+    const solGrad = g.createRadialGradient(178, 62, 1, 178, 62, 42);
+    solGrad.addColorStop(0, 'rgba(255,252,235,1)');
+    solGrad.addColorStop(0.18, 'rgba(255,220,150,.95)');
+    solGrad.addColorStop(1, 'rgba(255,180,90,0)');
+    g.fillStyle = solGrad; g.fillRect(120, 8, 116, 108);
+    const texCeu = new THREE.CanvasTexture(c);
+    texCeu.mapping = THREE.EquirectangularReflectionMapping;
+    texCeu.colorSpace = THREE.SRGBColorSpace;
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = pmrem.fromEquirectangular(texCeu).texture;
+    texCeu.dispose(); pmrem.dispose();
   }
   scene.fog = new THREE.Fog(0xe9e7d2, 55, 145); // névoa quente de fim de tarde
   const camera = new THREE.PerspectiveCamera(62, larguraPalco() / alturaPalco(), 0.1, 260);
@@ -74,7 +99,7 @@ export function iniciarRua3D(opcoes) {
     fragmentShader: 'uniform vec3 topo; uniform vec3 base; uniform vec3 solDir; varying vec3 vP;' +
       'void main(){ vec3 d = normalize(vP); float h = clamp(d.y * 1.55 + 0.22, 0.0, 1.0);' +
       ' vec3 cor = mix(base, topo, pow(h, 0.82)); float s = max(dot(d, solDir), 0.0);' +
-      ' cor += vec3(1.0, 0.88, 0.62) * (pow(s, 350.0) * 1.6 + pow(s, 18.0) * 0.22);' +
+      ' cor += vec3(1.0, 0.88, 0.62) * (pow(s, 600.0) * 2.6 + pow(s, 90.0) * 0.55 + pow(s, 10.0) * 0.20);' +
       ' gl_FragColor = vec4(cor, 1.0); }'
   }));
   scene.add(ceu);
@@ -239,6 +264,59 @@ export function iniciarRua3D(opcoes) {
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
   }
+  // Mapa alfa das folhas: palmeira = folíolos recortados ao longo do
+  // eixo; copa = cacho de folhas. alphaTest (sem transparência) evita
+  // ordenação e overdraw de blending; sombra usa depth material alfa.
+  function texturaAlfaFolha(palmeira) {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 256);
+    const verdes = ['#2e7d3a', '#3f9e4d', '#57b75e', '#256b31', '#6fca6a'];
+    if (palmeira) {
+      g.strokeStyle = '#4a6b2f'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(4, 128); g.quadraticCurveTo(128, 118, 252, 132); g.stroke();
+      for (let i = 0; i < 46; i++) {
+        const u = i / 45, x = 10 + u * 238, y = 128 - Math.sin(u * Math.PI) * 9;
+        const comp = 26 + Math.sin(u * Math.PI) * 92;
+        for (const lado of [-1, 1]) {
+          g.strokeStyle = verdes[i % verdes.length]; g.lineWidth = 5.5 - u * 2;
+          g.beginPath(); g.moveTo(x, y);
+          g.quadraticCurveTo(x + comp * 0.32, y + lado * comp * 0.72,
+            x + comp * 0.55, y + lado * comp);
+          g.stroke();
+        }
+      }
+    } else {
+      for (let i = 0; i < 420; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 112;
+        const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * 0.92;
+        g.fillStyle = verdes[i % verdes.length];
+        g.save(); g.translate(x, y); g.rotate(Math.random() * Math.PI);
+        g.beginPath(); g.ellipse(0, 0, 13 + Math.random() * 9, 5 + Math.random() * 3.5, 0, 0, 7);
+        g.fill(); g.restore();
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = ANISO; t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const texFolhaPalmeira = texturaAlfaFolha(true);
+  const texCopaFolhas = texturaAlfaFolha(false);
+  // gradiente macio pros raios de luz fake (aditivo, opacidade baixa)
+  const texRaio = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+    const g = c.getContext('2d');
+    const gradX = g.createLinearGradient(0, 0, 64, 0);
+    gradX.addColorStop(0, 'rgba(255,214,140,0)');
+    gradX.addColorStop(0.5, 'rgba(255,224,165,.85)');
+    gradX.addColorStop(1, 'rgba(255,214,140,0)');
+    g.fillStyle = gradX; g.fillRect(0, 0, 64, 256);
+    const gradY = g.createLinearGradient(0, 0, 0, 256);
+    gradY.addColorStop(0, 'rgba(0,0,0,0)'); gradY.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = gradY; g.fillRect(0, 0, 64, 256);
+    return new THREE.CanvasTexture(c);
+  })();
   const texPlaca = texturaTexto('RUA DAS PALMEIRAS', '#14663c', '#ffffff', 512, 72, 40);
   const texNumeros = ['96', '128', '142', '210', '37', '305'].map((n) =>
     texturaTexto(n, '#f4f1e8', '#26334d', 128, 80, 46));
@@ -364,7 +442,7 @@ export function iniciarRua3D(opcoes) {
   }
   criarFita(
     [{ a: -3.8, y: 0, u: 0 }, { a: 3.8, y: 0, u: 1 }],
-    new THREE.MeshStandardMaterial({ map: texAsfalto, roughness: 0.72, metalness: 0.06 }),
+    new THREE.MeshStandardMaterial({ map: texAsfalto, roughnessMap: texAsfalto, roughness: 1.45, metalness: 0.0, envMapIntensity: 1.15 }),
     6, texAsfalto);
   const texConcretoCalcada = texConcreto.clone();
   texConcretoCalcada.needsUpdate = true;
@@ -376,7 +454,7 @@ export function iniciarRua3D(opcoes) {
        { a: lado * 20, y: -0.015, u: 6.6 }, { a: lado * 31, y: -0.015, u: 11.8 }];
     if (lado < 0) { calcada.reverse(); grama.reverse(); }
     criarFita(calcada,
-      new THREE.MeshStandardMaterial({ map: texConcretoCalcada, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ map: texConcretoCalcada, roughnessMap: texConcretoCalcada, roughness: 1.25, envMapIntensity: 0.55 }),
       3, texConcretoCalcada);
     criarFita(grama,
       new THREE.MeshStandardMaterial({ map: texGrama, roughness: 1 }),
@@ -415,10 +493,15 @@ export function iniciarRua3D(opcoes) {
   const MATS = {
     tronco: new THREE.MeshStandardMaterial({ map: texCasca, roughness: 1 }), folha: mat(0x357f3e), folha2: mat(0x55a84c), folha3: mat(0x215c2e), folhaClara: mat(0x6fbc5a),
     poste: mat(0x4a423a), metal: mat(0x39424e, 0.45),
-    vidro: new THREE.MeshStandardMaterial({ color: 0x2c5a78, roughness: 0.08, metalness: 0.35 }),
+    vidro: new THREE.MeshPhysicalMaterial({ color: 0x2c5a78, roughness: 0.06, metalness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.35 }),
     vidroCortina: new THREE.MeshStandardMaterial({ color: 0xd9e4e8, roughness: 0.35, metalness: 0.1 }),
-    vidroQuente: new THREE.MeshStandardMaterial({ color: 0xf2cf96, roughness: 0.25, metalness: 0.1 }),
-    cromo: new THREE.MeshStandardMaterial({ color: 0xd7dee6, roughness: 0.18, metalness: 0.85 }),
+    // janela acesa de fim de tarde: emissivo leve, sem luz de verdade
+    vidroQuente: new THREE.MeshStandardMaterial({ color: 0xf2cf96, roughness: 0.25, metalness: 0.1, emissive: 0xffb85c, emissiveIntensity: 0.55 }),
+    cromo: new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.1, metalness: 0.95, envMapIntensity: 1.4 }),
+    lanterna: new THREE.MeshStandardMaterial({ color: 0xb02020, roughness: 0.3, emissive: 0x7d1010, emissiveIntensity: 0.7 }),
+    folhaPalmeira: new THREE.MeshStandardMaterial({ map: texFolhaPalmeira, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }),
+    copaFolhas: new THREE.MeshStandardMaterial({ map: texCopaFolhas, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95 }),
+    raioSol: new THREE.MeshBasicMaterial({ map: texRaio, transparent: true, opacity: 0.10, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
     branco: mat(0xf4f1e8), porta: mat(0x5a3826),
     telha: new THREE.MeshStandardMaterial({ map: texTelha, roughness: 0.95 }),
     telha2: new THREE.MeshStandardMaterial({ map: texTelha, color: 0xb9a08e, roughness: 0.95 }),
@@ -426,10 +509,19 @@ export function iniciarRua3D(opcoes) {
     numeros: texNumeros.map((t) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })),
     tijolo: new THREE.MeshStandardMaterial({ map: texTijolo, roughness: 1 }),
     concreto: new THREE.MeshStandardMaterial({ map: texConcreto, roughness: 1 }),
-    cercaViva: mat(0x2e6b34), pneu: mat(0x17191c, 0.95), farol: mat(0xfff0b8, 0.3)
+    cercaViva: mat(0x2e6b34), pneu: mat(0x17191c, 0.95), farol: new THREE.MeshStandardMaterial({ color: 0xfff0b8, roughness: 0.3, emissive: 0xffd98a, emissiveIntensity: 0.85 })
   };
   const CORES_CASA = [0xf2dfbd, 0xe8c8ae, 0xd9e4ec, 0xf4ead2, 0xe4d2bd, 0xd8e6cf];
   const CORES_CARRO = [0xb83a32, 0x315f9e, 0xd8d8d8, 0x2d2f33, 0x2e7d74, 0xd08a2d];
+  // Carroceria PBR com camada de verniz: clearcoat so nos carros
+  // (pouca area de tela); cache por cor pra nao multiplicar programas.
+  const cachePintura = new Map();
+  function pinturaCarro(cor) {
+    if (!cachePintura.has(cor)) cachePintura.set(cor, new THREE.MeshPhysicalMaterial({
+      color: cor, roughness: 0.34, metalness: 0.12,
+      clearcoat: 0.75, clearcoatRoughness: 0.22, envMapIntensity: 1.1 }));
+    return cachePintura.get(cor);
+  }
 
   // Acumula geometrias transformadas por material e mescla no fim do bloco:
   // uma casa inteira vira poucos meshes, não dezenas de draw calls.
@@ -469,16 +561,34 @@ export function iniciarRua3D(opcoes) {
       esfera(coleta, [MATS.folha, MATS.folha2, MATS.folha3][tom],
         r * escala, x + dx * escala, dy * escala, z + dz * escala, 1, 0.82, 1);
     });
+    // cartas de folhas recortadas cruzadas na copa: quebram a silhueta
+    // de "bola verde" com 4 planos por arvore, mesclados no bloco.
+    for (let i = 0; i < 4; i++) {
+      const geo = new THREE.PlaneGeometry(3.1 * escala, 2.5 * escala);
+      geo.rotateY(i * Math.PI / 4 + variante * 0.35);
+      por(coleta, MATS.copaFolhas, geo, x, 3.55 * escala, z);
+    }
   }
   function palmeira(coleta, x, z) {
     cilindro(coleta, MATS.tronco, 0.1, 0.16, 4.4, x, 2.2, z, 0, 0.08);
+    // folhas recortadas por mapa alfa: plano curvado pra baixo com
+    // foliolos desenhados; 9 planos no lugar das esferas achatadas,
+    // menos triangulos e silhueta de folha de verdade.
     for (let i = 0; i < 9; i++) {
       const a = i / 9 * Math.PI * 2;
-      por(coleta, i % 2 ? MATS.folha2 : MATS.folha,
-        new THREE.SphereGeometry(1, 12, 8),
-        x + 0.35 + Math.cos(a) * 1.05, 4.55 - (i % 3) * 0.09, z + Math.sin(a) * 1.05,
-        Math.sin(a) * 0.42, -a, -Math.cos(a) * 0.42, 1.25, 0.08, 0.3);
+      const geo = new THREE.PlaneGeometry(2.9, 1.15, 6, 1);
+      const pos = geo.attributes.position;
+      for (let v = 0; v < pos.count; v++) {
+        const u = (pos.getX(v) + 1.45) / 2.9;
+        pos.setY(v, pos.getY(v) * (1 - u * 0.35) - u * u * 0.62);
+      }
+      geo.translate(1.45, 0, 0);
+      geo.rotateZ(0.16 - (i % 3) * 0.13);
+      geo.rotateY(-a);
+      geo.computeVertexNormals();
+      por(coleta, MATS.folhaPalmeira, geo, x + 0.32, 4.62 - (i % 3) * 0.07, z);
     }
+    esfera(coleta, MATS.tronco, 0.17, x + 0.32, 4.5, z); // cacho/coco no topo
   }
   // telhado de duas águas como prisma próprio (largura × altura × profundidade)
   function geoTelhado(largura, altura, profundidade) {
@@ -559,7 +669,7 @@ export function iniciarRua3D(opcoes) {
     }
     // carro na entrada da garagem em algumas casas
     if (i % 2 === 0) {
-      const corGaragem = mat(CORES_CARRO[(i + 2) % CORES_CARRO.length], 0.38);
+      const corGaragem = pinturaCarro(CORES_CARRO[(i + 2) % CORES_CARRO.length]);
       const gx = lado * 8.5, gz = z + 5.15;
       caixa(coleta, corGaragem, 4.15, 0.55, 1.72, gx, 0.58, gz);
       caixa(coleta, MATS.vidro, 2.0, 0.55, 1.52, gx + lado * 0.15, 1.08, gz);
@@ -593,7 +703,7 @@ export function iniciarRua3D(opcoes) {
   function carro(coleta, lado, z, i) {
     // frente no sentido da via daquele lado: lado -1 anda pra +z, +1 pra -z
     const x = lado * X_ESTACIONADO, dir = -lado;
-    const cor = mat(CORES_CARRO[i % CORES_CARRO.length], 0.38);
+    const cor = pinturaCarro(CORES_CARRO[i % CORES_CARRO.length]);
     caixa(coleta, cor, 1.74, 0.52, 4.35, x, 0.55, z);
     caixa(coleta, MATS.vidro, 1.54, 0.52, 2.05, x, 1.03, z - dir * 0.18);
     caixa(coleta, cor, 1.62, 0.1, 2.18, x, 1.32, z - dir * 0.18);
@@ -602,8 +712,8 @@ export function iniciarRua3D(opcoes) {
       cilindro(coleta, MATS.cromo, 0.17, 0.17, 0.26, x + dx, 0.34, z + dz, 0, Math.PI / 2, 14);
     }
     caixa(coleta, MATS.cromo, 1.78, 0.05, 4.38, x, 0.78, z); // friso lateral
-    caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x - 0.55, 0.66, z - dir * 2.2); // lanternas
-    caixa(coleta, mat(0xb02020, 0.3), 0.36, 0.13, 0.06, x + 0.55, 0.66, z - dir * 2.2);
+    caixa(coleta, MATS.lanterna, 0.36, 0.13, 0.06, x - 0.55, 0.66, z - dir * 2.2); // lanternas
+    caixa(coleta, MATS.lanterna, 0.36, 0.13, 0.06, x + 0.55, 0.66, z - dir * 2.2);
     caixa(coleta, MATS.branco, 0.52, 0.15, 0.04, x, 0.45, z - dir * 2.24); // placa
     caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x - 0.55, 0.62, z + dir * 2.2); // faróis
     caixa(coleta, MATS.farol, 0.34, 0.14, 0.06, x + 0.55, 0.62, z + dir * 2.2);
@@ -719,9 +829,25 @@ export function iniciarRua3D(opcoes) {
       cilindro(coleta, mat(0xc23b2e), 0.14, 0.17, 0.58, -5.8, 0.29, 5.8);
       esfera(coleta, mat(0xc23b2e), 0.15, -5.8, 0.62, 5.8);
     }
+    // raios de sol fake entre as copas: 2 planos aditivos inclinados
+    // por quarteirao, opacidade 0.10, sem volumetria de verdade.
+    for (const [rx, rz] of [[-7.6, -4.5], [7.8, 3.5]]) {
+      const geoRaio = new THREE.PlaneGeometry(1.5, 8.5);
+      geoRaio.rotateZ(0.52); geoRaio.rotateY(rx < 0 ? 0.5 : -0.5);
+      por(coleta, MATS.raioSol, geoRaio, rx, 3.1, rz);
+    }
     for (const [material, geos] of coleta) {
       const m = new THREE.Mesh(mergeGeometries(geos, false), material);
-      m.castShadow = true; m.receiveShadow = true;
+      if (material === MATS.raioSol) {
+        m.castShadow = false; m.receiveShadow = false; m.renderOrder = 3;
+      } else {
+        m.castShadow = true; m.receiveShadow = true;
+        // sombra recortada das folhas (mapa de sombras existente, 1024)
+        if (material.alphaTest > 0 && material.map)
+          m.customDepthMaterial = new THREE.MeshDepthMaterial({
+            depthPacking: THREE.RGBADepthPacking,
+            map: material.map, alphaTest: material.alphaTest, side: THREE.DoubleSide });
+      }
       grupo.add(m);
       geos.forEach((g) => g.dispose());
     }
@@ -738,7 +864,7 @@ export function iniciarRua3D(opcoes) {
   // com a passagem visual, não mais em timer aleatório.
   function criarCarroTransito(cor, frenteNegativa) {
     const g = new THREE.Group();
-    const pintura = mat(cor, 0.3);
+    const pintura = pinturaCarro(cor);
     const dir = frenteNegativa ? -1 : 1;
     g.add(mesh(new THREE.BoxGeometry(1.74, 0.62, 4.3), pintura, 0, 0.62, 0));
     g.add(mesh(new THREE.BoxGeometry(1.58, 0.58, 2.15), MATS.vidro, 0, 1.18, -dir * 0.12));
@@ -757,6 +883,42 @@ export function iniciarRua3D(opcoes) {
       g.add(mesh(new THREE.BoxGeometry(0.12, 0.11, 0.24), pintura, dx * 1.48, 1.1, dir * 0.8));
     }
     g.add(mesh(new THREE.BoxGeometry(0.52, 0.15, 0.04), MATS.branco, 0, 0.45, -dir * 2.18));
+    // Spray de pista molhada atras dos pneus: 160 pontos calculados no
+    // vertex shader (tempo + semente), zero custo de CPU por particula
+    // e so aparece com o carro em movimento (grupo visivel). Opacidade
+    // baixa e contagem pequena pra nao virar nevoa nem pesar no iPhone.
+    const N_SPRAY = 160;
+    const sementes = new Float32Array(N_SPRAY * 4);
+    for (let i = 0; i < N_SPRAY; i++) {
+      sementes[i * 4] = Math.random();                    // fase
+      sementes[i * 4 + 1] = i % 2 ? 0.8 : -0.8;           // pneu esq/dir
+      sementes[i * 4 + 2] = 0.7 + Math.random() * 0.7;    // forca
+      sementes[i * 4 + 3] = Math.random() - 0.5;          // espalha lateral
+    }
+    const geoSpray = new THREE.BufferGeometry();
+    geoSpray.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N_SPRAY * 3), 3));
+    geoSpray.setAttribute('semente', new THREE.BufferAttribute(sementes, 4));
+    const matSpray = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { tempo: { value: 0 }, dir: { value: dir } },
+      vertexShader: 'attribute vec4 semente; uniform float tempo; uniform float dir; varying float vVida;' +
+        'void main(){ float vida = fract(tempo * 1.9 * semente.z + semente.x); vVida = vida;' +
+        ' vec3 p = vec3(semente.y + semente.w * vida * 0.55,' +
+        '   0.16 + vida * 0.85 * semente.z - vida * vida * 0.8,' +
+        '   -dir * (1.5 + vida * 2.6 * semente.z));' +
+        ' vec4 mv = modelViewMatrix * vec4(p, 1.0);' +
+        ' gl_PointSize = (2.0 + vida * 9.0) * (120.0 / -mv.z) * 0.06;' +
+        ' gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float vVida;' +
+        'void main(){ vec2 q = gl_PointCoord - 0.5;' +
+        ' float a = smoothstep(0.5, 0.08, length(q)) * (1.0 - vVida) * 0.30;' +
+        ' if (a < 0.004) discard;' +
+        ' gl_FragColor = vec4(vec3(0.88, 0.93, 0.97), a); }'
+    });
+    const spray = new THREE.Points(geoSpray, matSpray);
+    spray.frustumCulled = false; spray.renderOrder = 4;
+    g.add(spray);
+    g.userData.matSpray = matSpray;
     g.position.set(X_CONTRAMAO, 0, 400); // reposicionado pela rota ao ativar
     g.visible = false;
     scene.add(g);
@@ -787,6 +949,7 @@ export function iniciarRua3D(opcoes) {
     const ponto = pontoRota(transito.s, X_CONTRAMAO);
     carro.position.set(ponto.x, 0, ponto.z);
     carro.rotation.y = ponto.theta;
+    if (carro.userData.matSpray) carro.userData.matSpray.uniforms.tempo.value += dt;
     // som casado com a passagem: dispara quando o carro está chegando
     const chegando = ultrapassa
       ? transito.s > -16 && transito.s < 2
@@ -1082,8 +1245,8 @@ export function iniciarRua3D(opcoes) {
         if (o.isMesh || o.isSkinnedMesh) {
           prepararMaterialPele(o.material, 'mulher');
           aplicarAnisotropia(o.material);
-          o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.84;
-          o.material.envMapIntensity = 0.38;
+          o.material.normalScale.set(1.38, 1.38); o.material.roughness = 0.8;
+          o.material.envMapIntensity = 0.5;
           o.castShadow = true; o.frustumCulled = false;
         }
       });
@@ -1121,8 +1284,8 @@ export function iniciarRua3D(opcoes) {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'homem');
         aplicarAnisotropia(o.material);
-        o.material.normalScale.set(1.2, 1.2); o.material.roughness = 0.84;
-          o.material.envMapIntensity = 0.38;
+        o.material.normalScale.set(1.38, 1.38); o.material.roughness = 0.8;
+          o.material.envMapIntensity = 0.5;
         o.castShadow = true; o.frustumCulled = false;
       }
     });
