@@ -1,4 +1,9 @@
 // Rua suburbana 3D — quarto cenario da Esteira (rua-3d-v2-visual).
+// modos-v1: modo Inclinada vira ladeira — chao, quarteiroes e transito
+// sobem proporcional a inclinacao (y = distancia a frente x grade,
+// grade visual exagerada 1,35x, teto 0,20) e o personagem inclina o
+// corpo pra frente. Custo: mesma geometria, so posicoes que ja eram
+// recalculadas por quadro; 60 fps/adaptativo intactos.
 // v2 visual (pedido do Carlos, com teto de performance): IBL de por
 // do sol em canvas, carroceria com verniz/cromo, folhas recortadas
 // por mapa alfa com sombra alfa, emissivos nas janelas/luzes, pista
@@ -420,6 +425,9 @@ export function iniciarRua3D(opcoes) {
   const rotaX = new Float64Array(ROTA_N), rotaZ = new Float64Array(ROTA_N);
   const rotaTheta = new Float64Array(ROTA_N);
   let curvaturaAtual = 0;
+  // modos-v1: inclinacao alvo/atual em % (0 = plano); grade visual
+  let inclinacaoPctAlvo = 0, inclinacaoPctAtual = 0;
+  const gradeVisual = () => Math.min(0.20, inclinacaoPctAtual / 100 * 1.35);
   function atualizarLinhaDeCentro() {
     gerarTrechosRota(distanciaPercorrida + 220);
     const i0 = Math.round((0 - ROTA_S_MIN) / ROTA_PASSO);
@@ -513,7 +521,7 @@ export function iniciarRua3D(opcoes) {
         for (let j = 0; j < colunas; j++) {
           const p = fita.perfil[j], k = (i * colunas + j) * 3;
           pos.array[k] = rotaX[i] + p.a * cos;
-          pos.array[k + 1] = p.y;
+          pos.array[k + 1] = p.y + (ROTA_S_MIN + i * ROTA_PASSO) * gradeVisual();
           pos.array[k + 2] = rotaZ[i] - p.a * sin;
         }
       }
@@ -1008,8 +1016,10 @@ export function iniciarRua3D(opcoes) {
     transito.s += (ultrapassa ? 6.2 : -(velocidade + 7.5)) * dt;
     // segue a linha de centro na faixa dele (x = +1,0), virando junto
     const ponto = pontoRota(transito.s, X_CONTRAMAO);
-    carro.position.set(ponto.x, 0, ponto.z);
+    carro.position.set(ponto.x, transito.s * gradeVisual(), ponto.z);
+    carro.rotation.order = 'YXZ';
     carro.rotation.y = ponto.theta;
+    carro.rotation.x = -Math.atan(gradeVisual());
     // desvanecer perto da camera: nao atravessa a tela nem clipa
     const distCamera = camera.position.distanceTo(carro.position);
     const opacidade = Math.max(0.1, Math.min(1, (distCamera - 2.4) / 2.4));
@@ -1820,11 +1830,13 @@ export function iniciarRua3D(opcoes) {
             Math.abs(curvaturaEm(grupo.userData.estacao - 6.2)) < 0.0015;
       }
       const ponto = pontoRota(sRel, 0);
-      grupo.position.set(ponto.x, 0, ponto.z);
+      grupo.position.set(ponto.x, sRel * gradeVisual(), ponto.z);
+      grupo.rotation.order = 'YXZ'; // guinada da curva, depois o pitch da ladeira
       grupo.rotation.y = ponto.theta;
+      grupo.rotation.x = -Math.atan(gradeVisual());
     }
     const fundo = pontoRota(128, 0);
-    grupoMorros.position.set(fundo.x, 0, fundo.z);
+    grupoMorros.position.set(fundo.x, 128 * gradeVisual() * 0.55, fundo.z);
     grupoMorros.rotation.y = fundo.theta;
   }
   atualizarCenario();
@@ -1892,7 +1904,8 @@ export function iniciarRua3D(opcoes) {
         mixer.update(dt);
       }
       atualizarSom(dt);
-      inclinacao += ((modo === 'run' ? 0.105 : 0.018) - inclinacao) * Math.min(1, dt * 2.4);
+      inclinacao += ((modo === 'run' ? 0.105 : 0.018) +
+        Math.atan(gradeVisual()) * 0.75 - inclinacao) * Math.min(1, dt * 2.4);
       // inclina o corpo pra dentro da virada, proporcional à curvatura
       // e ao quadrado da velocidade (exagerado um fio pra ler na tela)
       const alvoCurva = THREE.MathUtils.clamp(
@@ -1910,6 +1923,16 @@ export function iniciarRua3D(opcoes) {
     // resposta a 30/60/120 Hz e sem degrau quando o toque entrega
     // eventos agrupados. Constante alta = acompanha o dedo de
     // perto, so aparando o jitter entre eventos.
+    // modos-v1: grade transiciona suave; parado tambem redesenha
+    if (Math.abs(inclinacaoPctAlvo - inclinacaoPctAtual) > 0.01) {
+      inclinacaoPctAtual += (inclinacaoPctAlvo - inclinacaoPctAtual) *
+        (1 - Math.exp(-dt * 2.2));
+      if (Math.abs(inclinacaoPctAlvo - inclinacaoPctAtual) <= 0.01)
+        inclinacaoPctAtual = inclinacaoPctAlvo;
+      atualizarCenario();
+      precisaQuadro = true;
+      if (modelo) modelo.rotation.x = 0.018 + Math.atan(gradeVisual()) * 0.75;
+    }
     const suaviza = 1 - Math.exp(-dt * 16);
     azimute += (alvoAzimute - azimute) * suaviza;
     polar += (alvoPolar - polar) * suaviza;
@@ -1964,7 +1987,7 @@ export function iniciarRua3D(opcoes) {
     const adiante = pontoRota(8, X_PERSONAGEM);
     camera.lookAt(
       alvo.x + (adiante.x - alvo.x) * 0.3 * pesoFrente,
-      alvo.y - 0.3 + balanco * 0.6,
+      alvo.y - 0.3 + balanco * 0.6 + gradeVisual() * 8 * 0.3 * pesoFrente,
       alvo.z + (adiante.z - alvo.z) * 0.3 * pesoFrente);
     // sombra dinamica em quadro sim, quadro nao (30 Hz a 60 fps):
     // metade do custo do mapa, sem perda visivel correndo. Pausado,
@@ -1983,6 +2006,11 @@ export function iniciarRua3D(opcoes) {
   // personagem/tom e liga/desliga do render (bateria).
   return {
     setRitmo: definirRitmo,
+    // modos-v1: % de inclinacao da ladeira (0 volta ao plano)
+    setInclinacao: (pct) => {
+      inclinacaoPctAlvo = Math.max(0, Math.min(15, Number(pct) || 0));
+      precisaQuadro = true;
+    },
     // p=true congela personagem/cenario; reiniciarPose volta pra pose
     // neutra congelada (idle/contagem/concluido). Pausa no meio do
     // treino congela onde esta, sem reiniciar a pose.

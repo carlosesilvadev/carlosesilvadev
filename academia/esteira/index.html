@@ -88,7 +88,18 @@
     background:var(--surface); border-radius:var(--radius);
     box-shadow:var(--shadow); border:1px solid var(--border);
   }
-  .timer-card{margin-top:18px; padding:22px 18px; text-align:center; transition:background .4s ease}
+  .timer-card{margin-top:14px; padding:22px 18px; text-align:center; transition:background .4s ease}
+  /* modos-v1: seletor em pilula acima do cronometro */
+  .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
+    border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
+  .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
+    border-radius:999px; background:transparent; color:var(--dim);
+    font-size:16px; font-weight:800; cursor:pointer; transition:background .2s ease,color .2s ease}
+  .mode-seg button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent)}
+  .mode-seg button:active{transform:scale(.98)}
+  .mode-badge{display:inline-block; padding:1px 8px; margin-right:6px; border-radius:999px;
+    background:var(--surface-alt); border:1px solid var(--border);
+    font-size:12px; font-weight:800; color:var(--text); vertical-align:1px}
   .phase-chip{
     display:inline-flex; align-items:center; gap:6px; border-radius:999px;
     padding:6px 14px; font-size:15px; font-weight:800;
@@ -325,6 +336,7 @@
   .settings h2{margin:0 0 4px; font-size:17px; font-weight:800}
   .settings p{margin:0 0 14px; font-size:14px; color:var(--dim)}
   .grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .grid[hidden]{display:none !important} /* display:grid atropelaria o hidden */
   label{font-size:13px; font-weight:700; color:var(--dim); display:block}
   input{
     width:100%; margin-top:5px; padding:11px 12px; font:inherit; font-size:16px;
@@ -707,6 +719,12 @@
     <p class="push-status" id="pushStatus" aria-live="polite"></p>
   </header>
 
+  <div class="mode-seg" id="modeSeg" role="group" aria-label="Modo de treino">
+    <button type="button" data-mode="hiit" aria-pressed="true">HIIT</button>
+    <button type="button" data-mode="continuo" aria-pressed="false">Contínuo</button>
+    <button type="button" data-mode="inclinada" aria-pressed="false">Inclinada</button>
+  </div>
+
   <section class="card timer-card" id="timerCard" aria-label="Cronômetro do treino">
     <video class="scene-video" id="sceneVideo" playsinline preload="auto" aria-hidden="true"></video>
     <video class="scene-video standby" id="sceneVideoNext" playsinline preload="auto" muted aria-hidden="true"></video>
@@ -775,16 +793,25 @@
     </div>
   </section>
 
-  <section class="card settings" aria-label="HIIT">
-    <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span>HIIT</h2><p style="margin-top:-2px">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
+  <section class="card settings" id="modeCard" aria-label="Modo de treino">
+    <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span><span id="modeTitle">HIIT</span></h2><p style="margin-top:-2px" id="modeSub">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
     <p id="protocolSummary"></p>
-    <div class="grid">
+    <div class="grid" id="hiitGrid">
       <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><output class="wheel-input" id="warmupInput" aria-hidden="true"></output></div></div>
       <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><output class="wheel-input" id="roundsInput" aria-hidden="true"></output></div></div>
       <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><output class="wheel-input" id="fastInput" aria-hidden="true"></output></div></div>
       <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><output class="wheel-input" id="slowInput" aria-hidden="true"></output></div></div>
       <div><label for="fastKmhInput">Correndo (km/h)</label><div class="wheelwrap"><div class="wheel" id="fastKmhInputWheel"></div><output class="wheel-input" id="fastKmhInput" aria-hidden="true"></output></div></div>
       <div><label for="walkKmhInput">Caminhando (km/h)</label><div class="wheelwrap"><div class="wheel" id="walkKmhInputWheel"></div><output class="wheel-input" id="walkKmhInput" aria-hidden="true"></output></div></div>
+    </div>
+    <div class="grid" id="contGrid" hidden>
+      <div><label for="contMinInput">Tempo total (min)</label><div class="wheelwrap"><div class="wheel" id="contMinInputWheel"></div><output class="wheel-input" id="contMinInput" aria-hidden="true"></output></div></div>
+      <div><label for="contKmhInput">Velocidade (km/h)</label><div class="wheelwrap"><div class="wheel" id="contKmhInputWheel"></div><output class="wheel-input" id="contKmhInput" aria-hidden="true"></output></div></div>
+    </div>
+    <div class="grid" id="inclGrid" hidden>
+      <div><label for="inclMinInput">Tempo total (min)</label><div class="wheelwrap"><div class="wheel" id="inclMinInputWheel"></div><output class="wheel-input" id="inclMinInput" aria-hidden="true"></output></div></div>
+      <div><label for="inclKmhInput">Velocidade (km/h)</label><div class="wheelwrap"><div class="wheel" id="inclKmhInputWheel"></div><output class="wheel-input" id="inclKmhInput" aria-hidden="true"></output></div></div>
+      <div><label for="inclPctInput">Inclinação (%)</label><div class="wheelwrap"><div class="wheel" id="inclPctInputWheel"></div><output class="wheel-input" id="inclPctInput" aria-hidden="true"></output></div></div>
     </div>
   </section>
 
@@ -930,11 +957,15 @@
   "use strict";
   var API = "https://carlosesilvadev.sytes.net/meudia-push";
   var SETTINGS_KEY = "esteira:settings:v1";
-  var settings = { warmup: 5, rounds: 8, fast: 70, slow: 70, fastKmh: 9, walkKmh: 6 };
+  var settings = { warmup: 5, rounds: 8, fast: 70, slow: 70, fastKmh: 9, walkKmh: 6,
+    mode: "hiit", contMin: 30, contKmh: 7, inclMin: 30, inclKmh: 4.8, inclPct: 12 }; // modos-v1
   try {
     var saved = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null");
     if (saved) settings = Object.assign(settings, saved);
   } catch (e) {}
+  if (["hiit", "continuo", "inclinada"].indexOf(settings.mode) < 0) settings.mode = "hiit";
+  function modeName(m) { return m === "continuo" ? "Contínuo" : m === "inclinada" ? "Inclinada" : "HIIT"; }
+  function fmtKmh(v) { return String(Math.round(v * 10) / 10).replace(".", ","); }
 
   var PESO_KG = 77.7; // peso atual de Carlos, base da estimativa de calorias
   var PLAN_KEY = "esteira:plan:v1";
@@ -1033,13 +1064,23 @@
   }
   function recordWorkout() {
     var unlockedBefore = passUnlockedIds();
+    var mode = settings.mode || "hiit";
     var entry = {
-      date: new Date().toISOString(),
-      rounds: settings.rounds, fast: settings.fast, slow: settings.slow,
-      warmup: settings.warmup, fastKmh: settings.fastKmh || null, walkKmh: settings.walkKmh || null,
-      totalMin: Math.round((settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow)) / 60),
-      runMin: Math.round(settings.rounds * settings.fast / 60 * 10) / 10,
-      km: workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh),
+      date: new Date().toISOString(), mode: mode,
+      rounds: mode === "hiit" ? settings.rounds : null,
+      fast: settings.fast, slow: settings.slow,
+      warmup: mode === "hiit" ? settings.warmup : 0,
+      fastKmh: mode === "hiit" ? (settings.fastKmh || null) : null,
+      walkKmh: mode === "hiit" ? (settings.walkKmh || null) : null,
+      kmh: mode === "continuo" ? settings.contKmh : mode === "inclinada" ? settings.inclKmh : null,
+      inclPct: mode === "inclinada" ? settings.inclPct : null,
+      totalMin: mode === "continuo" ? settings.contMin
+        : mode === "inclinada" ? settings.inclMin
+        : Math.round((settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow)) / 60),
+      runMin: mode === "hiit" ? Math.round(settings.rounds * settings.fast / 60 * 10) / 10 : 0,
+      km: mode === "continuo" ? Math.round(settings.contKmh * settings.contMin / 60 * 100) / 100
+        : mode === "inclinada" ? Math.round(settings.inclKmh * settings.inclMin / 60 * 100) / 100
+        : workoutDistance(settings.rounds, settings.fast, settings.slow, settings.warmup, settings.fastKmh),
       fcMax: hrSamples.length ? Math.max.apply(null, hrSamples) : null,
       fcMedia: hrSamples.length ? Math.round(hrSamples.reduce(function (a, b) { return a + b; }, 0) / hrSamples.length) : null,
       scene: (typeof scene !== "undefined" && scene) ? scene : null
@@ -1051,7 +1092,9 @@
     renderHistory();
     if (typeof updatePlanCard === "function") updatePlanCard();
     document.getElementById("rpeCard").style.display = "";
-    document.getElementById("rpeText").textContent = "Sua resposta ajusta a progressão do retorno.";
+    document.getElementById("rpeText").textContent = mode === "hiit"
+      ? "Sua resposta ajusta a progressão do retorno."
+      : "Sua resposta fica registrada no histórico.";
     // celebra carimbo/conquista novos sem atropelar o "Treino concluido"
     var fresh = passUnlockedIds().filter(function (id) {
       return unlockedBefore.indexOf(id) < 0;
@@ -1073,7 +1116,11 @@
       queueSync("workouts");
     }
     var msg = "";
-    if (level === "facil" && history[1] && history[1].rpe === "facil") {
+    if (history[0] && history[0].mode && history[0].mode !== "hiit") {
+      msg = level === "facil" ? "Registrado! Ritmo tranquilo, bem feito. 💪"
+        : level === "pesado" ? "Registrado — no próximo, alivia um pouco o ritmo ou o tempo. 🛡️"
+        : "No ponto — registrado. 💪";
+    } else if (level === "facil" && history[1] && history[1].rpe === "facil") {
       // dois treinos faceis seguidos: adianta uma semana do plano
       plan.start = new Date(new Date(plan.start).getTime() - 7 * 86400000).toISOString();
       savePlan();
@@ -1169,7 +1216,7 @@
     });
     // serie de retorno completa: 18 treinos desde o inicio do plano
     var start = plan && plan.start ? new Date(plan.start).getTime() : 0;
-    var inSeries = sorted.filter(function (h) { return Date.parse(h.date) >= start; });
+    var inSeries = sorted.filter(function (h) { return (!h.mode || h.mode === "hiit") && Date.parse(h.date) >= start; });
     function kmTxt(v) { return v.toFixed(1).replace(".", ","); }
     return [
       { id: "primeiro", icon: "flag", name: "Primeiro treino",
@@ -1409,8 +1456,12 @@
     list.innerHTML = history.slice(0, 7).map(function (h, i) {
       var d = new Date(h.date);
       var label = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+      var hm = h.mode || "hiit";
+      var desc = hm === "continuo" ? fmtKmh(h.kmh || 0) + " km/h constantes"
+        : hm === "inclinada" ? fmtKmh(h.kmh || 0) + " km/h · " + h.inclPct + "% de inclinação"
+        : h.rounds + " rodadas" + (h.fastKmh ? " a " + fmtKmh(h.fastKmh) + " km/h" : "");
       return '<p class="hist-row"><span>' + label + " — " +
-        h.rounds + " rodadas" + (h.fastKmh ? " a " + h.fastKmh + " km/h" : "") +
+        '<span class="mode-badge">' + modeName(hm) + "</span>" + desc +
         " · " + h.totalMin + " min" + (h.km ? " · " + String(h.km).replace(".", ",") + " km" : "") +
         (h.fcMax ? " · FC máx " + h.fcMax + " · média " + h.fcMedia + " bpm" : "") + "</span>" +
         '<button type="button" class="hist-del" data-i="' + i + '" aria-label="Remover treino de ' + label + '" title="Remover este treino">' +
@@ -1447,10 +1498,13 @@
     c.font = "800 92px -apple-system, system-ui, sans-serif";
     c.fillText(h ? "Treino concluído!" : "Meu treino", 540, 320);
     c.font = "600 52px -apple-system, system-ui, sans-serif";
+    var hm2 = h ? (h.mode || "hiit") : "hiit";
     var lines = h ? [
-      h.rounds + " rodadas" + (h.fastKmh ? " · corrida a " + h.fastKmh + " km/h" : ""),
+      modeName(hm2) + (hm2 === "hiit"
+        ? " · " + h.rounds + " rodadas" + (h.fastKmh ? " · corrida a " + fmtKmh(h.fastKmh) + " km/h" : "")
+        : " · " + fmtKmh(h.kmh || 0) + " km/h" + (hm2 === "inclinada" ? " · " + h.inclPct + "% de inclinação" : "")),
       h.totalMin + " minutos de treino",
-      h.runMin + " minutos correndo",
+      hm2 === "hiit" ? h.runMin + " minutos correndo" : "",
       h.km ? String(h.km).replace(".", ",") + " km percorridos" : "",
       new Date(h.date).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
     ] : ["Intervalado com aviso em cada troca de ritmo"];
@@ -1475,7 +1529,7 @@
 
   var els = {};
   ["dateLabel","timerCard","phaseLabel","timer","roundLabel","nextLabel","progressBar","progressFill",
-   "mainBtn","resetBtn","protocolSummary","warmupInput","roundsInput","fastInput","slowInput","fastKmhInput","walkKmhInput","beep"]
+   "mainBtn","resetBtn","protocolSummary","warmupInput","roundsInput","fastInput","slowInput","fastKmhInput","walkKmhInput","contMinInput","contKmhInput","inclMinInput","inclKmhInput","inclPctInput","beep"]
    .forEach(function (id) { els[id] = document.getElementById(id); });
 
   els.dateLabel.textContent = new Date().toLocaleDateString("pt-BR",
@@ -1493,6 +1547,10 @@
   }
 
   function buildPhases() {
+    if (settings.mode === "continuo")
+      return [{ kind: "slow", label: "Contínuo", seconds: settings.contMin * 60 }];
+    if (settings.mode === "inclinada")
+      return [{ kind: "slow", label: "Inclinada", seconds: settings.inclMin * 60 }];
     var phases = [];
     if (settings.warmup > 0) phases.push({ kind: "warmup", label: "Aquecimento", seconds: settings.warmup * 60 });
     for (var i = 1; i <= settings.rounds; i++) {
@@ -1547,6 +1605,12 @@
   }
   function metFor(kind) {
     // caminhando ~3,5 MET a 6 km/h; correndo ~1 MET por km/h (9 km/h = 9 MET)
+    if (settings.mode === "inclinada")
+      return Math.min(11, 3.5 * (settings.inclKmh || 4.8) / 4.8 + (settings.inclPct || 0) * 0.38);
+    if (settings.mode === "continuo") {
+      var k = settings.contKmh || 7;
+      return k >= 8 ? Math.max(6, k) : Math.max(2, 3.5 * k / 6);
+    }
     if (kind === "fast") return Math.max(6, settings.fastKmh || 9);
     return Math.max(2, Math.min(6, 3.5 * (settings.walkKmh || 6) / 6));
   }
@@ -1828,7 +1892,12 @@
     ["fastInput", "fast", 10, 300, 5],
     ["slowInput", "slow", 10, 300, 5],
     ["fastKmhInput", "fastKmh", 4, 50, 0.5],
-    ["walkKmhInput", "walkKmh", 2, 50, 0.5]
+    ["walkKmhInput", "walkKmh", 2, 50, 0.5],
+    ["contMinInput", "contMin", 5, 90, 1],
+    ["contKmhInput", "contKmh", 2, 20, 0.1],
+    ["inclMinInput", "inclMin", 5, 90, 1],
+    ["inclKmhInput", "inclKmh", 2, 10, 0.1],
+    ["inclPctInput", "inclPct", 0, 15, 0.5]
   ];
   function wheelValues(min, max, step) {
     var vals = [];
@@ -1888,7 +1957,9 @@
   var SERIES_WEEKS = 6, SERIES_WORKOUTS = 18;
   function seriesDone() {
     var start = new Date(plan.start).getTime();
-    return history.filter(function (h) { return new Date(h.date).getTime() >= start; }).length;
+    return history.filter(function (h) {
+      return (!h.mode || h.mode === "hiit") && new Date(h.date).getTime() >= start;
+    }).length;
   }
   function stageGoal(st) {
     if (st.untilWeek <= 2) return "Objetivo: consolidar o ritmo sem estourar a frequência.";
@@ -1923,15 +1994,57 @@
     els.slowInput.value = settings.slow;
     els.fastKmhInput.value = settings.fastKmh;
     els.walkKmhInput.value = settings.walkKmh;
+    els.contMinInput.value = settings.contMin;
+    els.contKmhInput.value = settings.contKmh;
+    els.inclMinInput.value = settings.inclMin;
+    els.inclKmhInput.value = settings.inclKmh;
+    els.inclPctInput.value = settings.inclPct;
     buildWheels();
     WHEELS.forEach(function (w) { syncWheel(w[0], w[1]); });
-    var total = settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow);
-    els.protocolSummary.textContent =
-      "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
-      " rodadas de " + fmtDur(settings.fast) + " correndo e " + fmtDur(settings.slow) +
-      " caminhando. Total: " + fmtDur(total) + ".";
+    var mode = settings.mode || "hiit";
+    document.querySelectorAll("#modeSeg button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
+    });
+    document.getElementById("hiitGrid").hidden = mode !== "hiit";
+    document.getElementById("contGrid").hidden = mode !== "continuo";
+    document.getElementById("inclGrid").hidden = mode !== "inclinada";
+    document.getElementById("modeTitle").textContent = modeName(mode);
+    document.getElementById("modeSub").textContent = mode === "continuo"
+      ? "Ritmo constante do início ao fim, na faixa de recuperação."
+      : mode === "inclinada"
+        ? "Caminhada em ladeira: velocidade baixa, inclinação alta no painel."
+        : "High-Intensity Interval Training — Treino Intervalado de Alta Intensidade";
+    if (mode === "continuo") {
+      els.protocolSummary.textContent = settings.contMin + " min constantes a " +
+        fmtKmh(settings.contKmh) + " km/h. FC alvo na faixa de recuperação.";
+    } else if (mode === "inclinada") {
+      els.protocolSummary.textContent = settings.inclMin + " min a " +
+        fmtKmh(settings.inclKmh) + " km/h com " + fmtKmh(settings.inclPct) +
+        "% de inclinação no painel. FC alvo na faixa de recuperação.";
+    } else {
+      var total = settings.warmup * 60 + settings.rounds * (settings.fast + settings.slow);
+      els.protocolSummary.textContent =
+        "Aquecimento de " + settings.warmup + " min, depois " + settings.rounds +
+        " rodadas de " + fmtDur(settings.fast) + " correndo e " + fmtDur(settings.slow) +
+        " caminhando. Total: " + fmtDur(total) + ".";
+    }
     updatePlanCard();
   }
+  // modos-v1: troca de modo (some durante o treino, ver render)
+  function setMode(mode) {
+    if (["hiit", "continuo", "inclinada"].indexOf(mode) < 0) return;
+    if (state === "running" || state === "paused" || state === "countdown") return;
+    if (settings.mode === mode) return;
+    settings.mode = mode;
+    try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+    queueSync("settings");
+    syncSettingsInputs();
+    reset();
+  }
+  document.getElementById("modeSeg").addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest("button[data-mode]") : null;
+    if (btn) setMode(btn.getAttribute("data-mode"));
+  });
 
   document.getElementById("shareBtn").addEventListener("click", shareSummary);
   document.getElementById("clearHistoryBtn").addEventListener("click", function () {
@@ -1950,6 +2063,7 @@
   renderHistory();
   document.getElementById("planApply").addEventListener("click", function () {
     var st = planStage();
+    settings.mode = "hiit"; // a serie de retorno e HIIT
     settings.rounds = st.rounds;
     settings.fastKmh = st.fastKmh;
     settings.walkKmh = 6;
@@ -1967,6 +2081,9 @@
 
   var lastRenderKey = "";
   function render(force) {
+    var _ms = document.getElementById("modeSeg");
+    if (_ms) _ms.style.display =
+      (state === "running" || state === "paused" || state === "countdown") ? "none" : "";
     var _hb = document.getElementById("hrBtn");
     if (_hb && navigator.bluetooth && !(hrDevice && hrDevice.gatt && hrDevice.gatt.connected)) {
       _hb.style.display = state === "running" ? "none" : ""; // some apos iniciar (pedido de Carlos)
@@ -2013,8 +2130,14 @@
     if (state === "done") {
       els.phaseLabel.textContent = "Treino concluído 🎉";
       els.timer.textContent = fmt(totalSeconds());
-      els.roundLabel.textContent = settings.rounds + " rodadas completas · tempo total do treino";
-      var kmDone = workoutDistance(settings.rounds, settings.fast, settings.slow,
+      els.roundLabel.textContent = settings.mode === "hiit"
+        ? settings.rounds + " rodadas completas · tempo total do treino"
+        : modeName(settings.mode) + " completo · tempo total do treino";
+      var kmDone = settings.mode === "continuo"
+        ? Math.round(settings.contKmh * settings.contMin / 60 * 100) / 100
+        : settings.mode === "inclinada"
+          ? Math.round(settings.inclKmh * settings.inclMin / 60 * 100) / 100
+          : workoutDistance(settings.rounds, settings.fast, settings.slow,
                                    settings.warmup, settings.fastKmh);
       els.nextLabel.textContent = "Bom trabalho, Carlos!" +
         (kmDone ? " · " + String(kmDone).replace(".", ",") + " km percorridos" : "");
@@ -2022,14 +2145,22 @@
       els.phaseLabel.textContent =
         state === "paused" ? "Pausado · " + phase.label : phase.label;
       els.timer.textContent = fmt(remaining);
-      els.roundLabel.textContent = phase.kind === "warmup"
-        ? "Aquecimento · depois vêm " + settings.rounds + " rodadas"
-        : "Rodada " + phase.round + " de " + settings.rounds +
-          (settings.fastKmh ? " · " + (phase.kind === "fast" ? settings.fastKmh : settings.walkKmh) + " km/h" : "");
+      els.roundLabel.textContent = settings.mode === "continuo"
+        ? "Contínuo · " + fmtKmh(settings.contKmh) + " km/h constantes"
+        : settings.mode === "inclinada"
+          ? "Inclinada · " + fmtKmh(settings.inclKmh) + " km/h · " + fmtKmh(settings.inclPct) + "% no painel"
+          : phase.kind === "warmup"
+            ? "Aquecimento · depois vêm " + settings.rounds + " rodadas"
+            : "Rodada " + phase.round + " de " + settings.rounds +
+              (settings.fastKmh ? " · " + fmtKmh(phase.kind === "fast" ? settings.fastKmh : settings.walkKmh) + " km/h" : "");
       var next = phases[phaseIdx + 1];
-      els.nextLabel.textContent = next
-        ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
-        : "Última fase do treino";
+      els.nextLabel.textContent = settings.mode !== "hiit"
+        ? (settings.mode === "inclinada"
+            ? "Ajuste a inclinação pra " + fmtKmh(settings.inclPct) + "% no painel da esteira"
+            : "Ritmo constante até o fim · FC na faixa de recuperação")
+        : next
+          ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
+          : "Última fase do treino";
     }
     var fcEl = document.getElementById("fcLabel");
     if (fcEl) {
@@ -2066,7 +2197,8 @@
     els.mainBtn.innerHTML = state === "running" ? ICON_PAUSE : ICON_PLAY;
     els.resetBtn.disabled = state === "idle";
     var lockInputs = state === "running" || state === "paused";
-    [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput, els.fastKmhInput, els.walkKmhInput]
+    [els.warmupInput, els.roundsInput, els.fastInput, els.slowInput, els.fastKmhInput, els.walkKmhInput,
+     els.contMinInput, els.contKmhInput, els.inclMinInput, els.inclKmhInput, els.inclPctInput]
       .forEach(function (i) { i.disabled = lockInputs; });
     document.querySelectorAll(".wheel").forEach(function (w) {
       w.classList.toggle("locked", lockInputs);
@@ -2224,8 +2356,25 @@
     sessionId = null;
   }
 
+  var milestonesSpoken = {};
   function tick() {
     remaining = Math.max(0, (endsAt - Date.now()) / 1000);
+    if (settings.mode !== "hiit" && state === "running" && remaining > 0) {
+      var totalM = totalSeconds();
+      var marks = [
+        ["metade", totalM / 2, "Metade do treino! 💪"],
+        ["cinco", 300, "Últimos 5 minutos! 🔥"],
+        ["um", 60, "Último minuto! 🏁"]
+      ];
+      marks.forEach(function (mk) {
+        if (!milestonesSpoken[mk[0]] && totalM > mk[1] + 60 && remaining <= mk[1]) {
+          milestonesSpoken[mk[0]] = true;
+          showToast(mk[2]);
+          speak("Caminhando!"); // frase gravada do treinador, sem TTS generico
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        }
+      });
+    }
     if (remaining <= 0) {
       phaseIdx++;
       beepAndVibrate(phaseIdx >= phases.length ? "done" : phases[phaseIdx].kind);
@@ -2245,19 +2394,33 @@
     render();
   }
 
+  var inclineReminded = false;
   function startRunning() {
     state = "running";
     endsAt = Date.now() + remaining * 1000;
     clearInterval(tickTimer);
     tickTimer = setInterval(tick, 250);
     requestWakeLock();
-    startServerSession();
+    // push de trocas so no HIIT; continuo/inclinada sem spam
+    if (settings.mode === "hiit") startServerSession();
+    else stopServerSession();
+    if (settings.mode === "inclinada" && !inclineReminded) {
+      inclineReminded = true;
+      var pctLembrete = fmtKmh(settings.inclPct);
+      setTimeout(function () { // nao atropela o "Vai!" da contagem
+        if (state !== "running") return;
+        showToast("⛰️ Inclinação de " + pctLembrete + "% no painel!");
+        speak("Caminhando!");
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      }, 1400);
+    }
     render();
   }
 
   var countdownTimer = null;
   function startCountdown() {
     hrSamples = []; hrLastAlert = 0;
+    milestonesSpoken = {}; inclineReminded = false;
     var n = 3;
     state = "countdown";
     els.mainBtn.innerHTML = ICON_PAUSE;
@@ -2419,7 +2582,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=8").then(function (mod) {
+    import("./rua3d.js?v=9").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
@@ -2444,8 +2607,16 @@
     if (!ativa) { rua3d.setSom(false); return; }
     var phase = phases[phaseIdx];
     var correndo = state === "running" && phase && phase.kind === "fast";
-    rua3d.setRitmo(correndo ? "run" : "walk",
-      correndo ? (settings.fastKmh || 9) : (settings.walkKmh || 6));
+    if (settings.mode === "continuo") {
+      rua3d.setRitmo(settings.contKmh >= 8.5 ? "run" : "walk", settings.contKmh);
+    } else if (settings.mode === "inclinada") {
+      rua3d.setRitmo("walk", settings.inclKmh);
+    } else {
+      rua3d.setRitmo(correndo ? "run" : "walk",
+        correndo ? (settings.fastKmh || 9) : (settings.walkKmh || 6));
+    }
+    if (rua3d.setInclinacao)
+      rua3d.setInclinacao(settings.mode === "inclinada" ? settings.inclPct : 0);
     // so anda com o treino rodando (igual aos videos): idle/contagem/
     // concluido = pose neutra congelada; pausa = congela onde esta
     rua3d.setPausado(state !== "running",
@@ -3269,9 +3440,11 @@
     if (!d) return;
     syncApplying = true;
     try {
-      ["warmup", "rounds", "fast", "slow", "fastKmh", "walkKmh"].forEach(function (k) {
+      ["warmup", "rounds", "fast", "slow", "fastKmh", "walkKmh",
+       "contMin", "contKmh", "inclMin", "inclKmh", "inclPct"].forEach(function (k) {
         if (typeof d[k] === "number" && isFinite(d[k])) settings[k] = d[k];
       });
+      if (["hiit", "continuo", "inclinada"].indexOf(d.mode) >= 0) settings.mode = d.mode;
       try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
       if (typeof d._sound === "boolean") {
         soundOn = d._sound; voiceOn = soundOn;
@@ -3373,6 +3546,8 @@
       fcMax: r.fc_max != null ? r.fc_max : (d.fcMax || null),
       fcMedia: r.fc_media != null ? r.fc_media : (d.fcMedia || null),
       rpe: r.rpe || d.rpe || undefined,
+      mode: d.mode || "hiit", kmh: d.kmh == null ? null : d.kmh,
+      inclPct: d.inclPct == null ? null : d.inclPct,
       scene: d.scene || null
     };
   }
