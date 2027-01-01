@@ -212,7 +212,7 @@ export function iniciarRua3D(opcoes) {
     g.fillStyle = '#34383d'; g.fillRect(0, 0, w, h);
     ruido(g, w, h, 17000, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.20)', 'rgba(150,160,170,.13)'], 2.4);
     // remendos e rachaduras discretos
-    g.fillStyle = 'rgba(18,20,23,.24)';
+    g.fillStyle = 'rgba(18,20,23,.13)';
     g.fillRect(42, 318, 150, 72); g.fillRect(350, 92, 96, 54);
     g.strokeStyle = 'rgba(12,13,15,.42)'; g.lineWidth = 2;
     for (const [x, y] of [[88, 70], [408, 360], [300, 210]]) {
@@ -841,7 +841,11 @@ export function iniciarRua3D(opcoes) {
     // bueiro redondo + remendo de asfalto no leito da rua
     cilindro(coleta, mat(0x23272c, 0.6), 0.42, 0.42, 0.025, (i % 2 ? 2.45 : -2.45), 0.013, -4.5, 0, 0, 20);
     cilindro(coleta, mat(0x394048, 0.6), 0.34, 0.34, 0.03, (i % 2 ? 2.45 : -2.45), 0.016, -4.5, 0, 0, 20);
-    caixa(coleta, mat(0x2b2f34), 1.7, 0.018, 2.6, (i % 2 ? -1.6 : 1.7), 0.009, 4.6, 0.04);
+    // Remendo intencional, mas chapado e fosco parecia buraco
+    // retangular na pista molhada: mesma cor base do asfalto,
+    // reflexo de ceu parecido com o da pista e tamanho menor.
+    caixa(coleta, Object.assign(mat(0x363c42, 0.55), { envMapIntensity: 1.15 }),
+      1.4, 0.014, 2.1, (i % 2 ? -1.6 : 1.7), 0.007, 4.6, 0.04);
     // meio-fio pintado de amarelo num trecho e branco em outro
     caixa(coleta, mat(0xe8b93e), 0.3, 0.21, 3.4, -3.92, 0.105, 2.8);
     caixa(coleta, MATS.branco, 0.3, 0.21, 3.4, 3.92, 0.105, -1.6);
@@ -1200,13 +1204,26 @@ export function iniciarRua3D(opcoes) {
           {
             vec3 c = diffuseColor.rgb;
             ${qual === 'homem' ? `
-            float mascaraPele = 1.0 - smoothstep(0.60, 0.70, diffuseColor.a);
-            diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
+            // listras v5: mascara mais estreita — a transicao larga
+            // (0,60-0,70) deixava a borda pele/roupa meio tingida nos
+            // mips, pontinhos nos bracos/pernas.
+            float mascaraPele = 1.0 - smoothstep(0.54, 0.62, diffuseColor.a);
             // A POSITION do GLB web é quantizada/normalizada:
             // x/z x0,900 e y de -1..1 -> 0..1,8 m.
             vec3 pLocal = vec3(vPosicaoLocal.x * 0.900,
                                (vPosicaoLocal.y + 1.0) * 0.900,
                                vPosicaoLocal.z * 0.900);
+            // Pele achatada abaixo do queixo: a variacao fina da
+            // textura (trama) virava pontinhos em braco/perna.
+            // Cor base lisa modulada so pela luminancia suave;
+            // rosto (y>1,42) e cabelo intactos, tons pelo tomPele.
+            if (mascaraPele > 0.5 && pLocal.y < 1.42) {
+              float lumPele = dot(c, vec3(0.299, 0.587, 0.114));
+              float modPele = clamp(0.92 + (lumPele - 0.42) * 0.35, 0.90, 1.06);
+              diffuseColor.rgb = vec3(0.71, 0.39, 0.25) * modPele * tomPele;
+            } else {
+              diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
+            }
             // listras v4: roupa achatada NO SHADER. Os risquinhos
             // claros sao costura do atlas sobrevivendo na textura;
             // classificar por cor+posicao e pintar cor solida mata
@@ -1225,9 +1242,23 @@ export function iniciarRua3D(opcoes) {
                 step(0.45, pLocal.y) * (1.0 - step(1.45, pLocal.y)) *
                 (1.0 - step(0.38, abs(pLocal.x)));
               float sombraSuave = clamp(0.92 + c.b * 0.12, 0.92, 1.05);
-              if (ehAzul > 0.5 || (riscoClaro > 0.5 && pLocal.y > 0.92))
+              // listras v5: zonas por posicao vencem a cor amostrada.
+              // Os tracos restantes no shorts sao mistura de mip nas
+              // costuras do atlas (cor intermediaria que nenhuma
+              // classe por cor pega). Nao-pele na faixa do shorts e
+              // marinho, na faixa da camiseta e azul — independente
+              // da cor. Pele protegida pela mascara (maos ao lado do
+              // shorts, bracos ao lado da camiseta), cabelo y>1,45 fora.
+              float zonaShorts = step(0.48, pLocal.y) *
+                (1.0 - step(0.96, pLocal.y)) *
+                (1.0 - step(0.36, abs(pLocal.x)));
+              float zonaCamiseta = step(0.96, pLocal.y) *
+                (1.0 - step(1.45, pLocal.y)) *
+                (1.0 - step(0.42, abs(pLocal.x)));
+              if (zonaCamiseta > 0.5 || ehAzul > 0.5 ||
+                  (riscoClaro > 0.5 && pLocal.y > 0.92))
                 diffuseColor.rgb = azulCamiseta * sombraSuave;
-              else if (ehMarinho > 0.5 || riscoClaro > 0.5)
+              else if (zonaShorts > 0.5 || ehMarinho > 0.5 || riscoClaro > 0.5)
                 diffuseColor.rgb = marinhoShorts * clamp(sombraSuave, 0.92, 1.0);
             }
             // Tênis dele por posição na pose base.
