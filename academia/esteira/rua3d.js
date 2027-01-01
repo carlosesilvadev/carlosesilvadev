@@ -1213,14 +1213,29 @@ export function iniciarRua3D(opcoes) {
             vec3 pLocal = vec3(vPosicaoLocal.x * 0.900,
                                (vPosicaoLocal.y + 1.0) * 0.900,
                                vPosicaoLocal.z * 0.900);
-            // Pele achatada abaixo do queixo: a variacao fina da
-            // textura (trama) virava pontinhos em braco/perna.
-            // Cor base lisa modulada so pela luminancia suave;
-            // rosto (y>1,42) e cabelo intactos, tons pelo tomPele.
-            if (mascaraPele > 0.5 && pLocal.y < 1.42) {
-              float lumPele = dot(c, vec3(0.299, 0.587, 0.114));
-              float modPele = clamp(0.92 + (lumPele - 0.42) * 0.35, 0.90, 1.06);
-              diffuseColor.rgb = vec3(0.71, 0.39, 0.25) * modPele * tomPele;
+            // listras v6: juntas dos membros. A roupa corrigiu, mas
+            // ficaram tracos/pontinhos escuros em cotovelos, joelhos
+            // e tornozelos: costura do atlas na pele (alfa intermediario
+            // nos mips escapava da mascara estreita) + luminancia da
+            // textura ainda modulando a cor achatada. Agora a pele dos
+            // membros e cor CONSTANTE do tom (a luz da cena ja da o
+            // volume), sem ler a textura: mascara dilatada (alfa<0,82)
+            // abaixo do queixo + zonas fortes de antebraco/mao e
+            // perna abaixo do shorts, onde nao ha roupa. Rosto
+            // (y>1,42) e cabelo intactos; tenis repinta depois.
+            float zonaAntebraco = step(0.62, pLocal.y) *
+              (1.0 - step(1.18, pLocal.y)) *
+              step(0.27, abs(pLocal.x));
+            float zonaPerna = step(0.10, pLocal.y) *
+              (1.0 - step(0.58, pLocal.y)) *
+              step(0.04, abs(pLocal.x)) *
+              (1.0 - step(0.32, abs(pLocal.x)));
+            float peleMembro = max(zonaAntebraco, zonaPerna);
+            peleMembro = max(peleMembro,
+              (1.0 - step(0.82, diffuseColor.a)) *
+              (1.0 - step(1.42, pLocal.y)));
+            if (peleMembro > 0.5) {
+              diffuseColor.rgb = vec3(0.71, 0.39, 0.25) * tomPele;
             } else {
               diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
             }
@@ -1229,7 +1244,7 @@ export function iniciarRua3D(opcoes) {
             // classificar por cor+posicao e pintar cor solida mata
             // o salpicado independente da textura. Pele (alfa 128)
             // protegida pela mascara; cabelo acima de 1,45 fora.
-            if (mascaraPele < 0.5) {
+            if (mascaraPele < 0.5 && peleMembro < 0.5) {
               vec3 azulCamiseta = vec3(0.004, 0.095, 0.630);
               vec3 marinhoShorts = vec3(0.007, 0.012, 0.043);
               float ehAzul = step(0.25, c.b) * step(c.r * 3.0, c.b);
