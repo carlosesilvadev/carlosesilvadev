@@ -973,16 +973,44 @@
   var hrBpm = null, hrDevice = null, hrSamples = [], hrLastAlert = 0;
   // Idade + zonas de FC: FCmax Tanaka (208 - 0,7 x idade), cores da tabela da esteira
   var AGE_KEY = "esteira:age:v1", AGE_SKIP_KEY = "esteira:age-skipped:v1", BIRTH_YEAR_KEY = "esteira:birth-year:v1";
+  var AGE_REF_YEAR_KEY = "esteira:age-ref-year:v1"; // idade-virada-ano-v2
   var userAge = 33;
+  var ageRef = null; // {idade, ano}: idade que valia no ano de referencia
+  var ageRolledOver = false;
+  function ageFromRef(ref, nowYear) {
+    if (!ref || !(ref.idade >= 10 && ref.idade <= 120) || !(ref.ano >= 1900 && ref.ano <= nowYear)) return null;
+    return Math.min(120, ref.idade + (nowYear - ref.ano));
+  }
+  function saveAgeRef(ref) {
+    ageRef = { idade: ref.idade, ano: ref.ano };
+    try {
+      window.localStorage.setItem(AGE_KEY, String(ref.idade));
+      window.localStorage.setItem(AGE_REF_YEAR_KEY, String(ref.ano));
+      window.localStorage.setItem(BIRTH_YEAR_KEY, String(ref.ano - ref.idade));
+      window.localStorage.removeItem(AGE_SKIP_KEY);
+    } catch (e) {}
+  }
   try {
-    // idade sobe +1 a cada virada de ano (pedido de Carlos): guarda o ano de nascimento
-    var birthYear = parseInt(window.localStorage.getItem(BIRTH_YEAR_KEY), 10);
+    // idade sobe +1 a cada virada de ano (pedido de Carlos): guarda idade + ano
+    // de referencia; ao abrir em ano novo, soma a diferenca e atualiza a referencia
+    var nowYear = new Date().getFullYear();
     var savedAge = parseInt(window.localStorage.getItem(AGE_KEY), 10);
-    if (birthYear >= 1900 && birthYear <= new Date().getFullYear()) {
-      userAge = Math.min(120, new Date().getFullYear() - birthYear);
+    var refYear = parseInt(window.localStorage.getItem(AGE_REF_YEAR_KEY), 10);
+    var birthYear = parseInt(window.localStorage.getItem(BIRTH_YEAR_KEY), 10);
+    if (savedAge >= 10 && savedAge <= 120 && refYear >= 1900 && refYear <= nowYear) {
+      ageRef = { idade: savedAge, ano: refYear };
+    } else if (birthYear >= 1900 && birthYear <= nowYear && nowYear - birthYear >= 10) {
+      // migracao do formato antigo (ano de nascimento derivado da idade informada)
+      ageRef = { idade: Math.min(120, nowYear - birthYear), ano: nowYear };
     } else if (savedAge >= 10 && savedAge <= 120) {
-      userAge = savedAge;
-      window.localStorage.setItem(BIRTH_YEAR_KEY, String(new Date().getFullYear() - savedAge));
+      ageRef = { idade: savedAge, ano: nowYear };
+    }
+    if (ageRef) {
+      userAge = ageFromRef(ageRef, nowYear);
+      if (ageRef.ano < nowYear) { // virada: consolida e sincroniza depois
+        saveAgeRef({ idade: userAge, ano: nowYear });
+        ageRolledOver = true;
+      }
     }
   } catch (e) {}
   function fcMax() { return Math.round(208 - 0.7 * userAge); }
@@ -2841,12 +2869,9 @@
     v = parseInt(v, 10);
     if (!(v >= 10 && v <= 120)) return false;
     userAge = v;
-    try {
-      window.localStorage.setItem(AGE_KEY, String(v));
-      window.localStorage.setItem(BIRTH_YEAR_KEY, String(new Date().getFullYear() - v));
-      window.localStorage.removeItem(AGE_SKIP_KEY);
-    } catch (e) {}
+    saveAgeRef({ idade: v, ano: new Date().getFullYear() }); // edicao manual: referencia = ano corrente
     queueSync("profile");
+    queueSync("settings");
     syncAgeUi(); updatePlanCard(); render(true);
     return true;
   }
@@ -3191,6 +3216,9 @@
     if (typeof hrDeviceKnown !== "undefined" && hrDeviceKnown) {
       d._hrDevice = hrRemembered ? { id: hrRemembered.id, name: hrRemembered.name } : null;
     }
+    // idade + ano de referencia viajam juntos: outro aparelho soma a virada
+    // em vez de ressuscitar a idade velha (idade-virada-ano-v2)
+    if (ageRef) d._idadeRef = { idade: ageRef.idade, ano: ageRef.ano };
     return d;
   }
   function applyRemoteProfile(p) {
@@ -3198,15 +3226,29 @@
     syncApplying = true;
     try {
       if (p.idade >= 10 && p.idade <= 120) {
-        userAge = p.idade;
-        try {
-          window.localStorage.setItem(AGE_KEY, String(p.idade));
-          window.localStorage.setItem(BIRTH_YEAR_KEY, String(new Date().getFullYear() - p.idade));
-          window.localStorage.removeItem(AGE_SKIP_KEY);
-        } catch (e) {}
-        var modal = document.getElementById("ageModal");
-        if (modal) modal.hidden = true;
-        syncAgeUi();
+        // a idade da conta vale pro ano em que o perfil foi atualizado:
+        // perfil de 2026 com 33 anos = 34 em 2027 (idade-virada-ano-v2)
+        var nowYear = new Date().getFullYear();
+        var refYear = p.atualizado_em ? new Date(p.atualizado_em).getFullYear() : nowYear;
+        if (!(refYear >= 1900 && refYear <= nowYear)) refYear = nowYear;
+        var remoteAge = ageFromRef({ idade: p.idade, ano: refYear }, nowYear);
+        var hadAge = false;
+        try { hadAge = !!window.localStorage.getItem(AGE_KEY); } catch (e) {}
+        if (hadAge && remoteAge < userAge) {
+          // aparelho desatualizado subiu a idade velha: nao rebaixa quem ja
+          // virou o ano; reenvia a idade atual pra corrigir a conta.
+          // (correcao manual pra baixo vem pelo _idadeRef das configuracoes)
+          setTimeout(function () { queueSync("profile"); queueSync("settings"); }, 0);
+        } else {
+          userAge = remoteAge;
+          saveAgeRef({ idade: remoteAge, ano: nowYear });
+          var modal = document.getElementById("ageModal");
+          if (modal) modal.hidden = true;
+          syncAgeUi();
+          if (remoteAge !== p.idade) {
+            setTimeout(function () { queueSync("profile"); queueSync("settings"); }, 0);
+          }
+        }
       }
       if (p.tema === "dark" || p.tema === "light") {
         try { window.localStorage.setItem("esteira:theme:v1", p.tema); } catch (e) {}
@@ -3252,6 +3294,17 @@
       if (d._rua3dTom >= 2 && d._rua3dTom <= 4) {
         try { window.localStorage.setItem("esteira:rua3d:tom", String(d._rua3dTom)); } catch (e) {}
         if (rua3d) rua3d.setTom(d._rua3dTom);
+      }
+      if (d._idadeRef && typeof d._idadeRef === "object") {
+        var nowYear2 = new Date().getFullYear();
+        var refAge = ageFromRef({ idade: d._idadeRef.idade, ano: d._idadeRef.ano }, nowYear2);
+        if (refAge != null) {
+          userAge = refAge;
+          saveAgeRef({ idade: refAge, ano: nowYear2 });
+          var ageModal = document.getElementById("ageModal");
+          if (ageModal) ageModal.hidden = true;
+          syncAgeUi(); updatePlanCard();
+        }
       }
       if ("_hrDevice" in d) {
         hrDeviceKnown = true;
@@ -3666,6 +3719,7 @@
       if (!document.hidden && authSession && syncQueue.length) fullSync();
     });
     syncUi();
+    if (ageRolledOver) { queueSync("profile"); queueSync("settings"); }
     if (authSession && authSession.user) fullSync();
   })();
 

@@ -29,7 +29,11 @@ export function iniciarRua3D(opcoes) {
   // em opacity, vidro sem backdrop-blur sobre o canvas e pausado =
   // zero render. Antialias ligado.
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-  const DEGRAUS_PIXEL_RATIO = [1, 1.25, 1.5, 1.75, 2]
+  // Piso 1,25 (listras-personagem-v1): em 1,0 a textura do personagem
+  // vira moire/listras no iPhone (relato do Carlos desde o ajuste
+  // termico). O adaptativo continua descendo de 1,5 pra 1,25 se o fps
+  // cair, mas nao despenca pra 1,0; custo so aparece no pior caso.
+  const DEGRAUS_PIXEL_RATIO = [1.25, 1.5, 1.75, 2]
     .filter((d) => d <= Math.min(devicePixelRatio || 1, 2));
   if (!DEGRAUS_PIXEL_RATIO.length) DEGRAUS_PIXEL_RATIO.push(Math.min(devicePixelRatio || 1, 2));
   let degrauPixelRatio = DEGRAUS_PIXEL_RATIO.reduce(
@@ -152,6 +156,27 @@ export function iniciarRua3D(opcoes) {
       const tex = material && material[chave];
       if (tex) { tex.anisotropy = ANISO; tex.needsUpdate = true; }
     }
+  }
+  // Personagem sem listras (listras-personagem-v1): a trama fina da
+  // textura (tecido/pele em atlas 1024) em pixelRatio baixo gera
+  // moire no iPhone. Anisotropia maxima so nele (area pequena da
+  // tela, custo baixo) + mip bias no shader (prepararMaterialPele)
+  // + normal mais suave: ataca o aliasing sem subir a resolucao
+  // da cena inteira nem esquentar.
+  const ANISO_PERSONAGEM = renderer.capabilities.getMaxAnisotropy();
+  function aplicarTexturaPersonagem(material) {
+    for (const chave of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+      const tex = material && material[chave];
+      if (tex) {
+        tex.anisotropy = ANISO_PERSONAGEM;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.needsUpdate = true;
+      }
+    }
+    if (material.normalScale) material.normalScale.set(0.9, 0.9);
+    material.roughness = 0.88;
+    material.envMapIntensity = 0.35;
   }
   function texturaCanvas(largura, altura, desenhar, repX, repY) {
     const c = document.createElement('canvas'); c.width = largura; c.height = altura;
@@ -1127,13 +1152,19 @@ export function iniciarRua3D(opcoes) {
       shader.vertexShader = 'varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n vPosicaoLocal = position; vNormalLocal = normal;');
+      // mip bias +0,6: amostra um nivel mais borrado da textura do
+      // personagem, matando o moire/listras em pixelRatio baixo sem
+      // custo de resolucao (listras-personagem-v1)
+      shader.fragmentShader = shader.fragmentShader
+        .replace(/texture2D\(\s*map,\s*vMapUv\s*\)/, 'texture2D(map, vMapUv, 0.6)')
+        .replace(/texture2D\(\s*normalMap,\s*vNormalMapUv\s*\)/, 'texture2D(normalMap, vNormalMapUv, 0.6)');
       shader.fragmentShader = 'uniform vec3 tomPele; varying vec3 vPosicaoLocal; varying vec3 vNormalLocal;\n' +
         shader.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
           {
             vec3 c = diffuseColor.rgb;
             ${qual === 'homem' ? `
-            float mascaraPele = 1.0 - smoothstep(0.65, 0.90, diffuseColor.a);
+            float mascaraPele = 1.0 - smoothstep(0.60, 0.70, diffuseColor.a);
             diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
             // Tênis dele por posição na pose base. A POSITION do GLB web
             // é quantizada/normalizada: x/z x0,900 e y de -1..1 -> 0..1,8 m.
@@ -1244,9 +1275,7 @@ export function iniciarRua3D(opcoes) {
       modeloMulher.traverse((o) => {
         if (o.isMesh || o.isSkinnedMesh) {
           prepararMaterialPele(o.material, 'mulher');
-          aplicarAnisotropia(o.material);
-          o.material.normalScale.set(1.38, 1.38); o.material.roughness = 0.8;
-          o.material.envMapIntensity = 0.5;
+          aplicarTexturaPersonagem(o.material);
           o.castShadow = true; o.frustumCulled = false;
         }
       });
@@ -1283,9 +1312,7 @@ export function iniciarRua3D(opcoes) {
     modeloHomem.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'homem');
-        aplicarAnisotropia(o.material);
-        o.material.normalScale.set(1.38, 1.38); o.material.roughness = 0.8;
-          o.material.envMapIntensity = 0.5;
+        aplicarTexturaPersonagem(o.material);
         o.castShadow = true; o.frustumCulled = false;
       }
     });
