@@ -174,14 +174,23 @@ export function iniciarRua3D(opcoes) {
         tex.needsUpdate = true;
       }
     }
-    // homem: normal mais suave (0,5) — a 0,9 o relevo cintilava
-    // em pontinhos claros na camiseta/shorts no iPhone (listras v3);
-    // mulher intacta a 0,9, ela ja estava limpa no aparelho dele.
-    if (material.normalScale) { const ns = qual === 'homem' ? 0.5 : 0.9; material.normalScale.set(ns, ns); }
+    // listras v4 (render, nao textura): tres limpezas de textura nao
+    // seguraram no iPhone dele. O salpicado sao risquinhos claros de
+    // costura do atlas + glint especular nas dobras. Homem sem normal
+    // map e sem reflexo de ambiente, roughness 1: nada pra cintilar.
+    // A roupa dele e achatada no shader (prepararMaterialPele).
+    // Mulher intacta (normal 0,9, env 0,35): ela ja estava limpa.
+    if (qual === 'homem') {
+      material.normalMap = null;
+      material.envMapIntensity = 0;
+      material.roughness = 1;
+    } else {
+      if (material.normalScale) material.normalScale.set(0.9, 0.9);
+      material.roughness = 0.88;
+      material.envMapIntensity = 0.35;
+    }
     material.roughnessMap = null; material.metalnessMap = null;
     material.metalness = 0;
-    material.roughness = 0.88;
-    material.envMapIntensity = 0.35;
   }
   function texturaCanvas(largura, altura, desenhar, repX, repY) {
     const c = document.createElement('canvas'); c.width = largura; c.height = altura;
@@ -1193,13 +1202,37 @@ export function iniciarRua3D(opcoes) {
             ${qual === 'homem' ? `
             float mascaraPele = 1.0 - smoothstep(0.60, 0.70, diffuseColor.a);
             diffuseColor.rgb = mix(c, c * tomPele, mascaraPele);
-            // Tênis dele por posição na pose base. A POSITION do GLB web
-            // é quantizada/normalizada: x/z x0,900 e y de -1..1 -> 0..1,8 m.
-            // Laranja vivo no cabedal, laterais, calcanhar e biqueira;
-            // branco só na sola fina e numa faixa estreita da entressola.
+            // A POSITION do GLB web é quantizada/normalizada:
+            // x/z x0,900 e y de -1..1 -> 0..1,8 m.
             vec3 pLocal = vec3(vPosicaoLocal.x * 0.900,
                                (vPosicaoLocal.y + 1.0) * 0.900,
                                vPosicaoLocal.z * 0.900);
+            // listras v4: roupa achatada NO SHADER. Os risquinhos
+            // claros sao costura do atlas sobrevivendo na textura;
+            // classificar por cor+posicao e pintar cor solida mata
+            // o salpicado independente da textura. Pele (alfa 128)
+            // protegida pela mascara; cabelo acima de 1,45 fora.
+            if (mascaraPele < 0.5) {
+              vec3 azulCamiseta = vec3(0.004, 0.095, 0.630);
+              vec3 marinhoShorts = vec3(0.007, 0.012, 0.043);
+              float ehAzul = step(0.25, c.b) * step(c.r * 3.0, c.b);
+              float ehMarinho = step(0.015, c.b) * (1.0 - step(0.25, c.b)) *
+                                step(c.r * 1.6, c.b);
+              // risco claro de costura no tronco/pernas: claro e
+              // dessaturado, fora da pele -> repinta pela altura
+              float riscoClaro = step(0.35, c.r) *
+                (1.0 - step(0.35, abs(c.r - c.b))) *
+                step(0.45, pLocal.y) * (1.0 - step(1.45, pLocal.y)) *
+                (1.0 - step(0.38, abs(pLocal.x)));
+              float sombraSuave = clamp(0.92 + c.b * 0.12, 0.92, 1.05);
+              if (ehAzul > 0.5 || (riscoClaro > 0.5 && pLocal.y > 0.92))
+                diffuseColor.rgb = azulCamiseta * sombraSuave;
+              else if (ehMarinho > 0.5 || riscoClaro > 0.5)
+                diffuseColor.rgb = marinhoShorts * clamp(sombraSuave, 0.92, 1.0);
+            }
+            // Tênis dele por posição na pose base.
+            // Laranja vivo no cabedal, laterais, calcanhar e biqueira;
+            // branco só na sola fina e numa faixa estreita da entressola.
             float noPe = step(0.108, abs(pLocal.x)) *
                          (1.0 - step(0.272, abs(pLocal.x))) *
                          step(-0.135, pLocal.z) *
@@ -1225,7 +1258,10 @@ export function iniciarRua3D(opcoes) {
                                step(0.075, pLocal.z) * step(0.011, pLocal.y);
               float cabedal = max(max(cima, calcanhar),
                                   max(lateralSuperior, biqueira));
-              tenis = mix(branco, tenis, cabedal);
+              // listras v4: antes o padrao era branco e so o cabedal
+              // virava laranja — pe levantado mostrava a sola inteira
+              // branca, parecendo tenis branco. Agora o padrao e
+              // laranja; branco so nas faixas de sola/entressola abaixo.
               float faixaLateral = smoothstep(0.45, 0.75, abs(nLocal.x)) *
                 smoothstep(0.040, 0.046, pLocal.y) *
                 (1.0 - smoothstep(0.054, 0.062, pLocal.y)) *
@@ -1333,14 +1369,14 @@ export function iniciarRua3D(opcoes) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  loader.load('../modelo3d/assets/man-base-web.glb?v=3', (gltf) => {
+  loader.load('../modelo3d/assets/man-base-web.glb?v=4', (gltf) => {
     const modeloHomem = gltf.scene;
     modeloHomem.position.x = X_PERSONAGEM; // faixa livre dele, câmera atrás estilo GTA
     modeloHomem.traverse((o) => {
       if (o.isMesh || o.isSkinnedMesh) {
         prepararMaterialPele(o.material, 'homem');
         aplicarTexturaPersonagem(o.material, 'homem');
-        o.castShadow = true; o.frustumCulled = false;
+        o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
       }
     });
     scene.add(modeloHomem);
