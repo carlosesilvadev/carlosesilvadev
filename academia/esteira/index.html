@@ -23,6 +23,8 @@
     --text:#141c28; --dim:#4e5d73; --border:#d4deef;
     --accent:#2b5ce6; --on-accent:#ffffff; --brand:#4a7dff; --petrol:#30455a;
     --amber:#b45309; --amber-bg:#fef3c7; --terra:#c2410c; --blue:#0e7490;
+    --phase-warm:#fbbf24; --on-phase-warm:#2e1f00;
+    --on-phase-fast:#ffffff; --on-phase-slow:#ffffff;
     --done:#15803d; --on-done:#ffffff;
     --shadow:0 1px 3px rgba(20,35,64,.12); --radius:18px;
   }
@@ -31,6 +33,7 @@
       --text:#edf3ff; --dim:#a9bcd6; --border:#263d5c;
       --accent:#6ea8ff; --on-accent:#071426; --brand:#4a7dff; --petrol:#30455a;
       --amber:#fbbf24; --amber-bg:#2e2410; --terra:#fb923c; --blue:#22d3ee;
+      --on-phase-fast:#2b1200; --on-phase-slow:#06202b;
       --done:#4ade80; --on-done:#052e12;
       --shadow:0 1px 3px rgba(0,0,0,.35);
   }
@@ -40,6 +43,7 @@
       --text:#edf3ff; --dim:#a9bcd6; --border:#263d5c;
       --accent:#6ea8ff; --on-accent:#071426; --brand:#4a7dff; --petrol:#30455a;
       --amber:#fbbf24; --amber-bg:#2e2410; --terra:#fb923c; --blue:#22d3ee;
+      --on-phase-fast:#2b1200; --on-phase-slow:#06202b;
       --done:#4ade80; --on-done:#052e12;
       --shadow:0 1px 3px rgba(0,0,0,.35);
     }
@@ -96,7 +100,9 @@
      vidro e oculto so pelo olho; perfil-rodape-v1: perfil no rodape;
      referencia-v2: contagem gigante e instrucoes; voz-numeros-v2; sem-musica-v1;
      ajustes-icones-minutos-v1: icones nos campos e segundos >=60 em minutos;
-     anel-fonte-v3: fonte do tempo medida no diametro real do anel (JS) */
+     anel-fonte-v3: fonte do tempo medida no diametro real do anel (JS);
+     cores-fase-v1: aquecimento no mesmo amarelo vivo em borda, chip e
+     perfil; botao principal acompanha a cor da fase atual */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -112,10 +118,10 @@
     padding:6px 14px; font-size:15px; font-weight:800;
     background:var(--amber-bg); color:var(--amber);
   }
-  .timer-card.fast .phase-chip{background:var(--terra); color:#fff}
-  .timer-card.slow .phase-chip{background:var(--blue); color:#fff}
-  :root[data-theme="dark"] .timer-card.slow .phase-chip{color:#06202b}
-  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .timer-card.slow .phase-chip{color:#06202b}}
+  /* cores-fase-v1: chip sempre fundo da fase + texto de contraste alto */
+  .timer-card.warmup .phase-chip{background:var(--phase-warm); color:var(--on-phase-warm)}
+  .timer-card.fast .phase-chip{background:var(--terra); color:var(--on-phase-fast)}
+  .timer-card.slow .phase-chip{background:var(--blue); color:var(--on-phase-slow)}
   .timer-card.done .phase-chip{background:var(--done); color:var(--on-done)}
   .timer{
     margin:10px 0 0; font-size:84px; line-height:1; font-weight:800;
@@ -127,8 +133,10 @@
   .next{margin:4px 0 0; font-size:14px; color:var(--dim)}
   .bar{margin-top:18px; height:12px; overflow:hidden; border-radius:999px; background:var(--surface-alt)}
   .bar-fill{height:100%; width:100%; border-radius:999px; background:var(--accent); transform:scaleX(0); transform-origin:left center; transition:transform .5s ease}
+  .timer-card.warmup .bar-fill{background:var(--phase-warm)}
   .timer-card.fast .bar-fill{background:var(--terra)}
   .timer-card.slow .bar-fill{background:var(--blue)}
+  .timer-card.done .bar-fill{background:var(--done)}
   .controls{display:flex; gap:10px; margin-top:20px}
   .btn{
     flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px;
@@ -136,6 +144,14 @@
     font-size:16px; font-weight:700; text-decoration:none;
   }
   .btn-primary{background:var(--accent); color:var(--on-accent)}
+  /* cores-fase-v1: play/pause na cor da fase atual; o azul da marca
+     continua nos demais botoes e elementos do app */
+  #mainBtn{transition:background .3s ease,color .3s ease;
+    box-shadow:0 4px 14px rgba(0,0,0,.28)}
+  .timer-card.warmup #mainBtn{background:var(--phase-warm); color:var(--on-phase-warm)}
+  .timer-card.fast #mainBtn{background:var(--terra); color:var(--on-phase-fast)}
+  .timer-card.slow #mainBtn{background:var(--blue); color:var(--on-phase-slow)}
+  .timer-card.done #mainBtn{background:var(--done); color:var(--on-done)}
   .btn-ghost{background:transparent; color:var(--text); box-shadow:inset 0 0 0 1px var(--border); flex:0 0 auto}
 
   .timer-card{position:relative; overflow:hidden}
@@ -167,6 +183,7 @@
     border:7px solid var(--amber); border-radius:inherit;
     transition:border-color .4s ease;
   }
+  .timer-card.warmup::before{border-color:var(--phase-warm)}
   .timer-card.fast::before{border-color:var(--terra)}
   .timer-card.slow::before{border-color:var(--blue)}
   .timer-card.done::before{border-color:var(--done)}
@@ -178,6 +195,7 @@
   .timer-card.has-scene .ring-bg{stroke:rgba(255,255,255,.35)}
   .ring-fg{fill:none; stroke:var(--amber); stroke-width:11; stroke-linecap:round;
     stroke-dasharray:553; stroke-dashoffset:0; transition:stroke .4s ease}
+  .timer-card.warmup .ring-fg{stroke:var(--phase-warm)}
   .timer-card.fast .ring-fg{stroke:var(--terra)}
   .timer-card.slow .ring-fg{stroke:var(--blue)}
   .timer-card.done .ring-fg{stroke:var(--done)}
@@ -526,7 +544,10 @@
      basis/min-width zero -- com largura fixa + min-width, a partir de
      ~37 rodadas os blocos vazavam pra fora do card. */
   .profile-seg{flex:1 1 0; min-width:0; border-radius:5px 5px 3px 3px; opacity:.48}
-  .profile-seg.warmup{background:#f59e0b}.profile-seg.slow{background:#38bdf8}
+  /* cores-fase-v1: aquecimento no mesmo amarelo vivo da borda/chip,
+     sem a opacidade que deixava o bloco dourado apagado */
+  .profile-seg.warmup{background:var(--phase-warm); opacity:1}
+  .profile-seg.slow{background:#38bdf8}
   .profile-seg.fast{background:#fb4d5d}.profile-seg.cont{background:#38bdf8}
   .profile-seg.incl{background:#a78bfa}.profile-seg.done{opacity:1}
   .profile-marker{position:absolute; left:var(--profile-pad); top:2px; bottom:2px; width:3px; margin-left:-1px;
@@ -3140,7 +3161,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=22").then(function (mod) {
+    import("./rua3d.js?v=23").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
