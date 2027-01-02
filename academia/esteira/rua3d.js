@@ -76,18 +76,24 @@ export function iniciarRua3D(opcoes) {
     // (ceu azul, horizonte quente, sol baixo, chao esverdeado) virando
     // environment via PMREM uma unica vez. Custo por quadro: zero alem
     // da amostragem que os materiais PBR ja faziam com o RoomEnvironment.
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; // referencia-v1: IBL mais detalhado, custo unico
     const g = c.getContext('2d');
-    const grad = g.createLinearGradient(0, 0, 0, 128);
+    const grad = g.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, '#2a5fa8'); grad.addColorStop(0.42, '#7fb0dd');
     grad.addColorStop(0.55, '#f7d9a8'); grad.addColorStop(0.62, '#e8b57e');
     grad.addColorStop(0.68, '#7d8f57'); grad.addColorStop(1, '#4c5c38');
-    g.fillStyle = grad; g.fillRect(0, 0, 256, 128);
-    const solGrad = g.createRadialGradient(178, 62, 1, 178, 62, 42);
+    g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
+    // faixas finas de nuvem no horizonte: detalhe barato no reflexo
+    for (let i = 0; i < 46; i++) {
+      const y = 58 + Math.random() * 62, w = 34 + Math.random() * 110;
+      g.fillStyle = 'rgba(255,246,230,' + (0.05 + Math.random() * 0.13) + ')';
+      g.beginPath(); g.ellipse(Math.random() * 512, y, w, 3 + Math.random() * 6, 0, 0, 7); g.fill();
+    }
+    const solGrad = g.createRadialGradient(356, 124, 2, 356, 124, 84);
     solGrad.addColorStop(0, 'rgba(255,252,235,1)');
     solGrad.addColorStop(0.18, 'rgba(255,220,150,.95)');
     solGrad.addColorStop(1, 'rgba(255,180,90,0)');
-    g.fillStyle = solGrad; g.fillRect(120, 8, 116, 108);
+    g.fillStyle = solGrad; g.fillRect(240, 16, 232, 216);
     const texCeu = new THREE.CanvasTexture(c);
     texCeu.mapping = THREE.EquirectangularReflectionMapping;
     texCeu.colorSpace = THREE.SRGBColorSpace;
@@ -109,6 +115,8 @@ export function iniciarRua3D(opcoes) {
     fragmentShader: 'uniform vec3 topo; uniform vec3 base; uniform vec3 solDir; varying vec3 vP;' +
       'void main(){ vec3 d = normalize(vP); float h = clamp(d.y * 1.55 + 0.22, 0.0, 1.0);' +
       ' vec3 cor = mix(base, topo, pow(h, 0.82)); float s = max(dot(d, solDir), 0.0);' +
+      ' float nuvem = smoothstep(0.72, 0.96, sin(d.x * 22.0 + d.y * 34.0) * 0.5 + sin(d.z * 17.0 - d.y * 21.0) * 0.5);' +
+      ' cor = mix(cor, vec3(1.0, 0.97, 0.92), nuvem * smoothstep(0.02, 0.28, d.y) * 0.16);' +
       ' cor += vec3(1.0, 0.88, 0.62) * (pow(s, 600.0) * 2.6 + pow(s, 90.0) * 0.55 + pow(s, 10.0) * 0.20);' +
       ' gl_FragColor = vec4(cor, 1.0); }'
   }));
@@ -219,37 +227,39 @@ export function iniciarRua3D(opcoes) {
         1 + Math.random() * tamanho, 1 + Math.random() * tamanho);
     }
   }
-  const texAsfalto = texturaCanvas(512, 512, (g, w, h) => {
+  const texAsfalto = texturaCanvas(1024, 1024, (g, w, h) => { // referencia-v1: detalhe fino de agregado
     g.fillStyle = '#34383d'; g.fillRect(0, 0, w, h);
-    ruido(g, w, h, 17000, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.20)', 'rgba(150,160,170,.13)'], 2.4);
+    ruido(g, w, h, 52000, ['rgba(255,255,255,.10)', 'rgba(0,0,0,.20)', 'rgba(150,160,170,.13)'], 2.4);
     // remendos e rachaduras discretos
     g.fillStyle = 'rgba(18,20,23,.13)';
-    g.fillRect(42, 318, 150, 72); g.fillRect(350, 92, 96, 54);
-    g.strokeStyle = 'rgba(12,13,15,.42)'; g.lineWidth = 2;
-    for (const [x, y] of [[88, 70], [408, 360], [300, 210]]) {
+    g.fillRect(84, 636, 300, 144); g.fillRect(700, 184, 192, 108);
+    g.strokeStyle = 'rgba(12,13,15,.42)'; g.lineWidth = 3;
+    for (const [x, y] of [[176, 140], [816, 720], [600, 420]]) {
       g.beginPath(); g.moveTo(x, y);
-      g.lineTo(x + 24, y + 38); g.lineTo(x + 12, y + 76); g.lineTo(x + 42, y + 118); g.stroke();
+      g.lineTo(x + 48, y + 76); g.lineTo(x + 24, y + 152); g.lineTo(x + 84, y + 236); g.stroke();
     }
     // pedrinhas claras, desgaste nas trilhas dos pneus e remendo de piche
-    ruido(g, w, h, 2600, ['rgba(210,215,220,.28)', 'rgba(120,128,136,.30)'], 1.4);
+    ruido(g, w, h, 9000, ['rgba(210,215,220,.28)', 'rgba(120,128,136,.30)'], 1.4);
     g.fillStyle = 'rgba(255,255,255,.045)';
-    g.fillRect(96, 0, 74, h); g.fillRect(w - 170, 0, 74, h);
-    g.strokeStyle = 'rgba(10,11,13,.55)'; g.lineWidth = 9;
-    g.beginPath(); g.moveTo(30, 470); g.bezierCurveTo(180, 420, 320, 500, 500, 440); g.stroke();
+    g.fillRect(192, 0, 148, h); g.fillRect(w - 340, 0, 148, h);
+    g.strokeStyle = 'rgba(10,11,13,.55)'; g.lineWidth = 16;
+    g.beginPath(); g.moveTo(60, 940); g.bezierCurveTo(360, 840, 640, 1000, 1000, 880); g.stroke();
     // linhas de bordo junto ao meio-fio, limite branco das faixas de
     // estacionamento (x = +-2,0 m -> px 121/391) e faixa central amarela
     g.fillStyle = 'rgba(238,240,235,.88)';
-    g.fillRect(8, 0, 6, h); g.fillRect(w - 14, 0, 6, h);
-    g.fillRect(118, 0, 6, h); g.fillRect(388, 0, 6, h);
+    g.fillRect(16, 0, 11, h); g.fillRect(w - 27, 0, 11, h);
+    g.fillRect(236, 0, 11, h); g.fillRect(776, 0, 11, h);
     g.fillStyle = '#e8b93e';
-    g.fillRect(w / 2 - 13, 22, 7, 178); g.fillRect(w / 2 + 6, 22, 7, 178);
-    g.fillRect(w / 2 - 13, 330, 7, 150); g.fillRect(w / 2 + 6, 330, 7, 150);
+    g.fillRect(w / 2 - 26, 44, 14, 356); g.fillRect(w / 2 + 12, 44, 14, 356);
+    g.fillRect(w / 2 - 26, 660, 14, 300); g.fillRect(w / 2 + 12, 660, 14, 300);
+    // desgaste sobre a pintura: a faixa nao parece adesivo novo
+    ruido(g, w, h, 5200, ['rgba(40,42,46,.20)', 'rgba(255,255,255,.08)'], 2);
   }, 1, 1);
 
-  const texConcreto = texturaCanvas(256, 256, (g, w, h) => {
+  const texConcreto = texturaCanvas(512, 512, (g, w, h) => {
     g.fillStyle = '#b8b4aa'; g.fillRect(0, 0, w, h);
-    ruido(g, w, h, 4200, ['rgba(255,255,255,.13)', 'rgba(70,68,60,.16)', 'rgba(130,128,118,.18)'], 2);
-    for (let i = 0; i < 9; i++) { // manchas de umidade e sujeira
+    ruido(g, w, h, 15000, ['rgba(255,255,255,.13)', 'rgba(70,68,60,.16)', 'rgba(130,128,118,.18)'], 2);
+    for (let i = 0; i < 18; i++) { // manchas de umidade e sujeira
       const x = Math.random() * w, y = Math.random() * h, r = 18 + Math.random() * 46;
       const grad = g.createRadialGradient(x, y, 2, x, y, r);
       grad.addColorStop(0, 'rgba(88,86,76,.20)'); grad.addColorStop(1, 'rgba(88,86,76,0)');
@@ -270,14 +280,14 @@ export function iniciarRua3D(opcoes) {
     }
     ruido(g, w, h, 1800, ['rgba(255,220,190,.10)', 'rgba(40,20,12,.14)'], 2);
   }, 4, 1);
-  const texGrama = texturaCanvas(256, 256, (g, w, h) => {
+  const texGrama = texturaCanvas(512, 512, (g, w, h) => {
     g.fillStyle = '#5d9b45'; g.fillRect(0, 0, w, h);
-    ruido(g, w, h, 7000, ['rgba(35,95,35,.30)', 'rgba(145,205,90,.24)', 'rgba(80,140,55,.28)'], 2.5);
+    ruido(g, w, h, 24000, ['rgba(35,95,35,.30)', 'rgba(145,205,90,.24)', 'rgba(80,140,55,.28)'], 2.5);
     g.lineWidth = 1.4; // lâminas de grama
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 9000; i++) {
       const x = Math.random() * w, y = Math.random() * h;
       g.strokeStyle = ['rgba(30,90,32,.5)', 'rgba(150,215,95,.45)', 'rgba(95,160,60,.5)'][i % 3];
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() * 4 - 2), y - 3 - Math.random() * 5); g.stroke();
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() * 6 - 3), y - 5 - Math.random() * 9); g.stroke();
     }
   }, 1, 1);
 
@@ -495,7 +505,7 @@ export function iniciarRua3D(opcoes) {
   }
   criarFita(
     [{ a: -3.8, y: 0, u: 0 }, { a: 3.8, y: 0, u: 1 }],
-    new THREE.MeshStandardMaterial({ map: texAsfalto, roughnessMap: texAsfalto, roughness: 1.45, metalness: 0.0, envMapIntensity: 1.15 }),
+    new THREE.MeshStandardMaterial({ map: texAsfalto, roughnessMap: texAsfalto, bumpMap: texAsfalto, bumpScale: .6, roughness: 1.45, metalness: 0.0, envMapIntensity: 1.15 }),
     6, texAsfalto);
   const texConcretoCalcada = texConcreto.clone();
   texConcretoCalcada.needsUpdate = true;
@@ -507,10 +517,10 @@ export function iniciarRua3D(opcoes) {
        { a: lado * 20, y: -0.015, u: 6.6 }, { a: lado * 31, y: -0.015, u: 11.8 }];
     if (lado < 0) { calcada.reverse(); grama.reverse(); }
     criarFita(calcada,
-      new THREE.MeshStandardMaterial({ map: texConcretoCalcada, roughnessMap: texConcretoCalcada, roughness: 1.25, envMapIntensity: 0.55 }),
+      new THREE.MeshStandardMaterial({ map: texConcretoCalcada, roughnessMap: texConcretoCalcada, bumpMap: texConcretoCalcada, bumpScale: .35, roughness: 1.25, envMapIntensity: 0.55 }),
       3, texConcretoCalcada);
     criarFita(grama,
-      new THREE.MeshStandardMaterial({ map: texGrama, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ map: texGrama, bumpMap: texGrama, bumpScale: .45, roughness: 1 }),
       3, texGrama);
   }
   function atualizarFitas() {

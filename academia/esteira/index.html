@@ -90,6 +90,7 @@
   }
   .timer-card{margin-top:14px; padding:22px 18px; text-align:center; transition:background .4s ease}
   /* modos-v1: seletor em pilula acima do cronometro */
+  /* referencia-v1: contagem gigante, HUD superior, perfil, musica e instrucoes */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -479,6 +480,68 @@
   .timer-card.metrics-hidden .hr-fixed{opacity:0 !important; pointer-events:none !important}
 
 
+  /* referencia-v1: HUD superior, instrucoes, contagem gigante e perfil */
+  .top-hud{position:absolute; left:50%; transform:translateX(-50%);
+    top:calc(max(14px, env(safe-area-inset-top)) + 68px); z-index:5;
+    display:none; gap:8px; width:min(94%,560px); pointer-events:none}
+  .timer-card.immersive .top-hud{display:flex}
+  .timer-card.metrics-hidden .top-hud{opacity:0}
+  .top-hud .hud-card{flex:1 1 0; min-width:0; text-align:center; color:#fff;
+    background:rgba(10,22,42,.62); border-radius:16px; padding:7px 4px 6px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+  .timer-card.scene-rua3d .top-hud .hud-card{background:rgba(10,22,42,.78)}
+  .hud-val{display:block; font-size:21px; font-weight:900; line-height:1.05;
+    font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .hud-lab{display:block; font-size:10px; font-weight:700; letter-spacing:.04em;
+    text-transform:uppercase; opacity:.82; white-space:nowrap}
+  .instruction{position:absolute; left:50%; top:22%; transform:translate(-50%,-8px);
+    z-index:6; width:max-content; max-width:min(90%,480px); box-sizing:border-box;
+    text-align:center; color:#fff; background:rgba(10,22,42,.68);
+    border-radius:20px; padding:12px 20px; font-size:19px; font-weight:800; line-height:1.3;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 12px 32px rgba(0,0,0,.32);
+    opacity:0; pointer-events:none; transition:opacity .3s ease, transform .3s ease}
+  .instruction.show{opacity:1; transform:translate(-50%,0)}
+  .timer-card.immersive .instruction{top:calc(max(14px, env(safe-area-inset-top)) + 132px); font-size:21px}
+  .instruction small{display:block; font-size:13px; font-weight:700; opacity:.86; margin-top:2px}
+  .big-count{position:absolute; inset:0; z-index:8; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; pointer-events:none; opacity:0}
+  .big-count.show{opacity:1}
+  .big-count .big-num{font-size:min(46vw,240px); font-weight:900; line-height:.95; color:#fff;
+    font-variant-numeric:tabular-nums; text-shadow:0 10px 44px rgba(0,0,0,.55), 0 2px 0 rgba(43,92,230,.75)}
+  .big-count .big-lab{font-size:clamp(18px,5vw,30px); font-weight:900; color:#fff;
+    letter-spacing:.06em; text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,.6)}
+  .big-count.pop .big-num{animation:bigPop .92s cubic-bezier(.2,1.4,.3,1) both}
+  @keyframes bigPop{0%{transform:scale(1.45); opacity:0}18%{transform:scale(1); opacity:1}
+    78%{transform:scale(.98); opacity:1}100%{transform:scale(.94); opacity:0}}
+  .profile-wrap{width:min(94%,720px); margin:10px auto 0}
+  .timer-card.immersive .profile-wrap{margin-top:8px}
+  .profile-bar{position:relative; display:flex; align-items:flex-end; gap:2px; height:42px;
+    padding:5px 6px; box-sizing:border-box; border-radius:14px;
+    background:rgba(10,22,42,.42); box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+  .timer-card:not(.has-scene):not(.immersive) .profile-bar{background:var(--surface-alt);
+    box-shadow:inset 0 0 0 1px var(--border)}
+  .profile-seg{flex:0 0 auto; min-width:2px; border-radius:5px 5px 3px 3px; opacity:.48}
+  .profile-seg.warmup{background:#f59e0b}.profile-seg.slow{background:#38bdf8}
+  .profile-seg.fast{background:#fb4d5d}.profile-seg.cont{background:#38bdf8}
+  .profile-seg.incl{background:#a78bfa}.profile-seg.done{opacity:1}
+  .profile-marker{position:absolute; top:2px; bottom:2px; width:3px; margin-left:-1px;
+    border-radius:99px; background:#fff; box-shadow:0 0 0 1px rgba(10,22,42,.45), 0 0 12px rgba(255,255,255,.8);
+    transform:translateX(0); will-change:transform; pointer-events:none}
+  .profile-lab{display:flex; justify-content:space-between; gap:12px; margin-top:4px;
+    font-size:11px; font-weight:700; color:var(--dim)}
+  .timer-card.has-scene .profile-lab,.timer-card.immersive .profile-lab{color:rgba(255,255,255,.88);
+    text-shadow:0 1px 8px rgba(0,0,0,.55)}
+  @media (max-height:500px){
+    .top-hud{top:calc(max(8px, env(safe-area-inset-top)) + 58px)}
+    .hud-val{font-size:17px}.top-hud .hud-card{padding:5px 3px}
+    .timer-card.immersive .instruction{top:calc(max(8px, env(safe-area-inset-top)) + 108px); font-size:17px; padding:9px 16px}
+    .profile-bar{height:30px}.big-count .big-num{font-size:min(38vh,190px)}
+    /* paisagem baixa: perfil substitui a barra simples e ganha o espaco */
+    .timer-card.immersive .bar{display:none}
+    .timer-card.immersive .profile-lab{display:none}
+    .timer-card.immersive .ringbox{width:min(132px,30vh)}
+  }
+
   .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
     padding:6px 12px; border-radius:999px; font:inherit; font-size:13px; font-weight:800;
     min-height:44px; cursor:pointer; border:0; position:relative; z-index:8; pointer-events:auto;
@@ -746,6 +809,13 @@
         <span><span class="m-val" id="metricHrVal">--</span><span class="m-lab" id="metricHrLab">F.C. bpm</span></span>
       </button>
     </div>
+    <div class="top-hud" id="topHud" aria-label="Resumo do treino">
+      <div class="hud-card"><span class="hud-val" id="hudRemaining">0:00</span><span class="hud-lab">restante total</span></div>
+      <div class="hud-card"><span class="hud-val" id="hudPhase">Pronto</span><span class="hud-lab">fase atual</span></div>
+      <div class="hud-card"><span class="hud-val" id="hudSpeed">--</span><span class="hud-lab" id="hudSpeedLab">velocidade</span></div>
+    </div>
+    <div class="instruction" id="instruction" aria-live="polite"></div>
+    <div class="big-count" id="bigCount" aria-live="polite"><div class="big-num" id="bigCountNum">3</div><div class="big-lab" id="bigCountLab">Prepare-se</div></div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
     <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <div class="hr-fixed"><span class="fc-pill" id="fcLabel" hidden></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar acessório de frequência cardíaca">♥ Conectar acessório de FC</button></div>
@@ -762,6 +832,10 @@
     <p class="next" id="nextLabel"></p>
     <div class="bar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="0" aria-label="Progresso do treino">
       <div class="bar-fill" id="progressFill"></div>
+    </div>
+    <div class="profile-wrap" aria-label="Perfil do treino">
+      <div class="profile-bar" id="profileBar"><div class="profile-marker" id="profileMarker"></div></div>
+      <div class="profile-lab"><span id="profileStart">Início</span><span id="profileMid">Perfil do treino</span><span id="profileEnd">Fim</span></div>
     </div>
     <div class="controls">
       <button type="button" class="btn btn-primary icon-btn" id="mainBtn" aria-label="Iniciar treino" title="Iniciar treino"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
@@ -1590,6 +1664,138 @@
     return done + cur;
   }
 
+  // referencia-v1: HUD superior + instrucoes + contagem gigante + perfil.
+  // Adaptado da referencia de ciclismo indoor sem copiar layout/assets:
+  // identidade azul/glass da Esteira, numeros legiveis de longe.
+  function currentSpeedKmh() {
+    var phase = phases[phaseIdx];
+    if (settings.mode === "continuo") return settings.contKmh;
+    if (settings.mode === "inclinada") return settings.inclKmh;
+    if (!phase) return settings.walkKmh;
+    return phase.kind === "fast" ? settings.fastKmh : settings.walkKmh;
+  }
+  function phaseInstruction(phase) {
+    var tg = fcTargets();
+    if (!phase) return { main: "Treino concluído", sub: "Desacelera aos poucos e respira" };
+    if (settings.mode === "continuo")
+      return { main: "Mantenha " + fmtKmh(settings.contKmh) + " km/h",
+               sub: "Ritmo constante · FC " + tg.recLo + "–" + tg.recHi + " bpm" };
+    if (settings.mode === "inclinada")
+      return { main: "Ajuste pra " + fmtKmh(settings.inclKmh) + " km/h · " + fmtKmh(settings.inclPct) + "%",
+               sub: "Velocidade e inclinação no painel · FC " + tg.recLo + "–" + tg.recHi + " bpm" };
+    if (phase.kind === "warmup")
+      return { main: "Aquecimento leve", sub: "Sobe o ritmo aos poucos · FC até " + tg.recHi + " bpm" };
+    if (phase.kind === "fast")
+      return { main: "Ajuste pra " + fmtKmh(settings.fastKmh) + " km/h",
+               sub: "Rodada " + phase.round + " de " + settings.rounds + " · FC " + tg.runLo + "–" + tg.runHi + " bpm" };
+    return { main: "Volta pra " + fmtKmh(settings.walkKmh) + " km/h",
+             sub: "Recupera a respiração · FC " + tg.recLo + "–" + tg.recHi + " bpm" };
+  }
+  var instructionTimer = null;
+  function showInstruction(main, sub, ms) {
+    var el = document.getElementById("instruction");
+    if (!el) return;
+    el.innerHTML = "";
+    el.appendChild(document.createTextNode(main));
+    if (sub) { var sm = document.createElement("small"); sm.textContent = sub; el.appendChild(sm); }
+    el.classList.add("show");
+    if (instructionTimer) clearTimeout(instructionTimer);
+    instructionTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 3600);
+  }
+  function showPhaseInstruction(ms) {
+    var ins = phaseInstruction(phases[phaseIdx]);
+    showInstruction(ins.main, ins.sub, ms);
+  }
+  var bigCountTimer = null;
+  function showBigCount(num, label, ms) {
+    var el = document.getElementById("bigCount");
+    if (!el) return;
+    document.getElementById("bigCountNum").textContent = num;
+    document.getElementById("bigCountLab").textContent = label || "";
+    el.classList.remove("show", "pop");
+    void el.offsetWidth; // reinicia a animacao a cada segundo
+    el.classList.add("show", "pop");
+    if (bigCountTimer) clearTimeout(bigCountTimer);
+    bigCountTimer = setTimeout(function () { el.classList.remove("show", "pop"); }, ms || 980);
+  }
+  function hideBigCount() {
+    var el = document.getElementById("bigCount");
+    if (el) el.classList.remove("show", "pop");
+    if (bigCountTimer) clearTimeout(bigCountTimer);
+  }
+  function updateTopHud() {
+    var rem = document.getElementById("hudRemaining");
+    if (!rem) return;
+    var total = totalSeconds();
+    var left = state === "done" ? 0 : Math.max(0, total - elapsedSeconds());
+    rem.textContent = fmt(left);
+    var phase = phases[phaseIdx];
+    document.getElementById("hudPhase").textContent = state === "done" ? "Concluído"
+      : state === "countdown" ? "Prepare-se"
+      : state === "paused" ? "Pausado"
+      : phase ? phase.label : "Pronto";
+    document.getElementById("hudSpeed").textContent = fmtKmh(currentSpeedKmh()) + " km/h";
+    document.getElementById("hudSpeedLab").textContent = settings.mode === "inclinada"
+      ? "velocidade · " + fmtKmh(settings.inclPct) + "%" : "velocidade alvo";
+  }
+  var profileSignature = "";
+  function profileSegments() {
+    if (settings.mode === "continuo") {
+      var n = Math.max(6, Math.min(30, Math.round(settings.contMin / 2)));
+      var h = Math.max(.38, Math.min(1, settings.contKmh / 12));
+      return Array.from({ length: n }, function () {
+        return { seconds: settings.contMin * 60 / n, height: h, cls: "cont" };
+      });
+    }
+    if (settings.mode === "inclinada") {
+      var m = Math.max(6, Math.min(30, Math.round(settings.inclMin / 2)));
+      var hi = Math.max(.42, Math.min(1, .35 + settings.inclPct / 18));
+      return Array.from({ length: m }, function () {
+        return { seconds: settings.inclMin * 60 / m, height: hi, cls: "incl" };
+      });
+    }
+    return phases.map(function (p) {
+      return { seconds: p.seconds, cls: p.kind,
+               height: p.kind === "fast" ? 1 : p.kind === "warmup" ? .42 : .58 };
+    });
+  }
+  function updateProfile() {
+    var bar = document.getElementById("profileBar");
+    if (!bar) return;
+    var sig = [settings.mode, settings.warmup, settings.rounds, settings.fast, settings.slow,
+               settings.contMin, settings.contKmh, settings.inclMin, settings.inclPct].join("|");
+    var segs = profileSegments();
+    var total = segs.reduce(function (a, x) { return a + x.seconds; }, 0) || 1;
+    if (sig !== profileSignature) {
+      profileSignature = sig;
+      bar.querySelectorAll(".profile-seg").forEach(function (el) { el.remove(); });
+      var marker = document.getElementById("profileMarker");
+      segs.forEach(function (seg) {
+        var el = document.createElement("div");
+        el.className = "profile-seg " + seg.cls;
+        el.style.width = "calc(" + (seg.seconds / total * 100) + "% - 2px)";
+        el.style.height = Math.round(seg.height * 100) + "%";
+        bar.insertBefore(el, marker);
+      });
+      document.getElementById("profileMid").textContent = settings.mode === "hiit"
+        ? settings.rounds + " rodadas · perfil de intervalos"
+        : modeName(settings.mode) + " · perfil do treino";
+      document.getElementById("profileEnd").textContent = fmt(total);
+    }
+    var elapsed = state === "done" ? total : Math.min(total, elapsedSeconds());
+    var frac = total ? elapsed / total : 0;
+    var markerEl = document.getElementById("profileMarker");
+    if (markerEl) markerEl.style.transform =
+      "translateX(" + (frac * Math.max(0, bar.clientWidth - 12)) + "px)";
+    var acc = 0;
+    bar.querySelectorAll(".profile-seg").forEach(function (el, i) {
+      acc += segs[i] ? segs[i].seconds : 0;
+      el.classList.toggle("done", elapsed >= acc - .5 || state === "done");
+      el.style.opacity = state === "running" && elapsed < acc && elapsed >= acc - (segs[i] ? segs[i].seconds : 0)
+        ? "1" : "";
+    });
+  }
+
 
 
   // --- Metricas estilo iFIT: calorias estimadas (MET) e tempo, tocaveis ---
@@ -2097,6 +2303,7 @@
     }
     els.timerCard.classList.toggle("pulsing",
       state === "running" && remaining <= 5 && remaining > 0);
+    updateTopHud(); updateProfile();
     var key = [state, phaseIdx, Math.ceil(remaining), scene, immersiveOn, uiVisible].join("|");
     if (!force && key === lastRenderKey) return;
     lastRenderKey = key;
@@ -2113,18 +2320,13 @@
     if (state === "running" && phaseIdx !== lastPhaseIdx) {
       var isFirst = lastPhaseIdx === -1;
       lastPhaseIdx = phaseIdx;
-      if (!isFirst && phase) {
-        showToast(phase.kind === "fast"
-                    ? "🏃 Correndo!" + (settings.fastKmh ? " " + settings.fastKmh + " km/h" : "") + " · FC " + fcTargets().runLo + "–" + fcTargets().runHi
-                    : phase.kind === "slow"
-                      ? "🚶 Caminhando" + (settings.fastKmh ? " " + settings.walkKmh + " km/h" : "") + " · FC " + fcTargets().recLo + "–" + fcTargets().recHi
-                      : "🔥 " + phase.label);
-      }
+      if (!isFirst && phase) showPhaseInstruction(4200);
     }
     if (state === "done" && lastPhaseIdx !== 9999) {
       lastPhaseIdx = 9999;
       recordWorkout();
-      showToast("🎉 Treino concluído!");
+      showBigCount("🎉", "Treino concluído", 2800);
+      showInstruction("Treino concluído", "Desacelera aos poucos e respira", 4200);
     }
     if (state === "idle") lastPhaseIdx = -1;
     if (state === "done") {
@@ -2240,8 +2442,96 @@
       }).catch(function () { voiceAudio.muted = false; voiceAudio.volume = 1; });
     } catch (e) {}
   }
+  // referencia-v1: musica de fundo procedural (WebAudio, sem arquivo
+  // nem licenca). Progressao simples em loop, volume baixo sob a voz
+  // e ducking quando o treinador fala. Liga/desliga no botao de som
+  // unificado; no iPhone respeita o comportamento normal do WebAudio
+  // (chave silenciosa pode silenciar, como o som ambiente da Rua 3D).
+  var musicCtx = null, musicGain = null, musicTimer = null;
+  var musicStep = 0, musicNextAt = 0, musicDuckUntil = 0;
+  var MUSIC_CHORDS = [
+    [110, 164.81, 261.63], [87.31, 174.61, 261.63],
+    [130.81, 196, 261.63], [98, 146.83, 246.94]
+  ]; // Am - F - C - G
+  function ensureMusic() {
+    if (musicCtx) {
+      if (musicCtx.state === "suspended") musicCtx.resume().catch(function () {});
+      return true;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      musicCtx = new AC();
+      var filter = musicCtx.createBiquadFilter();
+      filter.type = "lowpass"; filter.frequency.value = 2400;
+      musicGain = musicCtx.createGain();
+      musicGain.gain.value = 0;
+      musicGain.connect(filter); filter.connect(musicCtx.destination);
+      return true;
+    } catch (e) { musicCtx = null; return false; }
+  }
+  function musicIntensity() {
+    var phase = phases[phaseIdx];
+    if (state === "countdown") return .45;
+    if (settings.mode === "inclinada") return .72;
+    if (settings.mode === "continuo") return settings.contKmh >= 7.5 ? .95 : .68;
+    return phase && phase.kind === "fast" ? 1 : .62;
+  }
+  function musicNote(freq, at, dur, type, vol) {
+    var osc = musicCtx.createOscillator(), g = musicCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + .03);
+    g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+    osc.connect(g); g.connect(musicGain);
+    osc.start(at); osc.stop(at + dur + .05);
+  }
+  function musicSchedule() {
+    if (!musicCtx || !musicGain) return;
+    var stepDur = 60 / 112 / 2; // colcheias a 112 bpm
+    while (musicNextAt < musicCtx.currentTime + .28) {
+      var bar = Math.floor(musicStep / 8) % 4;
+      var pos = musicStep % 8;
+      var chord = MUSIC_CHORDS[bar];
+      var inten = musicIntensity();
+      if (pos === 0) chord.forEach(function (f) {
+        musicNote(f * 2, musicNextAt, stepDur * 8, "triangle", .035 * inten);
+      });
+      if (pos === 0 || pos === 4) musicNote(chord[0], musicNextAt, stepDur * 3.4, "sine", .16 * inten);
+      if (pos % 2 === 0) musicNote(chord[(pos / 2) % 3] * 4, musicNextAt, stepDur * 1.7, "sine", .045 * inten);
+      if (inten > .8 && pos % 2 === 1) musicNote(chord[2] * 6, musicNextAt, stepDur * .7, "triangle", .018);
+      musicStep++;
+      musicNextAt += stepDur;
+    }
+    var target = Date.now() < musicDuckUntil ? .012 : .16;
+    musicGain.gain.setTargetAtTime(target, musicCtx.currentTime, .12);
+  }
+  function startMusic() {
+    if (typeof soundOn !== "undefined" && !soundOn) return;
+    if (!ensureMusic()) return;
+    if (musicCtx.state === "suspended") musicCtx.resume().catch(function () {});
+    if (musicTimer) return;
+    musicStep = 0;
+    musicNextAt = musicCtx.currentTime + .06;
+    musicSchedule();
+    musicTimer = setInterval(musicSchedule, 110);
+  }
+  function stopMusic() {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    if (musicCtx && musicGain)
+      musicGain.gain.setTargetAtTime(0, musicCtx.currentTime, .18);
+  }
+  function duckMusic(ms) {
+    musicDuckUntil = Date.now() + (ms || 1800);
+    if (musicCtx && musicGain)
+      musicGain.gain.setTargetAtTime(.012, musicCtx.currentTime, .05);
+  }
+
+  var voiceSeqToken = 0;
   function speak(text) {
     if (!voiceOn) return;
+    voiceSeqToken++; // fala nova cancela sequencia de fragmentos em curso
+    duckMusic(2200);
     var file = VOICE_FILES[text];
     if (Array.isArray(file)) {
       // saco embaralhado: so repete depois de usar todas (pedido de Carlos)
@@ -2274,6 +2564,7 @@
   }
   function speakTts(text) {
     if (!voiceOn || !("speechSynthesis" in window)) return;
+    duckMusic(2600);
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
@@ -2281,6 +2572,113 @@
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
+  // voz-velocidade-v1: instrucao falada com o numero real dos campos.
+  // Frase montada de fragmentos gravados na mesma voz natural
+  // (prefixo + numero 0-50 + "e meio" + unidade), tocados em fila.
+  // Cobre velocidade em passos de 0,5 ate 50 km/h e inclinacao
+  // inteira ate 50%. Fora disso (ex.: 10,3 km/h digitado), TTS do
+  // aparelho como fallback honesto, com o numero certo na frase.
+  function voiceNumberFile(n) {
+    if (n === 1) return "audio/um.mp3";
+    if (n === 2) return "audio/dois.mp3";
+    if (n === 3) return "audio/tres.mp3";
+    if (n === 10) return null; // "dez" isolado: ver frases especiais abaixo
+    return "audio/num-" + n + ".mp3";
+  }
+  function speedFiles(prefix, kmh) {
+    // prefix: "ajusta" | "mantem"; devolve lista de arquivos ou null
+    if (!(kmh >= 0 && kmh <= 50)) return null;
+    var whole = Math.floor(kmh), half = Math.abs(kmh - whole - .5) < .001;
+    if (!half && Math.abs(kmh - whole) > .001) return null;
+    if (kmh === 10) return ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta") + "-dez-kmh.mp3"];
+    if (kmh === 10.5) return ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta") + "-dez-meio-kmh.mp3"];
+    var files = ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta-pra") + ".mp3"];
+    if (whole === 10) return null; // 10,5 cai no fallback (sem fragmento limpo de "dez")
+    files.push(voiceNumberFile(whole));
+    if (half) files.push("audio/e-meio.mp3");
+    files.push("audio/kmh.mp3");
+    return files;
+  }
+  function inclineFiles(pct) {
+    if (!(pct >= 0 && pct <= 50) || Math.abs(pct - Math.round(pct)) > .001) return null;
+    if (pct === 10) return ["audio/dez-por-cento-inclinacao.mp3"];
+    return [voiceNumberFile(Math.round(pct)), "audio/por-cento.mp3", "audio/de-inclinacao.mp3"];
+  }
+  function coachFile(kind) {
+    // reaproveita o saco embaralhado das frases motivacionais
+    var list = VOICE_FILES[kind === "fast" ? "Correndo!" : "Caminhando!"];
+    var key = kind === "fast" ? "Correndo!" : "Caminhando!";
+    voiceBags[key] = (voiceBags[key] || []).filter(function (f) { return list.indexOf(f) >= 0; });
+    if (!voiceBags[key].length) {
+      voiceBags[key] = list.slice();
+      for (var i = voiceBags[key].length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = voiceBags[key][i]; voiceBags[key][i] = voiceBags[key][j]; voiceBags[key][j] = tmp;
+      }
+    }
+    voiceLast[key] = voiceBags[key].shift();
+    return voiceLast[key];
+  }
+  function speakSequence(files, fallbackText) {
+    if (!voiceOn) return;
+    var token = ++voiceSeqToken;
+    duckMusic(6000);
+    var i = 0;
+    function next() {
+      if (token !== voiceSeqToken || !voiceOn) return;
+      if (i >= files.length) return;
+      duckMusic(2500);
+      try {
+        voiceAudio.pause();
+        voiceAudio.muted = false;
+        voiceAudio.src = files[i++];
+        voiceAudio.onended = next;
+        var pr = voiceAudio.play();
+        if (pr) pr.catch(function () {
+          if (token === voiceSeqToken && fallbackText) speakTts(fallbackText);
+        });
+      } catch (e) { if (fallbackText) speakTts(fallbackText); }
+    }
+    next();
+  }
+  function speakPhaseInstruction(phase, withCoach) {
+    if (!voiceOn || !phase) return;
+    var files = null, fallback = "";
+    if (settings.mode === "continuo") {
+      files = speedFiles("mantem", settings.contKmh);
+      fallback = "Mantenha " + fmtKmh(settings.contKmh) + " quilômetros por hora.";
+    } else if (settings.mode === "inclinada") {
+      var sp = speedFiles("ajusta", settings.inclKmh);
+      var inc = inclineFiles(settings.inclPct);
+      files = sp && inc ? sp.concat(inc) : null;
+      fallback = "Ajusta pra " + fmtKmh(settings.inclKmh) + " quilômetros por hora e " +
+        fmtKmh(settings.inclPct) + " por cento de inclinação.";
+    } else if (phase.kind === "warmup") {
+      files = ["audio/aquecimento-leve.mp3"].concat(speedFiles("ajusta", settings.walkKmh) || []);
+      if (files.length < 2) files = null;
+      fallback = "Aquecimento leve. Ajusta pra " + fmtKmh(settings.walkKmh) + " quilômetros por hora.";
+    } else {
+      var kmh = phase.kind === "fast" ? settings.fastKmh : settings.walkKmh;
+      files = speedFiles("ajusta", kmh);
+      fallback = (phase.kind === "fast" ? "Correndo! " : "Caminhando! ") +
+        "Ajusta pra " + fmtKmh(kmh) + " quilômetros por hora.";
+      if (files && withCoach) files = files.concat([coachFile(phase.kind)]);
+    }
+    if (files && files.every(Boolean)) speakSequence(files, fallback);
+    else speakTts(fallback);
+  }
+  function warmVoiceFragments() {
+    // pre-carrega os fragmentos do treino atual pra troca nao atrasar
+    var files = [];
+    [settings.fastKmh, settings.walkKmh, settings.contKmh, settings.inclKmh].forEach(function (k) {
+      var f = speedFiles("ajusta", k); if (f) files = files.concat(f);
+    });
+    var inc = inclineFiles(settings.inclPct); if (inc) files = files.concat(inc);
+    files.filter(function (f, i) { return files.indexOf(f) === i; }).forEach(function (f) {
+      var a = new Audio(); a.preload = "auto"; a.src = f;
+    });
+  }
+
   // voz e som do video compartilham o mesmo botao (soundBtn)
   var ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
@@ -2357,6 +2755,7 @@
   }
 
   var milestonesSpoken = {};
+  var lastFinalCount = -1;
   function tick() {
     remaining = Math.max(0, (endsAt - Date.now()) / 1000);
     if (settings.mode !== "hiit" && state === "running" && remaining > 0) {
@@ -2369,21 +2768,30 @@
       marks.forEach(function (mk) {
         if (!milestonesSpoken[mk[0]] && totalM > mk[1] + 60 && remaining <= mk[1]) {
           milestonesSpoken[mk[0]] = true;
-          showToast(mk[2]);
-          speak("Caminhando!"); // frase gravada do treinador, sem TTS generico
+          showInstruction(mk[2], phaseInstruction(phases[phaseIdx]).main, 4200);
+          speakSequence(["audio/" + (mk[0] === "metade" ? "metade-treino"
+            : mk[0] === "cinco" ? "faltam-cinco" : "falta-um") + ".mp3"], mk[2]);
           if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
         }
       });
+    }
+    if (state === "running" && phaseIdx === phases.length - 1 && remaining > 0 && remaining <= 5) {
+      var finalN = Math.ceil(remaining);
+      if (finalN !== lastFinalCount) {
+        lastFinalCount = finalN;
+        showBigCount(String(finalN), finalN === 1 ? "Último segundo" : "Segundos finais", 980);
+        if (finalN <= 3) speak(String(finalN));
+      }
     }
     if (remaining <= 0) {
       phaseIdx++;
       beepAndVibrate(phaseIdx >= phases.length ? "done" : phases[phaseIdx].kind);
       if (phaseIdx >= phases.length) speak("Treino concluído!");
-      else if (phases[phaseIdx].kind === "fast") speak("Correndo!");
-      else if (phases[phaseIdx].kind === "slow") speak("Caminhando!");
+      else speakPhaseInstruction(phases[phaseIdx], true);
       if (phaseIdx >= phases.length) {
         state = "done";
         clearInterval(tickTimer); tickTimer = null;
+        stopMusic();
         releaseWakeLock();
         render();
         return;
@@ -2404,14 +2812,15 @@
     // push de trocas so no HIIT; continuo/inclinada sem spam
     if (settings.mode === "hiit") startServerSession();
     else stopServerSession();
-    if (settings.mode === "inclinada" && !inclineReminded) {
+    startMusic();
+    if (!inclineReminded) {
       inclineReminded = true;
-      var pctLembrete = fmtKmh(settings.inclPct);
       setTimeout(function () { // nao atropela o "Vai!" da contagem
         if (state !== "running") return;
-        showToast("⛰️ Inclinação de " + pctLembrete + "% no painel!");
-        speak("Caminhando!");
-        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        showPhaseInstruction(4600);
+        speakPhaseInstruction(phases[phaseIdx], false);
+        if (settings.mode === "inclinada" && navigator.vibrate)
+          navigator.vibrate([200, 100, 200]);
       }, 1400);
     }
     render();
@@ -2420,21 +2829,26 @@
   var countdownTimer = null;
   function startCountdown() {
     hrSamples = []; hrLastAlert = 0;
-    milestonesSpoken = {}; inclineReminded = false;
+    milestonesSpoken = {}; inclineReminded = false; lastFinalCount = -1;
     var n = 3;
     state = "countdown";
     els.mainBtn.innerHTML = ICON_PAUSE;
     els.resetBtn.disabled = false;
-    showToast("Prepare-se… " + n); speak(String(n));
+    startMusic();
+    warmVoiceFragments();
+    showBigCount(String(n), "Prepare-se", 980);
+    showPhaseInstruction(3000);
+    speak(String(n));
     if (navigator.vibrate) navigator.vibrate([80]);
     countdownTimer = setInterval(function () {
       n--;
       if (n > 0) {
-        showToast("Prepare-se… " + n); speak(String(n));
+        showBigCount(String(n), "Prepare-se", 980); speak(String(n));
         if (navigator.vibrate) navigator.vibrate([80]);
       } else {
         clearInterval(countdownTimer); countdownTimer = null;
-        showToast("Vai! 🔥"); speak("Vai!");
+        showBigCount("Vai!", phases[0] ? phases[0].label : "Treino", 980);
+        speak("Vai!");
         if (navigator.vibrate) navigator.vibrate([250]);
         startRunning();
       }
@@ -2442,10 +2856,11 @@
   }
   function cancelCountdown() {
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    hideBigCount(); stopMusic();
   }
 
   els.mainBtn.addEventListener("click", function () {
-    unlockVoice();
+    unlockVoice(); ensureMusic();
     if (scene === "rua3d") { ensureRua3d(); if (rua3d && soundOn) rua3d.setSom(true); }
     if (state === "countdown") {
       cancelCountdown();
@@ -2455,6 +2870,7 @@
       state = "paused";
       remaining = Math.max(0, (endsAt - Date.now()) / 1000);
       clearInterval(tickTimer); tickTimer = null;
+      stopMusic(); hideBigCount();
       releaseWakeLock();
       stopServerSession();
       render();
@@ -2475,6 +2891,7 @@
     phaseIdx = 0;
     remaining = phases.length ? phases[0].seconds : 0;
     clearInterval(tickTimer); tickTimer = null;
+    stopMusic(); hideBigCount();
     releaseWakeLock();
     stopServerSession();
     render();
@@ -2582,7 +2999,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=11").then(function (mod) {
+    import("./rua3d.js?v=12").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
@@ -2741,8 +3158,8 @@
     soundOn = !soundOn;
     voiceOn = soundOn;
     try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
-    if (voiceOn) speak("Voz ativada");
-    else { if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+    if (voiceOn) { speak("Voz ativada"); if (state === "running" || state === "countdown") startMusic(); }
+    else { stopMusic(); voiceSeqToken++; if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
     try { window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
     queueSync("settings");
     syncSoundBtn();
