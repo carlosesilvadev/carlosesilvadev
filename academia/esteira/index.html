@@ -94,7 +94,7 @@
      em qualquer numero de rodadas; anel maior e centrado no espaco livre.
      referencia-v3 perfil-rodape-v4: perfil no rodape de verdade, controles com fade ao toque; perfil-rodape-v2: perfil alinhado aos cards, mesmo
      vidro e oculto so pelo olho; perfil-rodape-v1: perfil no rodape;
-     referencia-v2: contagem gigante, musica e instrucoes; voz-numeros-v2 */
+     referencia-v2: contagem gigante e instrucoes; voz-numeros-v2; sem-musica-v1 */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -656,7 +656,7 @@
     .timer-card.immersive .ringbox .timer{font-size:min(11dvh, 52px)}
     .timer-card.immersive .round{margin-top:2px; font-size:12px}
   }
-  /* anel-fonte-musica-v1: a fonte do tempo escala com o ANEL (cqw),
+  /* anel-fonte-v2: a fonte do tempo escala com o ANEL (cqw),
      nao com a tela -- em paisagem o anel encolhe pela altura e a
      fonte antiga (11dvh) vazava pra fora do circulo (print do
      Carlos). MM:SS tabular ~2,7em; 25cqw = ~68% do diametro,
@@ -2548,113 +2548,12 @@
       }).catch(function () { voiceAudio.muted = false; voiceAudio.volume = 1; });
     } catch (e) {}
   }
-  // referencia-v1 + anel-fonte-musica-v1: musica de fundo procedural
-  // (WebAudio, sem arquivo nem licenca). Progressao simples em loop,
-  // volume sob a voz e ducking quando o treinador fala. Liga/desliga
-  // no botao de som unificado. Carlos nao ouvia: o ganho final era
-  // .16 sobre notas de .03-.16 = pico ~5%, inaudivel no alto-falante.
-  // Agora master .55 (pico ~18%) e duck .1 (abaixa, nao zera).
-  // No iPhone a chave silenciosa (laranja) silencia o WebAudio --
-  // nao da pra furar; avisado na ajuda.
-  var musicCtx = null, musicGain = null, musicTimer = null;
-  var musicStep = 0, musicNextAt = 0, musicDuckUntil = 0;
-  var MUSIC_CHORDS = [
-    [110, 164.81, 261.63], [87.31, 174.61, 261.63],
-    [130.81, 196, 261.63], [98, 146.83, 246.94]
-  ]; // Am - F - C - G
-  function ensureMusic() {
-    if (musicCtx) {
-      if (musicCtx.state === "suspended") musicCtx.resume().catch(function () {});
-      return true;
-    }
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    try {
-      musicCtx = new AC();
-      var filter = musicCtx.createBiquadFilter();
-      filter.type = "lowpass"; filter.frequency.value = 2400;
-      musicGain = musicCtx.createGain();
-      musicGain.gain.value = 0;
-      musicGain.connect(filter); filter.connect(musicCtx.destination);
-      // destrava o contexto dentro do gesto (toque em iniciar/som):
-      // buffer silencioso de 1 amostra + resume imediato
-      var buf = musicCtx.createBuffer(1, 1, 22050);
-      var src = musicCtx.createBufferSource();
-      src.buffer = buf; src.connect(musicCtx.destination); src.start(0);
-      if (musicCtx.state === "suspended") musicCtx.resume().catch(function () {});
-      return true;
-    } catch (e) { musicCtx = null; return false; }
-  }
-  function musicIntensity() {
-    var phase = phases[phaseIdx];
-    if (state === "countdown") return .45;
-    if (settings.mode === "inclinada") return .72;
-    if (settings.mode === "continuo") return settings.contKmh >= 7.5 ? .95 : .68;
-    return phase && phase.kind === "fast" ? 1 : .62;
-  }
-  function musicNote(freq, at, dur, type, vol) {
-    var osc = musicCtx.createOscillator(), g = musicCtx.createGain();
-    osc.type = type; osc.frequency.value = freq;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(vol, at + .03);
-    g.gain.exponentialRampToValueAtTime(.0001, at + dur);
-    osc.connect(g); g.connect(musicGain);
-    osc.start(at); osc.stop(at + dur + .05);
-  }
-  function musicSchedule() {
-    if (!musicCtx || !musicGain) return;
-    // contexto destravou tarde: nao despeja notas atrasadas de uma vez
-    if (musicNextAt < musicCtx.currentTime - .1)
-      musicNextAt = musicCtx.currentTime + .05;
-    var stepDur = 60 / 112 / 2; // colcheias a 112 bpm
-    while (musicNextAt < musicCtx.currentTime + .28) {
-      var bar = Math.floor(musicStep / 8) % 4;
-      var pos = musicStep % 8;
-      var chord = MUSIC_CHORDS[bar];
-      var inten = musicIntensity();
-      if (pos === 0) chord.forEach(function (f) {
-        musicNote(f * 2, musicNextAt, stepDur * 8, "triangle", .035 * inten);
-      });
-      if (pos === 0 || pos === 4) musicNote(chord[0], musicNextAt, stepDur * 3.4, "sine", .16 * inten);
-      if (pos % 2 === 0) musicNote(chord[(pos / 2) % 3] * 4, musicNextAt, stepDur * 1.7, "sine", .045 * inten);
-      if (inten > .8 && pos % 2 === 1) musicNote(chord[2] * 6, musicNextAt, stepDur * .7, "triangle", .018);
-      musicStep++;
-      musicNextAt += stepDur;
-    }
-    var target = Date.now() < musicDuckUntil ? .1 : .55;
-    musicGain.gain.setTargetAtTime(target, musicCtx.currentTime, .12);
-  }
-  function startMusic() {
-    if (typeof soundOn !== "undefined" && !soundOn) return;
-    if (!ensureMusic()) return;
-    if (musicCtx.state === "suspended") {
-      musicCtx.resume().then(function () {
-        if (musicTimer && musicNextAt < musicCtx.currentTime)
-          musicNextAt = musicCtx.currentTime + .05;
-      }).catch(function () {});
-    }
-    if (musicTimer) return;
-    musicStep = 0;
-    musicNextAt = musicCtx.currentTime + .06;
-    musicSchedule();
-    musicTimer = setInterval(musicSchedule, 110);
-  }
-  function stopMusic() {
-    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-    if (musicCtx && musicGain)
-      musicGain.gain.setTargetAtTime(0, musicCtx.currentTime, .18);
-  }
-  function duckMusic(ms) {
-    musicDuckUntil = Date.now() + (ms || 1800);
-    if (musicCtx && musicGain)
-      musicGain.gain.setTargetAtTime(.1, musicCtx.currentTime, .05);
-  }
-
+  /* sem-musica-v1: Carlos tirou a trilha procedural -- musica fica
+     pro Spotify do usuario. Voz natural e som ambiente intactos. */
   var voiceSeqToken = 0;
   function speak(text) {
     if (!voiceOn) return;
     voiceSeqToken++; // fala nova cancela sequencia de fragmentos em curso
-    duckMusic(2200);
     var file = VOICE_FILES[text];
     if (Array.isArray(file)) {
       // saco embaralhado: so repete depois de usar todas (pedido de Carlos)
@@ -2688,7 +2587,6 @@
   }
   function speakTts(text) {
     if (!voiceOn || !("speechSynthesis" in window)) return;
-    duckMusic(2600);
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
@@ -2747,12 +2645,10 @@
   function speakSequence(files, fallbackText) {
     if (!voiceOn) return;
     var token = ++voiceSeqToken;
-    duckMusic(6000);
     var i = 0;
     function next() {
       if (token !== voiceSeqToken || !voiceOn) return;
       if (i >= files.length) { voiceAudio.onended = null; return; }
-      duckMusic(2500);
       try {
         voiceAudio.pause();
         voiceAudio.muted = false;
@@ -2954,7 +2850,6 @@
       if (phaseIdx >= phases.length) {
         state = "done";
         clearInterval(tickTimer); tickTimer = null;
-        stopMusic();
         releaseWakeLock();
         render();
         return;
@@ -2975,7 +2870,6 @@
     // push de trocas so no HIIT; continuo/inclinada sem spam
     if (settings.mode === "hiit") startServerSession();
     else stopServerSession();
-    startMusic();
     if (!inclineReminded) {
       inclineReminded = true;
       setTimeout(function () { // nao atropela o "Vai!" da contagem
@@ -2998,7 +2892,6 @@
     state = "countdown";
     els.mainBtn.innerHTML = ICON_PAUSE;
     els.resetBtn.disabled = false;
-    startMusic();
     warmVoiceFragments();
     showBigCount(String(n), "Prepare-se", 980);
     showPhaseInstruction(3000);
@@ -3020,11 +2913,11 @@
   }
   function cancelCountdown() {
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-    hideBigCount(); stopMusic();
+    hideBigCount();
   }
 
   els.mainBtn.addEventListener("click", function () {
-    unlockVoice(); ensureMusic();
+    unlockVoice();
     if (scene === "rua3d") { ensureRua3d(); if (rua3d && soundOn) rua3d.setSom(true); }
     if (state === "countdown") {
       cancelCountdown();
@@ -3034,7 +2927,7 @@
       state = "paused";
       remaining = Math.max(0, (endsAt - Date.now()) / 1000);
       clearInterval(tickTimer); tickTimer = null;
-      stopMusic(); hideBigCount();
+      hideBigCount();
       releaseWakeLock();
       stopServerSession();
       render();
@@ -3056,7 +2949,6 @@
     phaseIdx = 0;
     remaining = phases.length ? phases[0].seconds : 0;
     clearInterval(tickTimer); tickTimer = null;
-    stopMusic(); hideBigCount();
     releaseWakeLock();
     stopServerSession();
     render();
@@ -3164,7 +3056,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=19").then(function (mod) {
+    import("./rua3d.js?v=20").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
@@ -3323,8 +3215,8 @@
     soundOn = !soundOn;
     voiceOn = soundOn;
     try { window.localStorage.setItem(VOICE_KEY, voiceOn ? "on" : "off"); } catch (e) {}
-    if (voiceOn) { speak("Voz ativada"); if (state === "running" || state === "countdown") startMusic(); }
-    else { stopMusic(); voiceSeqToken++; if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+    if (voiceOn) speak("Voz ativada");
+    else { voiceSeqToken++; if (voiceAudio) voiceAudio.pause(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }
     try { window.localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
     queueSync("settings");
     syncSoundBtn();
