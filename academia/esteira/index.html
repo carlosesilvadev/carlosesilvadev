@@ -2878,7 +2878,7 @@
       var next = phases[i + 1];
       list.push({
         seconds: secs,
-        title: next ? (next.kind === "fast" ? "🏃 Correndo!" : "🚶 Caminhando") : "🎉 Treino concluído",
+        title: next ? (next.kind === "fast" ? "Correndo" : "Caminhando") : "Concluído", // push-titulo-curto-v1: sem emoji pra caber com "from Esteira" numa linha no iOS
         body: next
           ? (next.kind === "fast"
               ? "Rodada " + next.round + " de " + settings.rounds + ": acelera por " + fmtDur(next.seconds) + "."
@@ -3169,7 +3169,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=26").then(function (mod) {
+    import("./rua3d.js?v=27").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
