@@ -102,7 +102,8 @@
      ajustes-icones-minutos-v1: icones nos campos e segundos >=60 em minutos;
      anel-fonte-v3: fonte do tempo medida no diametro real do anel (JS);
      cores-fase-v1: aquecimento no mesmo amarelo vivo em borda, chip e
-     perfil; botao principal acompanha a cor da fase atual */
+     perfil; botao principal acompanha a cor da fase atual;
+     perfil-cores-fase-v1: blocos do perfil nas cores das fases */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -544,12 +545,14 @@
      basis/min-width zero -- com largura fixa + min-width, a partir de
      ~37 rodadas os blocos vazavam pra fora do card. */
   .profile-seg{flex:1 1 0; min-width:0; border-radius:5px 5px 3px 3px; opacity:.48}
-  /* cores-fase-v1: aquecimento no mesmo amarelo vivo da borda/chip,
-     sem a opacidade que deixava o bloco dourado apagado */
-  .profile-seg.warmup{background:var(--phase-warm); opacity:1}
-  .profile-seg.slow{background:#38bdf8}
-  .profile-seg.fast{background:#fb4d5d}.profile-seg.cont{background:#38bdf8}
-  .profile-seg.incl{background:#a78bfa}.profile-seg.done{opacity:1}
+  /* perfil-cores-fase-v1: blocos nas mesmas cores das fases (borda,
+     chip, tempo e botao): aquecimento amarelo, correndo laranja,
+     caminhando/contínuo/inclinada azul-ciano. Futuro apagado (.48),
+     atual e concluido em brilho cheio. */
+  .profile-seg.warmup{background:var(--phase-warm)}
+  .profile-seg.slow,.profile-seg.cont,.profile-seg.incl{background:var(--blue)}
+  .profile-seg.fast{background:var(--terra)}
+  .profile-seg.done{opacity:1}
   .profile-marker{position:absolute; left:var(--profile-pad); top:2px; bottom:2px; width:3px; margin-left:-1px;
     border-radius:99px; background:#fff; box-shadow:0 0 0 1px rgba(10,22,42,.45), 0 0 12px rgba(255,255,255,.8);
     transform:translateX(0); will-change:transform; pointer-events:none}
@@ -3161,7 +3164,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=23").then(function (mod) {
+    import("./rua3d.js?v=24").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
