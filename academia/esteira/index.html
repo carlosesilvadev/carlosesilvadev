@@ -2645,6 +2645,28 @@
     }
     next();
   }
+  // voz-velocidade-aleatoria-v1: nas trocas do HIIT a frase de
+  // motivacao vem primeiro e a velocidade falada entra so em algumas
+  // trocas sorteadas (pedido de Carlos), sempre depois da motivacao.
+  // Primeira entrada em cada ritmo sempre fala a velocidade; depois,
+  // nunca duas trocas seguidas e ~1 em 3 no total (50% quando a troca
+  // anterior nao falou). O balao visual continua em todas as trocas.
+  var speedCueSeen = { fast: false, slow: false };
+  var speedCueLast = false;
+  function resetSpeedCues() {
+    speedCueSeen = { fast: false, slow: false };
+    speedCueLast = false;
+  }
+  function shouldSpeakSpeed(kind) {
+    if (!speedCueSeen[kind]) {
+      speedCueSeen[kind] = true;
+      speedCueLast = true;
+      return true;
+    }
+    var speak = !speedCueLast && Math.random() < .5;
+    speedCueLast = speak;
+    return speak;
+  }
   function speakPhaseInstruction(phase, withCoach) {
     if (!voiceOn || !phase) return;
     var files = null, fallback = "";
@@ -2658,15 +2680,31 @@
       fallback = "Ajusta pra " + fmtKmh(settings.inclKmh) + " quilômetros por hora e " +
         fmtKmh(settings.inclPct) + " por cento de inclinação.";
     } else if (phase.kind === "warmup") {
+      // aquecimento ja anuncia a velocidade de caminhada: conta como
+      // primeira entrada no ritmo lento, sem bloquear a 1a corrida
+      speedCueSeen.slow = true;
+      speedCueLast = false;
       files = ["audio/aquecimento-leve.mp3"].concat(speedFiles("ajusta", settings.walkKmh) || []);
       if (files.length < 2) files = null;
       fallback = "Aquecimento leve. Ajusta pra " + fmtKmh(settings.walkKmh) + " quilômetros por hora.";
     } else {
       var kmh = phase.kind === "fast" ? settings.fastKmh : settings.walkKmh;
+      var coachText = phase.kind === "fast" ? "Correndo! " : "Caminhando! ";
+      var speedText = "Ajusta pra " + fmtKmh(kmh) + " quilômetros por hora.";
+      // inicio do treino (sem motivacao) sempre fala; nas trocas,
+      // motivacao primeiro e velocidade so nas sorteadas, depois dela
+      var includeSpeed = withCoach ? shouldSpeakSpeed(phase.kind) : true;
+      if (!withCoach) {
+        speedCueSeen[phase.kind] = true;
+        speedCueLast = true;
+      }
       files = speedFiles("ajusta", kmh);
-      fallback = (phase.kind === "fast" ? "Correndo! " : "Caminhando! ") +
-        "Ajusta pra " + fmtKmh(kmh) + " quilômetros por hora.";
-      if (files && withCoach) files = files.concat([coachFile(phase.kind)]);
+      fallback = coachText + (includeSpeed ? speedText : "");
+      if (withCoach) {
+        var coach = coachFile(phase.kind);
+        if (files) files = includeSpeed ? [coach].concat(files) : [coach];
+        else if (!includeSpeed) files = [coach];
+      }
     }
     if (files && files.every(Boolean)) speakSequence(files, fallback);
     else speakTts(fallback);
@@ -2834,6 +2872,7 @@
   function startCountdown() {
     hrSamples = []; hrLastAlert = 0;
     milestonesSpoken = {}; inclineReminded = false; lastFinalCount = -1;
+    resetSpeedCues();
     var n = 3;
     state = "countdown";
     els.mainBtn.innerHTML = ICON_PAUSE;
@@ -2890,6 +2929,7 @@
 
   function reset() {
     cancelCountdown();
+    resetSpeedCues();
     state = "idle";
     phases = buildPhases();
     phaseIdx = 0;
@@ -3003,7 +3043,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=13").then(function (mod) {
+    import("./rua3d.js?v=14").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
