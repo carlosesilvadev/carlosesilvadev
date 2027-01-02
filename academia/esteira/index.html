@@ -90,7 +90,8 @@
   }
   .timer-card{margin-top:14px; padding:22px 18px; text-align:center; transition:background .4s ease}
   /* modos-v1: seletor em pilula acima do cronometro */
-  /* referencia-v3 perfil-rodape-v1: perfil no rodape da tela cheia;
+  /* referencia-v3 perfil-rodape-v2: perfil alinhado aos cards, mesmo
+     vidro e oculto so pelo olho; perfil-rodape-v1: perfil no rodape;
      referencia-v2: contagem gigante, musica e instrucoes; voz-numeros-v2 */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
@@ -519,30 +520,52 @@
     font-size:11px; font-weight:700; color:var(--dim)}
   .timer-card.has-scene .profile-lab,.timer-card.immersive .profile-lab{color:rgba(255,255,255,.88);
     text-shadow:0 1px 8px rgba(0,0,0,.55)}
-  /* perfil-rodape-v1: na tela cheia o perfil sai do meio da cena e
-     ancora no rodape, acima dos controles, com a mesma largura e o
-     mesmo vidro escuro da barra calorias/tempo/F.C. de cima. A margem
-     automatica empurra perfil+controles pro fundo sem cobrir botoes
-     nem o olho (que fica no canto inferior direito). */
+  /* perfil-rodape-v2: mesma largura/margens e mesmo vidro da barra
+     calorias/tempo/F.C.; fica visivel com as metricas e so some
+     quando o olho oculta as metricas. O timer-inner tem padding
+     lateral, entao margem horizontal automatica estourava o perfil
+     pra direita em retrato: align-self centraliza a largura de
+     92vw/560px igual a barra superior, sem margem lateral. */
   .timer-card.immersive .bar{display:none}
+  .timer-card.immersive .timer-inner{opacity:1}
+  .timer-card.immersive .timer-inner > *:not(.profile-wrap){
+    opacity:0; transition:opacity .35s ease; pointer-events:none;
+  }
+  .timer-card.immersive.show-ui .timer-inner > *:not(.profile-wrap){
+    opacity:1; pointer-events:auto;
+  }
   .timer-card.immersive .profile-wrap{
-    width:min(92vw,560px); margin:auto auto 10px; padding:9px 10px 8px;
+    align-self:center; flex:0 0 auto;
+    width:min(92vw,560px); margin-top:auto; margin-bottom:10px;
+    margin-left:0; margin-right:0; padding:9px 10px 8px;
     box-sizing:border-box; border-radius:20px; color:#fff;
-    background:rgba(10,22,42,.68);
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 12px 32px rgba(0,0,0,.28);
+    background:rgba(10,22,42,.55);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);
     backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    opacity:1; pointer-events:none; transition:opacity .35s ease;
   }
   .timer-card.immersive.scene-rua3d .profile-wrap{
     background:rgba(10,22,42,.78);
     backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  .timer-card.immersive.metrics-hidden .profile-wrap{
+    opacity:0 !important; pointer-events:none !important;
   }
   .timer-card.immersive .profile-bar{
     height:38px; padding:2px 2px 0; border-radius:10px;
     background:transparent; box-shadow:none;
   }
   .timer-card.immersive .profile-lab{
-    margin-top:5px; padding:0 2px; font-size:11.5px; text-shadow:none;
+    display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    align-items:center; margin-top:5px; padding:0 2px;
+    font-size:11.5px; text-shadow:none;
   }
+  .timer-card.immersive .profile-lab > span{min-width:0; white-space:nowrap}
+  .timer-card.immersive .profile-lab > span:first-child{text-align:left}
+  .timer-card.immersive .profile-lab > span:nth-child(2){
+    overflow:hidden; text-overflow:ellipsis; text-align:center;
+  }
+  .timer-card.immersive .profile-lab > span:last-child{text-align:right}
   .timer-card.immersive .controls{margin-top:0; padding-top:0}
   @media (max-height:500px){
     .timer-card.immersive .instruction{top:calc(max(8px, env(safe-area-inset-top)) + 64px); font-size:17px; padding:9px 16px}
@@ -3043,7 +3066,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=14").then(function (mod) {
+    import("./rua3d.js?v=15").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
