@@ -90,7 +90,7 @@
   }
   .timer-card{margin-top:14px; padding:22px 18px; text-align:center; transition:background .4s ease}
   /* modos-v1: seletor em pilula acima do cronometro */
-  /* referencia-v3 perfil-rodape-v2: perfil alinhado aos cards, mesmo
+  /* referencia-v3 perfil-rodape-v3 controles-fixos-v1: perfil no rodape de verdade, controles sempre visiveis; perfil-rodape-v2: perfil alinhado aos cards, mesmo
      vidro e oculto so pelo olho; perfil-rodape-v1: perfil no rodape;
      referencia-v2: contagem gigante, musica e instrucoes; voz-numeros-v2 */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
@@ -587,6 +587,46 @@
     .timer-card.immersive .fs-btn{width:48px; height:48px}
   }
 
+  /* perfil-rodape-v3 controles-fixos-v1: pedido de Carlos com print em
+     paisagem -- play/stop nao somem esperando toque na tela e o perfil
+     fica bem embaixo, no rodape de verdade (safe-area), abaixo dos
+     controles e na mesma largura dos cards do topo. O olho entra na
+     fileira de controles; so ele oculta metricas + perfil. */
+  .timer-card.immersive .timer-inner{
+    padding-bottom:max(10px, env(safe-area-inset-bottom));
+  }
+  .timer-card.immersive .timer-inner > *:not(.profile-wrap):not(.controls){
+    opacity:0; transition:opacity .35s ease; pointer-events:none;
+  }
+  .timer-card.immersive.show-ui .timer-inner > *:not(.profile-wrap):not(.controls){
+    opacity:1; pointer-events:auto;
+  }
+  .timer-card.immersive .controls{
+    order:2; margin-top:auto; padding-top:0; gap:10px; flex-wrap:nowrap;
+    opacity:1 !important; pointer-events:auto !important;
+    position:relative; z-index:7;
+  }
+  .timer-card.immersive .icon-btn{width:72px; height:72px; min-width:72px}
+  .timer-card.immersive .icon-btn svg{width:32px; height:32px}
+  .timer-card.immersive .fs-btn{width:52px; height:52px; min-width:52px}
+  .timer-card.immersive .metrics-toggle{
+    position:static; flex:0 0 auto; width:52px; height:52px; min-width:52px;
+    opacity:1 !important; pointer-events:auto !important;
+  }
+  .timer-card.immersive .profile-wrap{
+    order:3; margin-top:10px; margin-bottom:0;
+  }
+  @media (max-height:500px){
+    .timer-card.immersive .timer-inner{
+      padding-bottom:max(8px, env(safe-area-inset-bottom));
+    }
+    .timer-card.immersive .controls{gap:10px}
+    .timer-card.immersive .icon-btn{width:62px; height:62px; min-width:62px}
+    .timer-card.immersive .fs-btn,
+    .timer-card.immersive .metrics-toggle{width:48px; height:48px; min-width:48px}
+    .timer-card.immersive .profile-wrap{margin-top:8px; margin-bottom:0}
+  }
+
   .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
     padding:6px 12px; border-radius:999px; font:inherit; font-size:13px; font-weight:800;
     min-height:44px; cursor:pointer; border:0; position:relative; z-index:8; pointer-events:auto;
@@ -857,7 +897,6 @@
     <div class="instruction" id="instruction" aria-live="polite"></div>
     <div class="big-count" id="bigCount" aria-live="polite"><div class="big-num" id="bigCountNum">3</div><div class="big-lab" id="bigCountLab">Prepare-se</div></div>
     <div class="phase-toast" id="phaseToast" aria-live="polite"></div>
-    <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <div class="hr-fixed"><span class="fc-pill" id="fcLabel" hidden></span><button type="button" class="hr-btn" id="hrBtn" aria-label="Conectar acessório de frequência cardíaca">♥ Conectar acessório de FC</button></div>
     <div class="timer-inner">
     <span class="phase-chip" id="phaseLabel">Pronto pra começar</span>
@@ -882,6 +921,7 @@
       <button type="button" class="btn btn-ghost icon-btn" id="resetBtn" disabled aria-label="Encerrar" title="Encerrar"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       <button type="button" class="btn btn-ghost fs-btn" id="soundBtn" aria-label="Som do vídeo e voz" title="Som do vídeo e voz"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg></button>
       <button type="button" class="btn btn-ghost fs-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
+      <button type="button" class="metrics-toggle" id="metricsToggle" aria-label="Ocultar métricas" aria-pressed="true" title="Mostrar/ocultar métricas"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
     </div>
   </section>
@@ -3066,7 +3106,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=15").then(function (mod) {
+    import("./rua3d.js?v=16").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
