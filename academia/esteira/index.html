@@ -90,7 +90,8 @@
   }
   .timer-card{margin-top:14px; padding:22px 18px; text-align:center; transition:background .4s ease}
   /* modos-v1: seletor em pilula acima do cronometro */
-  /* referencia-v2: contagem gigante, perfil, musica e instrucoes; voz-numeros-v2 */
+  /* referencia-v3 perfil-rodape-v1: perfil no rodape da tela cheia;
+     referencia-v2: contagem gigante, musica e instrucoes; voz-numeros-v2 */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -518,13 +519,49 @@
     font-size:11px; font-weight:700; color:var(--dim)}
   .timer-card.has-scene .profile-lab,.timer-card.immersive .profile-lab{color:rgba(255,255,255,.88);
     text-shadow:0 1px 8px rgba(0,0,0,.55)}
+  /* perfil-rodape-v1: na tela cheia o perfil sai do meio da cena e
+     ancora no rodape, acima dos controles, com a mesma largura e o
+     mesmo vidro escuro da barra calorias/tempo/F.C. de cima. A margem
+     automatica empurra perfil+controles pro fundo sem cobrir botoes
+     nem o olho (que fica no canto inferior direito). */
+  .timer-card.immersive .bar{display:none}
+  .timer-card.immersive .profile-wrap{
+    width:min(92vw,560px); margin:auto auto 10px; padding:9px 10px 8px;
+    box-sizing:border-box; border-radius:20px; color:#fff;
+    background:rgba(10,22,42,.68);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 12px 32px rgba(0,0,0,.28);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .timer-card.immersive.scene-rua3d .profile-wrap{
+    background:rgba(10,22,42,.78);
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  .timer-card.immersive .profile-bar{
+    height:38px; padding:2px 2px 0; border-radius:10px;
+    background:transparent; box-shadow:none;
+  }
+  .timer-card.immersive .profile-lab{
+    margin-top:5px; padding:0 2px; font-size:11.5px; text-shadow:none;
+  }
+  .timer-card.immersive .controls{margin-top:0; padding-top:0}
   @media (max-height:500px){
     .timer-card.immersive .instruction{top:calc(max(8px, env(safe-area-inset-top)) + 64px); font-size:17px; padding:9px 16px}
     .profile-bar{height:30px}.big-count .big-num{font-size:min(38vh,190px)}
-    /* paisagem baixa: perfil substitui a barra simples e ganha o espaco */
-    .timer-card.immersive .bar{display:none}
+    /* paisagem baixa: orcamento de altura pra perfil no rodape +
+       controles caberem sem empurrar nada pra fora da tela */
+    .timer-card.immersive .timer-inner{
+      padding-top:70px; padding-bottom:max(8px, env(safe-area-inset-bottom));
+    }
+    .timer-card.immersive .phase-chip{padding:4px 12px; font-size:13px}
+    .timer-card.immersive .profile-wrap{margin-bottom:6px; padding:6px 10px}
+    .timer-card.immersive .profile-bar{height:26px}
     .timer-card.immersive .profile-lab{display:none}
-    .timer-card.immersive .ringbox{width:min(132px,30vh)}
+    .timer-card.immersive .ringbox{width:min(118px,28vh)}
+    .timer-card.immersive .round{margin-top:1px; font-size:12px}
+    .timer-card.immersive .controls{gap:10px}
+    .timer-card.immersive .icon-btn{width:62px; height:62px; min-width:62px}
+    .timer-card.immersive .icon-btn svg{width:28px; height:28px}
+    .timer-card.immersive .fs-btn{width:48px; height:48px}
   }
 
   .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
@@ -2966,7 +3003,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=12").then(function (mod) {
+    import("./rua3d.js?v=13").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
