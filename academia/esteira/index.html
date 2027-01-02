@@ -94,7 +94,8 @@
      em qualquer numero de rodadas; anel maior e centrado no espaco livre.
      referencia-v3 perfil-rodape-v4: perfil no rodape de verdade, controles com fade ao toque; perfil-rodape-v2: perfil alinhado aos cards, mesmo
      vidro e oculto so pelo olho; perfil-rodape-v1: perfil no rodape;
-     referencia-v2: contagem gigante e instrucoes; voz-numeros-v2; sem-musica-v1 */
+     referencia-v2: contagem gigante e instrucoes; voz-numeros-v2; sem-musica-v1;
+     ajustes-icones-minutos-v1: icones nos campos e segundos >=60 em minutos */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -277,6 +278,15 @@
   .wheel{border-radius:16px}
   .wheel-input{border-radius:14px}
   label{font-size:14px; font-weight:700; color:var(--dim)}
+  /* ajustes-icones-minutos-v1 */
+  .field-label{display:flex; align-items:center; gap:8px; min-height:28px}
+  .f-ico{display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center;
+    width:28px; height:28px; border-radius:50%; background:var(--surface-alt);
+    color:var(--accent); box-shadow:inset 0 0 0 1px var(--border)}
+  .f-ico svg{display:block}
+  .f-ico.ico-warm{color:var(--amber)} .f-ico.ico-fast{color:var(--terra)}
+  .f-ico.ico-slow{color:var(--blue)} .f-ico.ico-done{color:var(--done)}
+  .wheel-input.sec{width:108px; font-size:21px; letter-spacing:-.01em}
   @media (prefers-reduced-motion: reduce){
     *{animation-duration:.01ms !important; transition-duration:.01ms !important}
   }
@@ -988,21 +998,21 @@
     <h2><span class="h-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span><span id="modeTitle">HIIT</span></h2><p style="margin-top:-2px" id="modeSub">High-Intensity Interval Training — Treino Intervalado de Alta Intensidade</p>
     <p id="protocolSummary"></p>
     <div class="grid" id="hiitGrid">
-      <div><label for="warmupInput">Aquecimento (min)</label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><output class="wheel-input" id="warmupInput" aria-hidden="true"></output></div></div>
-      <div><label for="roundsInput">Rodadas</label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><output class="wheel-input" id="roundsInput" aria-hidden="true"></output></div></div>
-      <div><label for="fastInput">Correndo (seg)</label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><output class="wheel-input" id="fastInput" aria-hidden="true"></output></div></div>
-      <div><label for="slowInput">Caminhando (seg)</label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><output class="wheel-input" id="slowInput" aria-hidden="true"></output></div></div>
-      <div><label for="fastKmhInput">Correndo (km/h)</label><div class="wheelwrap"><div class="wheel" id="fastKmhInputWheel"></div><output class="wheel-input" id="fastKmhInput" aria-hidden="true"></output></div></div>
-      <div><label for="walkKmhInput">Caminhando (km/h)</label><div class="wheelwrap"><div class="wheel" id="walkKmhInputWheel"></div><output class="wheel-input" id="walkKmhInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="warmupInput"><span class="f-ico ico-warm" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.8 2.8-2.2 4.3-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.6-2.6-1.5-3.9-.5 1-1.1 1.7-2 2.1C15.3 6 14 4.2 12 3z"/><path d="M12 21a2.6 2.6 0 0 1-2.6-2.6c0-1.7 1.4-2.7 2.6-4.4 1.2 1.7 2.6 2.7 2.6 4.4A2.6 2.6 0 0 1 12 21z"/></svg></span><span>Aquecimento (min)</span></label><div class="wheelwrap"><div class="wheel" id="warmupInputWheel"></div><output class="wheel-input" id="warmupInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="roundsInput"><span class="f-ico " aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20.5 7 17 10.5"/><path d="M20.5 7H8a4 4 0 0 0-4 4v1"/><path d="M7 20.5 3.5 17 7 13.5"/><path d="M3.5 17H16a4 4 0 0 0 4-4v-1"/></svg></span><span>Rodadas</span></label><div class="wheelwrap"><div class="wheel" id="roundsInputWheel"></div><output class="wheel-input" id="roundsInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="fastInput"><span class="f-ico ico-fast" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h5"/><path d="M12 2.5v4"/><circle cx="12" cy="14" r="7.5"/><path d="M12 10.5V14l2.8 1.8"/></svg></span><span>Tempo correndo</span></label><div class="wheelwrap"><div class="wheel" id="fastInputWheel"></div><output class="wheel-input sec" id="fastInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="slowInput"><span class="f-ico ico-slow" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h5"/><path d="M12 2.5v4"/><circle cx="12" cy="14" r="7.5"/><path d="M12 10.5V14l2.8 1.8"/></svg></span><span>Tempo caminhando</span></label><div class="wheelwrap"><div class="wheel" id="slowInputWheel"></div><output class="wheel-input sec" id="slowInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="fastKmhInput"><span class="f-ico ico-fast" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8.5 8.5 0 1 1 16 0"/><path d="M12 16.5 16 10"/><circle cx="12" cy="16.5" r="1.4"/><path d="M3.5 20h17"/></svg></span><span>Correndo (km/h)</span></label><div class="wheelwrap"><div class="wheel" id="fastKmhInputWheel"></div><output class="wheel-input" id="fastKmhInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="walkKmhInput"><span class="f-ico ico-slow" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8.5 8.5 0 1 1 16 0"/><path d="M12 16.5 16 10"/><circle cx="12" cy="16.5" r="1.4"/><path d="M3.5 20h17"/></svg></span><span>Caminhando (km/h)</span></label><div class="wheelwrap"><div class="wheel" id="walkKmhInputWheel"></div><output class="wheel-input" id="walkKmhInput" aria-hidden="true"></output></div></div>
     </div>
     <div class="grid" id="contGrid" hidden>
-      <div><label for="contMinInput">Tempo total (min)</label><div class="wheelwrap"><div class="wheel" id="contMinInputWheel"></div><output class="wheel-input" id="contMinInput" aria-hidden="true"></output></div></div>
-      <div><label for="contKmhInput">Velocidade (km/h)</label><div class="wheelwrap"><div class="wheel" id="contKmhInputWheel"></div><output class="wheel-input" id="contKmhInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="contMinInput"><span class="f-ico " aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span><span>Tempo total (min)</span></label><div class="wheelwrap"><div class="wheel" id="contMinInputWheel"></div><output class="wheel-input" id="contMinInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="contKmhInput"><span class="f-ico ico-slow" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8.5 8.5 0 1 1 16 0"/><path d="M12 16.5 16 10"/><circle cx="12" cy="16.5" r="1.4"/><path d="M3.5 20h17"/></svg></span><span>Velocidade (km/h)</span></label><div class="wheelwrap"><div class="wheel" id="contKmhInputWheel"></div><output class="wheel-input" id="contKmhInput" aria-hidden="true"></output></div></div>
     </div>
     <div class="grid" id="inclGrid" hidden>
-      <div><label for="inclMinInput">Tempo total (min)</label><div class="wheelwrap"><div class="wheel" id="inclMinInputWheel"></div><output class="wheel-input" id="inclMinInput" aria-hidden="true"></output></div></div>
-      <div><label for="inclKmhInput">Velocidade (km/h)</label><div class="wheelwrap"><div class="wheel" id="inclKmhInputWheel"></div><output class="wheel-input" id="inclKmhInput" aria-hidden="true"></output></div></div>
-      <div><label for="inclPctInput">Inclinação (%)</label><div class="wheelwrap"><div class="wheel" id="inclPctInputWheel"></div><output class="wheel-input" id="inclPctInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="inclMinInput"><span class="f-ico " aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span><span>Tempo total (min)</span></label><div class="wheelwrap"><div class="wheel" id="inclMinInputWheel"></div><output class="wheel-input" id="inclMinInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="inclKmhInput"><span class="f-ico ico-slow" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8.5 8.5 0 1 1 16 0"/><path d="M12 16.5 16 10"/><circle cx="12" cy="16.5" r="1.4"/><path d="M3.5 20h17"/></svg></span><span>Velocidade (km/h)</span></label><div class="wheelwrap"><div class="wheel" id="inclKmhInputWheel"></div><output class="wheel-input" id="inclKmhInput" aria-hidden="true"></output></div></div>
+      <div><label class="field-label" for="inclPctInput"><span class="f-ico ico-fast" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M3 20 19 7"/><path d="M14.5 6.5H20V12"/></svg></span><span>Inclinação (%)</span></label><div class="wheelwrap"><div class="wheel" id="inclPctInputWheel"></div><output class="wheel-input" id="inclPctInput" aria-hidden="true"></output></div></div>
     </div>
   </section>
 
@@ -1731,10 +1741,21 @@
     var m = Math.floor(sec / 60), s = sec % 60;
     return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
   }
-  function fmtDur(sec) {
-    if (sec % 60 === 0) return (sec / 60) + " min";
-    if (sec > 60) return Math.floor(sec / 60) + "min" + (sec % 60) + "s";
-    return sec + "s";
+  function fmtDur(sec) { // ajustes-icones-minutos-v1: a partir de 60, em minutos
+    sec = Math.round(sec);
+    if (sec < 60) return sec + "s";
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return s === 0 ? m + "min" : m + "min" + (s < 10 ? "0" : "") + s + "s";
+  }
+  function parseDurInput(txt) { // aceita 70, 1:10, 1min10s, 1min, 70s
+    var t = String(txt).trim().toLowerCase().replace(/\s+/g, "").replace(",", ".");
+    var m = t.match(/^(\d+):([0-5]?\d)$/);
+    if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    m = t.match(/^(\d+(?:\.\d+)?)min(?:(\d+)s?)?$/);
+    if (m) return parseFloat(m[1]) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
+    m = t.match(/^(\d+(?:\.\d+)?)s?$/);
+    if (m) return parseFloat(m[1]);
+    return NaN;
   }
 
   function buildPhases() {
@@ -2010,10 +2031,11 @@
     if (!modal || !inp) return;
     wheelEditState = cfg;
     document.getElementById("wheelEditTitle").textContent = cfg.label;
-    document.getElementById("wheelEditHint").textContent =
-      "De " + cfg.min + " a " + cfg.max + (cfg.step < 1 ? ", de " + cfg.step + " em " + cfg.step : "") + ".";
-    inp.setAttribute("inputmode", cfg.step < 1 ? "decimal" : "numeric");
-    inp.value = String(cfg.value).replace(".", ",");
+    document.getElementById("wheelEditHint").textContent = cfg.hint ||
+      ("De " + cfg.min + " a " + cfg.max + (cfg.step < 1 ? ", de " + cfg.step + " em " + cfg.step : "") + ".");
+    inp.setAttribute("inputmode", cfg.parseValue ? "text" : (cfg.step < 1 ? "decimal" : "numeric"));
+    inp.value = cfg.formatValue ? cfg.formatValue(cfg.value)
+      : String(cfg.value).replace(".", ",");
     modal.hidden = false;
     try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
     inp.select();
@@ -2029,7 +2051,9 @@
     if (!modal || !inp) return;
     function save() {
       if (!wheelEditState) { closeWheelEditor(); return; }
-      var v = parseFloat(String(inp.value).replace(",", "."));
+      var v = wheelEditState && wheelEditState.parseValue
+        ? wheelEditState.parseValue(inp.value)
+        : parseFloat(String(inp.value).replace(",", "."));
       if (isNaN(v)) { inp.style.borderColor = "#dc2626"; return; }
       inp.style.borderColor = "";
       var cfg = wheelEditState;
@@ -2049,7 +2073,7 @@
   function createWheel(wheel, cfg) {
     var vals = cfg.vals, maxIdx = vals.length - 1;
     wheel.innerHTML = '<div class="wheel-track">' + vals.map(function (v) {
-      return '<div class="wheel-item">' + v + "</div>";
+      return '<div class="wheel-item">' + (cfg.formatValue ? cfg.formatValue(v) : v) + "</div>";
     }).join("") + "</div>";
     var track = wheel.firstChild;
     var items = track.children;
@@ -2078,6 +2102,7 @@
         for (var i = 0; i < items.length; i++)
           items[i].classList.toggle("sel", i === idx);
         wheel.setAttribute("aria-valuenow", vals[idx]);
+        wheel.setAttribute("aria-valuetext", cfg.formatValue ? cfg.formatValue(vals[idx]) : vals[idx]);
         cfg.onLive(vals[idx]);
       }
     }
@@ -2201,8 +2226,8 @@
   var WHEELS = [
     ["warmupInput", "warmup", 0, 30, 1],
     ["roundsInput", "rounds", 1, 40, 1],
-    ["fastInput", "fast", 10, 300, 5],
-    ["slowInput", "slow", 10, 300, 5],
+    ["fastInput", "fast", 10, 300, 5, "sec"],
+    ["slowInput", "slow", 10, 300, 5, "sec"],
     ["fastKmhInput", "fastKmh", 4, 50, 0.5],
     ["walkKmhInput", "walkKmh", 2, 50, 0.5],
     ["contMinInput", "contMin", 5, 90, 1],
@@ -2228,6 +2253,17 @@
       var input = document.getElementById(w[0]);
       var rotulo = document.querySelector('label[for="' + w[0] + '"]');
       var label = rotulo ? rotulo.textContent.trim() : "Valor";
+      var isSec = w[5] === "sec";
+      var fmtVal = isSec ? fmtDur : null;
+      function editorCfg() {
+        return {
+          label: label, min: w[2], max: w[3], step: w[4], value: settings[w[1]],
+          formatValue: fmtVal, parseValue: isSec ? parseDurInput : null,
+          hint: isSec ? "De " + fmtDur(w[2]) + " a " + fmtDur(w[3]) +
+            ". Digite 70, 1:10 ou 1min10s." : null,
+          onSave: function (v) { controller.commitValue(v); }
+        };
+      }
       function commit(v) {
         if (settings[w[1]] !== v) {
           settings[w[1]] = v;
@@ -2239,16 +2275,14 @@
       }
       var controller = createWheel(wheel, {
         vals: wheelValues(w[2], w[3], w[4]),
+        formatValue: fmtVal,
         getValue: function () { return settings[w[1]]; },
-        onLive: function (v) { if (input) input.value = v; },
+        onLive: function (v) { if (input) input.value = fmtVal ? fmtVal(v) : v; },
         onCommit: commit,
         isLocked: function () { return !!(input && input.disabled); },
         onTapCenter: function () {
           if (input && input.disabled) return;
-          openWheelEditor({
-            label: label, min: w[2], max: w[3], step: w[4], value: settings[w[1]],
-            onSave: function (v) { controller.commitValue(v); }
-          });
+          openWheelEditor(editorCfg());
         }
       });
       wheelControllers[w[0]] = controller;
@@ -2256,10 +2290,7 @@
       if (rotulo) rotulo.addEventListener("click", function (e) {
         e.preventDefault();
         if (!(input && input.disabled)) {
-          openWheelEditor({
-            label: label, min: w[2], max: w[3], step: w[4], value: settings[w[1]],
-            onSave: function (v) { controller.commitValue(v); }
-          });
+          openWheelEditor(editorCfg());
         }
       });
     });
@@ -2302,8 +2333,8 @@
   function syncSettingsInputs() {
     els.warmupInput.value = settings.warmup;
     els.roundsInput.value = settings.rounds;
-    els.fastInput.value = settings.fast;
-    els.slowInput.value = settings.slow;
+    els.fastInput.value = fmtDur(settings.fast);
+    els.slowInput.value = fmtDur(settings.slow);
     els.fastKmhInput.value = settings.fastKmh;
     els.walkKmhInput.value = settings.walkKmh;
     els.contMinInput.value = settings.contMin;
@@ -3056,7 +3087,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=20").then(function (mod) {
+    import("./rua3d.js?v=21").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
