@@ -95,7 +95,8 @@
      referencia-v3 perfil-rodape-v4: perfil no rodape de verdade, controles com fade ao toque; perfil-rodape-v2: perfil alinhado aos cards, mesmo
      vidro e oculto so pelo olho; perfil-rodape-v1: perfil no rodape;
      referencia-v2: contagem gigante e instrucoes; voz-numeros-v2; sem-musica-v1;
-     ajustes-icones-minutos-v1: icones nos campos e segundos >=60 em minutos */
+     ajustes-icones-minutos-v1: icones nos campos e segundos >=60 em minutos;
+     anel-fonte-v3: fonte do tempo medida no diametro real do anel (JS) */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -666,13 +667,17 @@
     .timer-card.immersive .ringbox .timer{font-size:min(11dvh, 52px)}
     .timer-card.immersive .round{margin-top:2px; font-size:12px}
   }
-  /* anel-fonte-v2: a fonte do tempo escala com o ANEL (cqw),
-     nao com a tela -- em paisagem o anel encolhe pela altura e a
-     fonte antiga (11dvh) vazava pra fora do circulo (print do
-     Carlos). MM:SS tabular ~2,7em; 25cqw = ~68% do diametro,
-     dentro do circulo interno (~82%) em retrato e paisagem. */
-  .ringbox{container-type:inline-size}
-  .timer-card .ringbox .timer{font-size:52px; font-size:25cqw; white-space:nowrap}
+  /* anel-fonte-v3: a v2 usava container query (cqw) e no Safari do
+     Carlos caiu no fallback fixo de 52px -- largo demais pro anel
+     pequeno da paisagem, o MM:SS estourou sobre o circulo de novo
+     (print 04:55). Agora quem manda e o JS (fitTimerFont): mede o
+     diametro real do anel e a largura renderizada do texto e ajusta
+     a fonte pra caber com margem dentro do circulo interno (~82%
+     do diametro). O CSS abaixo e so o tamanho seguro antes do JS
+     rodar: limitado pela altura, nunca estoura em paisagem. */
+  .timer-card .ringbox .timer{
+    font-size:min(8vh,52px); font-size:min(8dvh,52px); white-space:nowrap;
+  }
 
   .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
     padding:6px 12px; border-radius:999px; font:inherit; font-size:13px; font-weight:800;
@@ -1758,6 +1763,53 @@
     return NaN;
   }
 
+  // anel-fonte-v3: fonte do MM:SS medida no diametro REAL do anel.
+  // A v2 (container query cqw) caiu no fallback fixo no Safari do
+  // Carlos e o tempo estourou sobre o circulo em paisagem. Aqui a
+  // fonte nasce da largura medida do texto e e conferida na largura
+  // renderizada (Range), entao cabe com margem dentro do circulo
+  // interno (~82% do diametro) em retrato, paisagem e com o balao
+  // de instrucao visivel (ele e absoluto e nao muda o anel).
+  var timerFitKey = "";
+  var timerMeasureCtx = null;
+  function fitTimerFont() {
+    var box = els.timer && els.timer.parentElement;
+    if (!box) return;
+    var d = Math.min(box.clientWidth, box.clientHeight);
+    if (!d) return;
+    var text = els.timer.textContent || "00:00";
+    var key = Math.round(d) + "|" + text.length;
+    if (key === timerFitKey) return;
+    var targetW = d * 0.70; // margem dentro do circulo interno (~0,82d)
+    var size;
+    try {
+      if (!timerMeasureCtx)
+        timerMeasureCtx = document.createElement("canvas").getContext("2d");
+      var fam = window.getComputedStyle(els.timer).fontFamily;
+      timerMeasureCtx.font = "800 100px " + fam;
+      var w100 = timerMeasureCtx.measureText(text).width;
+      size = w100 > 0 ? targetW / w100 * 100 : d * 0.24;
+    } catch (e) {
+      size = d * 0.24 * (5 / Math.max(5, text.length));
+    }
+    size = Math.min(size, d * 0.30, 92);
+    els.timer.style.fontSize = size.toFixed(1) + "px";
+    // conferencia na largura realmente renderizada: se ainda passar
+    // do alvo (fonte diferente da medida, letter-spacing etc.),
+    // encolhe proporcionalmente ate caber.
+    try {
+      for (var i = 0; i < 3; i++) {
+        var range = document.createRange();
+        range.selectNodeContents(els.timer);
+        var rect = range.getBoundingClientRect();
+        if (!rect.width || rect.width <= targetW) break;
+        size = size * targetW / rect.width;
+        els.timer.style.fontSize = size.toFixed(1) + "px";
+      }
+    } catch (e) {}
+    timerFitKey = key;
+  }
+
   function buildPhases() {
     if (settings.mode === "continuo")
       return [{ kind: "slow", label: "Contínuo", seconds: settings.contMin * 60 }];
@@ -2501,6 +2553,7 @@
           ? "Depois: " + next.label.toLowerCase() + " por " + fmtDur(next.seconds)
           : "Última fase do treino";
     }
+    fitTimerFont(); // anel-fonte-v3: MM:SS sempre dentro do circulo
     var fcEl = document.getElementById("fcLabel");
     if (fcEl) {
       var tg = fcTargets();
@@ -3087,7 +3140,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=21").then(function (mod) {
+    import("./rua3d.js?v=22").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
@@ -3696,6 +3749,7 @@
     if (on && !immersiveOn) flashUI();
     if (!on && immersiveOn) setUi(true);
     immersiveOn = on;
+    fitTimerFont(); // anel-fonte-v3: anel muda de tamanho ao entrar/sair do imersivo
     document.getElementById("fsBtn").innerHTML = on ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>';
   }
   document.getElementById("fsBtn").addEventListener("click", function () {
@@ -3722,7 +3776,13 @@
   window.addEventListener("resize", updateImmersive);
   window.addEventListener("orientationchange", function () {
     setTimeout(updateImmersive, 150);
+    setTimeout(fitTimerFont, 350); // anel-fonte-v3: apos a rotacao assentar
   });
+  // anel-fonte-v3: qualquer mudanca de tamanho do anel reajusta a fonte
+  if (window.ResizeObserver && els.timer && els.timer.parentElement) {
+    new ResizeObserver(function () { fitTimerFont(); })
+      .observe(els.timer.parentElement);
+  }
 
 
   // --- Conta e sincronizacao (Supabase, REST direto) supabase-sync-v2 ---
