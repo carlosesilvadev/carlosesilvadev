@@ -656,6 +656,13 @@
     .timer-card.immersive .ringbox .timer{font-size:min(11dvh, 52px)}
     .timer-card.immersive .round{margin-top:2px; font-size:12px}
   }
+  /* anel-fonte-musica-v1: a fonte do tempo escala com o ANEL (cqw),
+     nao com a tela -- em paisagem o anel encolhe pela altura e a
+     fonte antiga (11dvh) vazava pra fora do circulo (print do
+     Carlos). MM:SS tabular ~2,7em; 25cqw = ~68% do diametro,
+     dentro do circulo interno (~82%) em retrato e paisagem. */
+  .ringbox{container-type:inline-size}
+  .timer-card .ringbox .timer{font-size:52px; font-size:25cqw; white-space:nowrap}
 
   .hr-btn{display:inline-flex; align-items:center; gap:6px; margin-top:8px; margin-left:8px;
     padding:6px 12px; border-radius:999px; font:inherit; font-size:13px; font-weight:800;
@@ -2541,11 +2548,14 @@
       }).catch(function () { voiceAudio.muted = false; voiceAudio.volume = 1; });
     } catch (e) {}
   }
-  // referencia-v1: musica de fundo procedural (WebAudio, sem arquivo
-  // nem licenca). Progressao simples em loop, volume baixo sob a voz
-  // e ducking quando o treinador fala. Liga/desliga no botao de som
-  // unificado; no iPhone respeita o comportamento normal do WebAudio
-  // (chave silenciosa pode silenciar, como o som ambiente da Rua 3D).
+  // referencia-v1 + anel-fonte-musica-v1: musica de fundo procedural
+  // (WebAudio, sem arquivo nem licenca). Progressao simples em loop,
+  // volume sob a voz e ducking quando o treinador fala. Liga/desliga
+  // no botao de som unificado. Carlos nao ouvia: o ganho final era
+  // .16 sobre notas de .03-.16 = pico ~5%, inaudivel no alto-falante.
+  // Agora master .55 (pico ~18%) e duck .1 (abaixa, nao zera).
+  // No iPhone a chave silenciosa (laranja) silencia o WebAudio --
+  // nao da pra furar; avisado na ajuda.
   var musicCtx = null, musicGain = null, musicTimer = null;
   var musicStep = 0, musicNextAt = 0, musicDuckUntil = 0;
   var MUSIC_CHORDS = [
@@ -2566,6 +2576,12 @@
       musicGain = musicCtx.createGain();
       musicGain.gain.value = 0;
       musicGain.connect(filter); filter.connect(musicCtx.destination);
+      // destrava o contexto dentro do gesto (toque em iniciar/som):
+      // buffer silencioso de 1 amostra + resume imediato
+      var buf = musicCtx.createBuffer(1, 1, 22050);
+      var src = musicCtx.createBufferSource();
+      src.buffer = buf; src.connect(musicCtx.destination); src.start(0);
+      if (musicCtx.state === "suspended") musicCtx.resume().catch(function () {});
       return true;
     } catch (e) { musicCtx = null; return false; }
   }
@@ -2587,6 +2603,9 @@
   }
   function musicSchedule() {
     if (!musicCtx || !musicGain) return;
+    // contexto destravou tarde: nao despeja notas atrasadas de uma vez
+    if (musicNextAt < musicCtx.currentTime - .1)
+      musicNextAt = musicCtx.currentTime + .05;
     var stepDur = 60 / 112 / 2; // colcheias a 112 bpm
     while (musicNextAt < musicCtx.currentTime + .28) {
       var bar = Math.floor(musicStep / 8) % 4;
@@ -2602,13 +2621,18 @@
       musicStep++;
       musicNextAt += stepDur;
     }
-    var target = Date.now() < musicDuckUntil ? .012 : .16;
+    var target = Date.now() < musicDuckUntil ? .1 : .55;
     musicGain.gain.setTargetAtTime(target, musicCtx.currentTime, .12);
   }
   function startMusic() {
     if (typeof soundOn !== "undefined" && !soundOn) return;
     if (!ensureMusic()) return;
-    if (musicCtx.state === "suspended") musicCtx.resume().catch(function () {});
+    if (musicCtx.state === "suspended") {
+      musicCtx.resume().then(function () {
+        if (musicTimer && musicNextAt < musicCtx.currentTime)
+          musicNextAt = musicCtx.currentTime + .05;
+      }).catch(function () {});
+    }
     if (musicTimer) return;
     musicStep = 0;
     musicNextAt = musicCtx.currentTime + .06;
@@ -2623,7 +2647,7 @@
   function duckMusic(ms) {
     musicDuckUntil = Date.now() + (ms || 1800);
     if (musicCtx && musicGain)
-      musicGain.gain.setTargetAtTime(.012, musicCtx.currentTime, .05);
+      musicGain.gain.setTargetAtTime(.1, musicCtx.currentTime, .05);
   }
 
   var voiceSeqToken = 0;
@@ -3140,7 +3164,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=18").then(function (mod) {
+    import("./rua3d.js?v=19").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
