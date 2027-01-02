@@ -1896,12 +1896,12 @@
       return { main: "Mantenha " + fmtKmh(settings.contKmh) + " km/h",
                sub: "Ritmo constante · FC " + tg.recLo + "–" + tg.recHi + " bpm" };
     if (settings.mode === "inclinada")
-      return { main: "Ajuste pra " + fmtKmh(settings.inclKmh) + " km/h · " + fmtKmh(settings.inclPct) + "%",
+      return { main: "Ajuste a velocidade pra " + fmtKmh(settings.inclKmh) + " km/h · " + fmtKmh(settings.inclPct) + "%",
                sub: "Velocidade e inclinação no painel · FC " + tg.recLo + "–" + tg.recHi + " bpm" };
     if (phase.kind === "warmup")
       return { main: "Aquecimento leve", sub: "Sobe o ritmo aos poucos · FC até " + tg.recHi + " bpm" };
     if (phase.kind === "fast")
-      return { main: "Ajuste pra " + fmtKmh(settings.fastKmh) + " km/h",
+      return { main: "Ajuste a velocidade pra " + fmtKmh(settings.fastKmh) + " km/h",
                sub: "Rodada " + phase.round + " de " + settings.rounds + " · FC " + tg.runLo + "–" + tg.runHi + " bpm" };
     return { main: "Volta pra " + fmtKmh(settings.walkKmh) + " km/h",
              sub: "Recupera a respiração · FC " + tg.recLo + "–" + tg.recHi + " bpm" };
@@ -2709,7 +2709,7 @@
   // Cobre velocidade em passos de 0,5 ate 50 km/h e inclinacao
   // inteira ate 50%. Fora disso (ex.: 10,3 km/h digitado), TTS do
   // aparelho como fallback honesto, com o numero certo na frase.
-  var VOICE_NUM_V = "?v=voz2"; // voz-numeros-v2: fura cache do aparelho
+  var VOICE_NUM_V = "?v=voz3"; // voz-ajusta-velocidade-v1: fura cache do aparelho
   function voiceNumberFile(n) {
     if (n === 1) return "audio/um.mp3" + VOICE_NUM_V;
     if (n === 2) return "audio/dois.mp3" + VOICE_NUM_V;
@@ -2722,9 +2722,9 @@
     if (!(kmh >= 0 && kmh <= 50)) return null;
     var whole = Math.floor(kmh), half = Math.abs(kmh - whole - .5) < .001;
     if (!half && Math.abs(kmh - whole) > .001) return null;
-    if (kmh === 10) return ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta") + "-dez-kmh.mp3" + VOICE_NUM_V];
-    if (kmh === 10.5) return ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta") + "-dez-meio-kmh.mp3" + VOICE_NUM_V];
-    var files = ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta-pra") + ".mp3" + VOICE_NUM_V];
+    if (kmh === 10) return ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta-velocidade") + "-dez-kmh.mp3" + VOICE_NUM_V];
+    if (kmh === 10.5) return ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta-velocidade") + "-dez-meio-kmh.mp3" + VOICE_NUM_V];
+    var files = ["audio/" + (prefix === "mantem" ? "mantem" : "ajusta-velocidade-pra") + ".mp3" + VOICE_NUM_V];
     if (whole === 10) return null; // 10,5 cai no fallback (sem fragmento limpo de "dez")
     files.push(voiceNumberFile(whole));
     if (half) files.push("audio/e-meio.mp3" + VOICE_NUM_V);
@@ -2803,7 +2803,7 @@
       var sp = speedFiles("ajusta", settings.inclKmh);
       var inc = inclineFiles(settings.inclPct);
       files = sp && inc ? sp.concat(inc) : null;
-      fallback = "Ajusta pra " + fmtKmh(settings.inclKmh) + " quilômetros por hora e " +
+      fallback = "Ajusta a velocidade pra " + fmtKmh(settings.inclKmh) + " quilômetros por hora e " +
         fmtKmh(settings.inclPct) + " por cento de inclinação.";
     } else if (phase.kind === "warmup") {
       // aquecimento ja anuncia a velocidade de caminhada: conta como
@@ -2812,11 +2812,11 @@
       speedCueLast = false;
       files = ["audio/aquecimento-leve.mp3"].concat(speedFiles("ajusta", settings.walkKmh) || []);
       if (files.length < 2) files = null;
-      fallback = "Aquecimento leve. Ajusta pra " + fmtKmh(settings.walkKmh) + " quilômetros por hora.";
+      fallback = "Aquecimento leve. Ajusta a velocidade pra " + fmtKmh(settings.walkKmh) + " quilômetros por hora.";
     } else {
       var kmh = phase.kind === "fast" ? settings.fastKmh : settings.walkKmh;
       var coachText = phase.kind === "fast" ? "Correndo! " : "Caminhando! ";
-      var speedText = "Ajusta pra " + fmtKmh(kmh) + " quilômetros por hora.";
+      var speedText = "Ajusta a velocidade pra " + fmtKmh(kmh) + " quilômetros por hora.";
       // inicio do treino (sem motivacao) sempre fala; nas trocas,
       // motivacao primeiro e velocidade so nas sorteadas, depois dela
       var includeSpeed = withCoach ? shouldSpeakSpeed(phase.kind) : true;
@@ -3169,7 +3169,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=25").then(function (mod) {
+    import("./rua3d.js?v=26").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
