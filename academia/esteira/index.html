@@ -103,7 +103,8 @@
      anel-fonte-v3: fonte do tempo medida no diametro real do anel (JS);
      cores-fase-v1: aquecimento no mesmo amarelo vivo em borda, chip e
      perfil; botao principal acompanha a cor da fase atual;
-     perfil-cores-fase-v1: blocos do perfil nas cores das fases */
+     perfil-cores-fase-v1: blocos do perfil nas cores das fases;
+     genero-destino-v1: botao mostra o genero de destino */
   .mode-seg{display:flex; gap:4px; padding:4px; margin-top:18px; border-radius:999px;
     border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow)}
   .mode-seg button{flex:1 1 0; min-width:0; min-height:48px; padding:8px 4px; border:0;
@@ -3131,15 +3132,19 @@
     panel.hidden = scene !== "rua3d";
     var prefs = rua3dPrefs();
     var mulher = prefs.personagem === "mulher";
+    // genero-destino-v1: o botao anuncia para onde o toque leva --
+    // homem selecionado mostra Mulher, mulher selecionada mostra Homem.
+    var destinoMulher = !mulher;
     // simbolo desenhado (SVG) alinhado ao texto: o glifo ♂/♀ cai abaixo
     // da linha no iPhone; cada clique alterna pro proximo genero/tom
-    var ico = mulher
+    var ico = destinoMulher
       ? '<svg class="rp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="5"/><path d="M12 13.5v7M8.8 17.3h6.4"/></svg>'
       : '<svg class="rp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="14" r="5.5"/><path d="M14 10 20 4M14.5 4H20v5.5"/></svg>';
     var generoBtn = document.getElementById("rua3dGenero");
-    generoBtn.innerHTML = ico + "<span>" + (mulher ? "Mulher" : "Homem") + "</span>";
-    generoBtn.setAttribute("aria-label", "Personagem: " + (mulher ? "mulher" : "homem") +
-      ". Toque para trocar para " + (mulher ? "homem" : "mulher"));
+    generoBtn.innerHTML = ico + "<span>" + (destinoMulher ? "Mulher" : "Homem") + "</span>";
+    generoBtn.setAttribute("aria-label", "Trocar personagem para " +
+      (destinoMulher ? "mulher" : "homem") + ". Atual: " + (mulher ? "mulher" : "homem"));
+    generoBtn.title = "Trocar para " + (destinoMulher ? "mulher" : "homem");
     var coresTom = { 2: "#d99e67", 3: "#b97a4b", 4: "#7c4a2d" };
     var tomBtn = document.getElementById("rua3dTom");
     tomBtn.innerHTML = '<span class="rp-dot" style="background:' + coresTom[prefs.tom] +
@@ -3164,7 +3169,7 @@
     rua3dCarregando = true;
     var loading = document.getElementById("rua3dLoading");
     if (loading) { loading.hidden = false; loading.textContent = "Carregando a Rua 3D…"; }
-    import("./rua3d.js?v=24").then(function (mod) {
+    import("./rua3d.js?v=25").then(function (mod) {
       rua3d = mod.iniciarRua3D({
         container: document.getElementById("rua3dStage"),
         onProgresso: function (f) {
